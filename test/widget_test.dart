@@ -1,21 +1,28 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mihuu/core/theme/app_theme_provider.dart';
 import 'package:mihuu/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:mihuu/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:mihuu/features/transactions/domain/entities/category_entity.dart';
 import 'package:mihuu/features/transactions/presentation/providers/transaction_providers.dart';
 import 'package:mihuu/main.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  late SharedPreferences prefs;
+
   setUpAll(() async {
     await initializeDateFormatting('id_ID');
+    SharedPreferences.setMockInitialValues({});
+    prefs = await SharedPreferences.getInstance();
   });
 
   testWidgets('MihuuApp renders bottom navigation tabs', (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
@@ -44,6 +51,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
