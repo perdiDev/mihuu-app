@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/mihuu_design_system.dart';
+
 class QuickActionRow extends StatelessWidget {
   const QuickActionRow({
     super.key,
@@ -12,6 +14,11 @@ class QuickActionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final ds = MihuuDesignSystem.of(context);
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ds.buttonRadius),
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
@@ -23,9 +30,7 @@ class QuickActionRow extends StatelessWidget {
               label: const Text('Catat Manual'),
               style: FilledButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                shape: shape,
               ),
             ),
           ),
@@ -37,9 +42,7 @@ class QuickActionRow extends StatelessWidget {
               label: const Text('Scan Struk'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
+                shape: shape,
               ),
             ),
           ),

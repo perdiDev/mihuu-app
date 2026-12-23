@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/currency_formatter.dart';
-import '../../../../core/theme/mihuu_theme.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
 
 class BalanceSummaryCard extends StatelessWidget {
   const BalanceSummaryCard({
@@ -20,60 +21,53 @@ class BalanceSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.extension<MihuuColors>() ?? MihuuColors.light;
+    final ds = MihuuDesignSystem.of(context);
 
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
-      color: theme.colorScheme.primaryContainer.withValues(alpha: 0.45),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-        side: BorderSide(color: colors.warmBorder),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Total Saldo • $monthLabel',
-              style: theme.textTheme.labelLarge?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+    return MihuuBalanceFrame(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Total Saldo • $monthLabel',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 6),
-            Text(
-              CurrencyFormatter.format(balance),
-              style: theme.textTheme.headlineMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                color: theme.colorScheme.onSurface,
-              ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            CurrencyFormatter.format(balance),
+            style: theme.textTheme.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: theme.colorScheme.onSurface,
             ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: _MetricPill(
-                    label: 'Pemasukan',
-                    amount: totalIncome,
-                    accentColor: colors.income,
-                    backgroundColor: colors.incomeSurface,
-                    icon: Icons.south_west_rounded,
-                  ),
+          ),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: _MetricPill(
+                  label: 'Pemasukan',
+                  amount: totalIncome,
+                  accentColor: ds.incomeColor,
+                  backgroundColor: ds.incomeSurface,
+                  icon: Icons.south_west_rounded,
+                  radius: (ds.cardRadius * 0.68).clamp(6.0, 20.0),
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _MetricPill(
-                    label: 'Pengeluaran',
-                    amount: totalExpense,
-                    accentColor: colors.expense,
-                    backgroundColor: colors.expenseSurface,
-                    icon: Icons.north_east_rounded,
-                  ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _MetricPill(
+                  label: 'Pengeluaran',
+                  amount: totalExpense,
+                  accentColor: ds.expenseColor,
+                  backgroundColor: ds.expenseSurface,
+                  icon: Icons.north_east_rounded,
+                  radius: (ds.cardRadius * 0.68).clamp(6.0, 20.0),
                 ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -86,6 +80,7 @@ class _MetricPill extends StatelessWidget {
     required this.accentColor,
     required this.backgroundColor,
     required this.icon,
+    required this.radius,
   });
 
   final String label;
@@ -93,6 +88,7 @@ class _MetricPill extends StatelessWidget {
   final Color accentColor;
   final Color backgroundColor;
   final IconData icon;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
@@ -102,7 +98,7 @@ class _MetricPill extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
         color: backgroundColor,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(radius),
       ),
       child: Row(
         children: [

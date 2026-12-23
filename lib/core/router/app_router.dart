@@ -2,6 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
+import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/settings/presentation/screens/theme_studio_screen.dart';
 import '../../features/transactions/presentation/screens/transactions_history_screen.dart';
 
 final appRouter = GoRouter(
@@ -32,10 +34,13 @@ final appRouter = GoRouter(
           routes: [
             GoRoute(
               path: '/pengaturan',
-              builder: (context, state) => const _PlaceholderScreen(
-                title: 'Pengaturan',
-                subtitle: 'Atur kategori dan preferensi Mihuu di sini.',
-              ),
+              builder: (context, state) => const SettingsScreen(),
+              routes: [
+                GoRoute(
+                  path: 'tema',
+                  builder: (context, state) => const ThemeStudioScreen(),
+                ),
+              ],
             ),
           ],
         ),
@@ -78,31 +83,6 @@ class _MihuuShellScaffold extends StatelessWidget {
             label: 'Pengaturan',
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderScreen extends StatelessWidget {
-  const _PlaceholderScreen({required this.title, required this.subtitle});
-
-  final String title;
-  final String subtitle;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Scaffold(
-      appBar: AppBar(title: Text(title)),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: textTheme.bodyLarge,
-          ),
-        ),
       ),
     );
   }

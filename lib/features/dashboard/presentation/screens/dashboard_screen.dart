@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../receipt_scanner/domain/repositories/receipt_scanner_repository.dart';
 import '../../../receipt_scanner/presentation/providers/receipt_scanner_providers.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
@@ -37,7 +38,7 @@ class DashboardScreen extends ConsumerWidget {
     final now = DateTime.now();
     final monthLabel = '${_indonesianMonths[now.month - 1]} ${now.year}';
 
-    return Scaffold(
+    return MihuuThemedScaffold(
       appBar: AppBar(title: const Text('Mihuu')),
       body: summaryAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
