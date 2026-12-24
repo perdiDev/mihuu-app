@@ -3,12 +3,14 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_error_state.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_entity.dart';
 import '../providers/transaction_providers.dart';
@@ -22,8 +24,6 @@ class TrashScreen extends ConsumerStatefulWidget {
 }
 
 class _TrashScreenState extends ConsumerState<TrashScreen> {
-  static final _dateFormat = DateFormat('d MMM yyyy, HH:mm', 'id_ID');
-
   @override
   void initState() {
     super.initState();
@@ -35,23 +35,25 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   @override
   Widget build(BuildContext context) {
     final trashAsync = ref.watch(trashTransactionsProvider);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final dateFormat = DateFormat('d MMM yyyy, HH:mm', language.localeCode);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Baru Dihapus',
-            subtitle: 'Otomatis hilang setelah 30 hari',
+          MihuuHeader(
+            title: s.trashHeaderTitle,
+            subtitle: s.trashHeaderSubtitle,
             showBack: true,
           ),
           Expanded(
             child: trashAsync.when(
               loading: () => const Center(child: MihuuLoader()),
               error: (error, stackTrace) => MihuuErrorState(
-                message:
-                    'Tong sampah belum bisa dimuat. Coba lagi sebentar ya.',
+                message: s.trashLoadError,
                 error: error,
                 stackTrace: stackTrace,
                 contextLabel: 'while loading trash transactions',
@@ -85,14 +87,14 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Tong sampah kosong',
+                            s.trashEmptyTitle,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Transaksi yang dihapus akan disimpan di sini selama 30 hari agar bisa dipulihkan kalau salah pencet.',
+                            s.trashEmptySubtitle,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -126,7 +128,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  '${items.length} catatan tersimpan di Tong Sampah. Ketuk Pulihkan untuk mengembalikan ke Riwayat.',
+                                  s.trashCountNotice(items.length),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -184,7 +186,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      'Dihapus ${_dateFormat.format(deletedAt)} • sisa $daysLeft hari',
+                                      s.trashDeletedMeta(
+                                        dateFormat.format(deletedAt),
+                                        daysLeft,
+                                      ),
                                       style:
                                           theme.textTheme.labelSmall?.copyWith(
                                         color:
@@ -216,20 +221,20 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                             children: [
                               Expanded(
                                 child: MihuuButton(
-                                  label: 'Pulihkan',
+                                  label: s.restore,
                                   icon: LucideIcons.rotateCcw,
                                   variant: MihuuButtonVariant.soft,
                                   height: 38,
-                                  onPressed: () => _restore(tx),
+                                  onPressed: () => _restore(tx, s),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               MihuuButton(
-                                label: 'Hapus Permanen',
+                                label: s.deletePermanently,
                                 icon: LucideIcons.trash2,
                                 variant: MihuuButtonVariant.secondary,
                                 height: 38,
-                                onPressed: () => _deletePermanently(tx),
+                                onPressed: () => _deletePermanently(tx, s),
                               ),
                             ],
                           ),
@@ -246,26 +251,25 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     );
   }
 
-  Future<void> _restore(TransactionEntity tx) async {
+  Future<void> _restore(TransactionEntity tx, AppStrings s) async {
     await ref.read(transactionRepositoryProvider).restoreTransaction(tx.id);
     if (mounted) {
-      showMihuuToast(context, '"${tx.title}" berhasil dipulihkan!');
+      showMihuuToast(context, s.restoredToast(tx.title));
     }
   }
 
-  Future<void> _deletePermanently(TransactionEntity tx) async {
+  Future<void> _deletePermanently(TransactionEntity tx, AppStrings s) async {
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus permanen?',
-      message:
-          'Catatan "${tx.title}" akan dihapus selamanya dan tidak bisa dipulihkan lagi.',
+      title: s.deletePermanentlyTitle,
+      message: s.deletePermanentlyMessage(tx.title),
     );
     if (!confirmed || !mounted) return;
     await ref
         .read(transactionRepositoryProvider)
         .permanentlyDeleteTransaction(tx.id);
     if (mounted) {
-      showMihuuToast(context, '"${tx.title}" dihapus permanen.');
+      showMihuuToast(context, s.deletedPermanentlyToast(tx.title));
     }
   }
 }

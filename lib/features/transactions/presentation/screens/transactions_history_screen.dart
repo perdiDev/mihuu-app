@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
@@ -42,9 +43,9 @@ class TransactionsHistoryScreen extends ConsumerStatefulWidget {
 
 class _TransactionsHistoryScreenState
     extends ConsumerState<TransactionsHistoryScreen> {
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
-  static final _dayHeaderFormat = DateFormat('EEEE, d MMM yyyy', 'id_ID');
-  static final _shortDateFormat = DateFormat('d MMM', 'id_ID');
+  AppStrings get _s => AppStrings.of(
+        ref.read(userProfileProvider.select((p) => p.language)),
+      );
 
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
@@ -131,7 +132,10 @@ class _TransactionsHistoryScreenState
     }
     if (hideAmount) return 'Total: Rp ••••';
     if (totalIncome > 0 && totalExpense > 0) {
-      return 'Masuk ${CurrencyFormatter.format(totalIncome)} · Keluar ${CurrencyFormatter.format(totalExpense)}';
+      return _s.txSelectionSummaryInOut(
+        CurrencyFormatter.format(totalIncome),
+        CurrencyFormatter.format(totalExpense),
+      );
     }
     final total = totalExpense > 0 ? totalExpense : totalIncome;
     return 'Total: ${CurrencyFormatter.format(total)}';
@@ -147,8 +151,8 @@ class _TransactionsHistoryScreenState
       showMihuuToast(
         context,
         nextPinned
-            ? '"${tx.title}" disematkan di atas Riwayat.'
-            : 'Sematkan "${tx.title}" dilepas.',
+            ? _s.txPinnedToast(tx.title)
+            : _s.txUnpinnedToast(tx.title),
       );
     } on TransactionFailure catch (e) {
       if (!mounted) return;
@@ -160,9 +164,9 @@ class _TransactionsHistoryScreenState
     final ids = List<int>.from(_selectedIds);
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus ${ids.length} transaksi?',
-      message: 'Semua catatan terpilih akan dipindahkan ke Tong Sampah 30 hari.',
-      confirmLabel: 'Pindahkan',
+      title: _s.txBatchDeleteTitle(ids.length),
+      message: _s.txBatchDeleteMessage,
+      confirmLabel: _s.txMove,
       destructive: true,
     );
     if (!confirmed || !mounted) return;
@@ -174,8 +178,8 @@ class _TransactionsHistoryScreenState
     if (!mounted) return;
     showMihuuToast(
       context,
-      '${ids.length} transaksi dipindahkan ke Tong Sampah.',
-      actionLabel: 'Batalkan',
+      _s.txBatchMovedToast(ids.length),
+      actionLabel: _s.txUndo,
       onAction: () async {
         for (final id in ids) {
           await repo.restoreTransaction(id);
@@ -217,7 +221,7 @@ class _TransactionsHistoryScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Ubah Kategori (${selected.length} transaksi)',
+                _s.txBatchCategoryTitle(selected.length),
                 style: Theme.of(sheetCtx)
                     .textTheme
                     .titleMedium
@@ -263,8 +267,8 @@ class _TransactionsHistoryScreenState
     if (!mounted) return;
     showMihuuToast(
       context,
-      '${selected.length} transaksi diubah ke "${picked.name}".',
-      actionLabel: 'Batalkan',
+      _s.txBatchCategoryToast(selected.length, picked.name),
+      actionLabel: _s.txUndo,
       onAction: () async {
         for (final tx in previous.values) {
           await repo.updateTransaction(
@@ -316,7 +320,7 @@ class _TransactionsHistoryScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Pindah Dompet (${selected.length} transaksi)',
+                _s.txBatchWalletTitle(selected.length),
                 style: Theme.of(sheetCtx)
                     .textTheme
                     .titleMedium
@@ -361,7 +365,7 @@ class _TransactionsHistoryScreenState
     if (!mounted) return;
     showMihuuToast(
       context,
-      '${selected.length} transaksi dipindahkan dompetnya.',
+      _s.txBatchWalletToast(selected.length),
     );
   }
 
@@ -390,7 +394,7 @@ class _TransactionsHistoryScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Pasang Tag (${selected.length} transaksi)',
+                _s.txBatchTagTitle(selected.length),
                 style: Theme.of(sheetCtx)
                     .textTheme
                     .titleMedium
@@ -400,11 +404,11 @@ class _TransactionsHistoryScreenState
               MihuuTextField(
                 controller: tagCtrl,
                 label: 'Tag',
-                hint: 'Mis. #liburan',
+                hint: _s.txTagHint,
               ),
               const SizedBox(height: 14),
               MihuuButton(
-                label: 'Terapkan Tag',
+                label: _s.txApplyTag,
                 expand: true,
                 onPressed: () =>
                     Navigator.of(sheetCtx).pop(tagCtrl.text.trim()),
@@ -435,7 +439,7 @@ class _TransactionsHistoryScreenState
     if (!mounted) return;
     showMihuuToast(
       context,
-      'Tag "$tag" dipasang ke ${selected.length} transaksi.',
+      _s.txBatchTagToast(tag, selected.length),
     );
   }
 
@@ -489,6 +493,12 @@ class _TransactionsHistoryScreenState
     final balanceHidden = ref.watch(
       userProfileProvider.select((s) => s.balanceHidden),
     );
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final monthFormat = DateFormat('MMMM yyyy', language.localeCode);
+    final dayHeaderFormat =
+        DateFormat('EEEE, d MMM yyyy', language.localeCode);
+    final shortDateFormat = DateFormat('d MMM', language.localeCode);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
@@ -518,7 +528,7 @@ class _TransactionsHistoryScreenState
               hiddenBottom: fabHiddenOffset,
               child: MihuuFab(
                 icon: LucideIcons.plus,
-                tooltip: 'Catat',
+                tooltip: s.txRecordTooltip,
                 onPressed: () => showTransactionFormSheet(context),
               ),
             ),
@@ -528,14 +538,14 @@ class _TransactionsHistoryScreenState
         children: [
           if (_isSelectionMode)
             MihuuHeader(
-              title: '${_selectedIds.length} dipilih',
+              title: s.txSelectedCount(_selectedIds.length),
               subtitle: _selectionSumSubtitle(
                 transactionsAsync.value ?? const [],
                 hideAmount: balanceHidden,
               ),
               showBack: false,
               trailing: MihuuButton(
-                label: 'Batal',
+                label: s.cancel,
                 variant: MihuuButtonVariant.soft,
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -546,8 +556,8 @@ class _TransactionsHistoryScreenState
             GestureDetector(
               onTap: _scrollToTop,
               child: MihuuHeader(
-                title: 'Riwayat',
-                subtitle: 'Semua catatan transaksimu',
+                title: s.txHistoryTitle,
+                subtitle: s.txHistorySubtitle,
                 showBack: !widget.isShellTab,
               ),
             ),
@@ -559,7 +569,7 @@ class _TransactionsHistoryScreenState
                 runSpacing: 8,
                 children: [
                   MihuuButton(
-                    label: 'Kategori',
+                    label: s.txBatchCategory,
                     icon: LucideIcons.tag,
                     variant: MihuuButtonVariant.secondary,
                     height: 38,
@@ -568,7 +578,7 @@ class _TransactionsHistoryScreenState
                         _batchChangeCategory(transactionsAsync.value ?? const []),
                   ),
                   MihuuButton(
-                    label: 'Dompet',
+                    label: s.txBatchWallet,
                     icon: LucideIcons.wallet,
                     variant: MihuuButtonVariant.secondary,
                     height: 38,
@@ -577,7 +587,7 @@ class _TransactionsHistoryScreenState
                         _batchChangeWallet(transactionsAsync.value ?? const []),
                   ),
                   MihuuButton(
-                    label: 'Tag',
+                    label: s.txBatchTag,
                     icon: LucideIcons.hash,
                     variant: MihuuButtonVariant.secondary,
                     height: 38,
@@ -593,7 +603,7 @@ class _TransactionsHistoryScreenState
                             .firstOrNull;
                         if (target == null) return const SizedBox.shrink();
                         return MihuuButton(
-                          label: target.isPinned ? 'Lepas' : 'Sematkan',
+                          label: target.isPinned ? s.txBatchUnpin : s.txBatchPin,
                           icon: target.isPinned
                               ? LucideIcons.pinOff
                               : LucideIcons.pin,
@@ -608,7 +618,7 @@ class _TransactionsHistoryScreenState
                       },
                     ),
                   MihuuButton(
-                    label: 'Hapus',
+                    label: s.txBatchDelete,
                     icon: LucideIcons.trash2,
                     variant: MihuuButtonVariant.danger,
                     height: 38,
@@ -626,7 +636,9 @@ class _TransactionsHistoryScreenState
                 children: [
                   Expanded(
                     child: _MonthFilterBar(
-                      label: _monthFormat.format(selectedMonth),
+                      label: monthFormat.format(selectedMonth),
+                      prevTooltip: s.txPrevMonthTooltip,
+                      nextTooltip: s.txNextMonthTooltip,
                       onTapLabel: () async {
                         final picked = await showMonthYearGridPicker(
                           context,
@@ -656,7 +668,7 @@ class _TransactionsHistoryScreenState
                     icon: _isSearchExpanded || activeFilter.query.isNotEmpty
                         ? LucideIcons.x
                         : LucideIcons.search,
-                    tooltip: 'Cari transaksi',
+                    tooltip: s.txSearchTooltip,
                     size: 44,
                     iconSize: 18,
                     color: activeFilter.query.isNotEmpty
@@ -684,7 +696,7 @@ class _TransactionsHistoryScreenState
                     children: [
                       MihuuIconButton(
                         icon: LucideIcons.slidersHorizontal,
-                        tooltip: 'Filter lanjutan',
+                        tooltip: s.txFilterTooltip,
                         size: 44,
                         iconSize: 18,
                         color: activeFilter.activeFilterCount > 0
@@ -751,7 +763,7 @@ class _TransactionsHistoryScreenState
                               .setQuery(value),
                           style: theme.textTheme.bodyMedium,
                           decoration: InputDecoration(
-                            hintText: 'Cari judul, catatan, tag...',
+                            hintText: s.txSearchHint,
                             hintStyle: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant
                                   .withValues(alpha: 0.65),
@@ -783,12 +795,11 @@ class _TransactionsHistoryScreenState
                   ),
                 ),
               ),
-            const GentleCoachMark(
+            GentleCoachMark(
               markKey: 'history_batch_and_swipe',
               icon: LucideIcons.listChecks,
-              message:
-                  'Tip: Tekan lama transaksi untuk edit massal, geser untuk duplikasi, atau ketuk bulan untuk lompat cepat!',
-              margin: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              message: s.txCoachMark,
+              margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             ),
           ],
           if (activeFilter.activeFilterCount > 0)
@@ -801,8 +812,8 @@ class _TransactionsHistoryScreenState
                   if (activeFilter.type != null) ...[
                     MihuuChip(
                       label: activeFilter.type == TransactionKind.income
-                          ? 'Pemasukan ×'
-                          : 'Pengeluaran ×',
+                          ? '${s.filterIncome} ×'
+                          : '${s.filterExpense} ×',
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(clearType: true),
@@ -812,9 +823,7 @@ class _TransactionsHistoryScreenState
                   ],
                   if (activeFilter.categoryIds.isNotEmpty) ...[
                     MihuuChip(
-                      label: activeFilter.categoryIds.length == 1
-                          ? '1 kategori ×'
-                          : '${activeFilter.categoryIds.length} kategori ×',
+                      label: s.txCategoriesChip(activeFilter.categoryIds.length),
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(clearCategoryIds: true),
@@ -825,7 +834,7 @@ class _TransactionsHistoryScreenState
                   if (activeFilter.cardId != null) ...[
                     MihuuChip(
                       label:
-                          '${ref.watch(cardsListProvider).value?.where((c) => c.id == activeFilter.cardId).firstOrNull?.name ?? 'Dompet'} ×',
+                          '${ref.watch(cardsListProvider).value?.where((c) => c.id == activeFilter.cardId).firstOrNull?.name ?? s.txWalletFallback} ×',
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(clearCardId: true),
@@ -836,7 +845,7 @@ class _TransactionsHistoryScreenState
                   if (activeFilter.hasDateRange) ...[
                     MihuuChip(
                       label:
-                          '${activeFilter.startDate != null ? _shortDateFormat.format(activeFilter.startDate!) : '...'} – ${activeFilter.endDate != null ? _shortDateFormat.format(activeFilter.endDate!) : '...'} ×',
+                          '${activeFilter.startDate != null ? shortDateFormat.format(activeFilter.startDate!) : '...'} – ${activeFilter.endDate != null ? shortDateFormat.format(activeFilter.endDate!) : '...'} ×',
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(
@@ -850,7 +859,7 @@ class _TransactionsHistoryScreenState
                   if (activeFilter.minAmount != null ||
                       activeFilter.maxAmount != null) ...[
                     MihuuChip(
-                      label: 'Nominal ×',
+                      label: s.txAmountChip,
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(
@@ -864,10 +873,12 @@ class _TransactionsHistoryScreenState
                   if (activeFilter.sort != TransactionSort.newest) ...[
                     MihuuChip(
                       label: switch (activeFilter.sort) {
-                        TransactionSort.oldest => 'Terlama ×',
-                        TransactionSort.highestAmount => 'Nominal terbesar ×',
-                        TransactionSort.lowestAmount => 'Nominal terkecil ×',
-                        TransactionSort.newest => 'Terbaru ×',
+                        TransactionSort.oldest => '${s.filterSortOldest} ×',
+                        TransactionSort.highestAmount =>
+                          '${s.filterSortHighest} ×',
+                        TransactionSort.lowestAmount =>
+                          '${s.filterSortLowest} ×',
+                        TransactionSort.newest => '${s.filterSortNewest} ×',
                       },
                       selected: true,
                       onTap: () => _updateFilter(
@@ -877,7 +888,7 @@ class _TransactionsHistoryScreenState
                     const SizedBox(width: 6),
                   ],
                   MihuuChip(
-                    label: 'Reset semua',
+                    label: s.txResetAll,
                     selected: false,
                     onTap: _clearAllFilters,
                   ),
@@ -888,7 +899,7 @@ class _TransactionsHistoryScreenState
             child: transactionsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
               error: (error, stackTrace) => MihuuErrorState(
-                message: 'Wah, data belum bisa dimuat.',
+                message: s.txLoadError,
                 error: error,
                 stackTrace: stackTrace,
                 contextLabel: 'while loading transaction history',
@@ -905,9 +916,9 @@ class _TransactionsHistoryScreenState
                 if (allTransactions.isEmpty) {
                   return _EmptyOrErrorView(
                     icon: LucideIcons.receipt,
-                    title: 'Belum ada catatan bulan ini',
-                    subtitle: 'Tekan tombol Catat untuk mulai mencatat ya.',
-                    actionLabel: 'Catat Transaksi',
+                    title: s.txEmptyMonthTitle,
+                    subtitle: s.txEmptyMonthSubtitle,
+                    actionLabel: s.txRecordAction,
                     onAction: () => showTransactionFormSheet(context),
                   );
                 }
@@ -915,9 +926,9 @@ class _TransactionsHistoryScreenState
                 if (transactions.isEmpty) {
                   return _EmptyOrErrorView(
                     icon: LucideIcons.searchX,
-                    title: 'Tidak ada hasil yang cocok',
-                    subtitle: 'Coba ubah kata kunci atau filter yang dipilih ya.',
-                    actionLabel: 'Reset Filter',
+                    title: s.txEmptyFilterTitle,
+                    subtitle: s.txEmptyFilterSubtitle,
+                    actionLabel: s.txResetFilter,
                     onAction: _clearAllFilters,
                   );
                 }
@@ -948,7 +959,7 @@ class _TransactionsHistoryScreenState
                 }
                 final scrubberLabels = [
                   for (final entry in grouped)
-                    _shortDateFormat.format(entry.date),
+                    shortDateFormat.format(entry.date),
                 ];
                 return MihuuHideOnScrollListener(
                   child: FastDateScrubber(
@@ -983,6 +994,7 @@ class _TransactionsHistoryScreenState
                             count: transactions.length,
                             hideAmount: balanceHidden,
                             filterType: activeFilter.type,
+                            strings: s,
                           ),
                         ),
                       ),
@@ -1005,7 +1017,9 @@ class _TransactionsHistoryScreenState
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
-                                      'Disematkan (${pinnedTransactions.length}/3)',
+                                      s.txPinnedHeader(
+                                        pinnedTransactions.length,
+                                      ),
                                       style:
                                           theme.textTheme.labelMedium?.copyWith(
                                         fontWeight: FontWeight.w700,
@@ -1090,7 +1104,7 @@ class _TransactionsHistoryScreenState
                                               ),
                                               child: MihuuIconButton(
                                                 icon: LucideIcons.pinOff,
-                                                tooltip: 'Lepas sematan',
+                                                tooltip: s.txUnpinTooltip,
                                                 size: 32,
                                                 iconSize: 15,
                                                 bordered: false,
@@ -1151,7 +1165,7 @@ class _TransactionsHistoryScreenState
                               pinned: true,
                               delegate: _StickyDateHeaderDelegate(
                                 headerLabel:
-                                    _dayHeaderFormat.format(entry.date),
+                                    dayHeaderFormat.format(entry.date),
                                 transactions: entry.items,
                                 hideAmount: balanceHidden,
                                 backgroundColor: theme.scaffoldBackgroundColor,
@@ -1251,7 +1265,7 @@ class _TransactionsHistoryScreenState
     if (!context.mounted) return;
     showMihuuToast(
       context,
-      '"${tx.title}" diduplikasi ke hari ini!',
+      _s.txDuplicateToast(tx.title),
     );
   }
 
@@ -1262,9 +1276,8 @@ class _TransactionsHistoryScreenState
   ) async {
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Pindahkan ke Tong Sampah?',
-      message:
-          'Catatan "${tx.title}" akan disimpan di Baru Dihapus selama 30 hari dan bisa dipulihkan kapan saja.',
+      title: _s.txMoveToTrashTitle,
+      message: _s.txMoveToTrashMessage(tx.title),
     );
     if (!confirmed || !context.mounted) return;
 
@@ -1274,8 +1287,8 @@ class _TransactionsHistoryScreenState
     if (!context.mounted) return;
     showMihuuToast(
       context,
-      '"${tx.title}" dipindahkan ke Tong Sampah.',
-      actionLabel: 'Batalkan',
+      _s.txMovedToTrashToast(tx.title),
+      actionLabel: _s.txUndo,
       onAction: () => repo.restoreTransaction(tx.id),
     );
   }
@@ -1291,12 +1304,16 @@ class _DateGroup {
 class _MonthFilterBar extends StatelessWidget {
   const _MonthFilterBar({
     required this.label,
+    required this.prevTooltip,
+    required this.nextTooltip,
     required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
   });
 
   final String label;
+  final String prevTooltip;
+  final String nextTooltip;
   final VoidCallback onTapLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -1331,7 +1348,7 @@ class _MonthFilterBar extends StatelessWidget {
       child: Row(
         children: [
           MihuuIconButton(
-            tooltip: 'Bulan sebelumnya',
+            tooltip: prevTooltip,
             icon: LucideIcons.chevronLeft,
             size: 34,
             iconSize: 20,
@@ -1359,7 +1376,7 @@ class _MonthFilterBar extends StatelessWidget {
             ),
           ),
           MihuuIconButton(
-            tooltip: 'Bulan berikutnya',
+            tooltip: nextTooltip,
             icon: LucideIcons.chevronRight,
             size: 34,
             iconSize: 20,
@@ -1378,6 +1395,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
     required this.totalIncome,
     required this.totalExpense,
     required this.count,
+    required this.strings,
     this.hideAmount = false,
     this.filterType,
   });
@@ -1385,6 +1403,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
   final int totalIncome;
   final int totalExpense;
   final int count;
+  final AppStrings strings;
   final bool hideAmount;
   final TransactionKind? filterType;
 
@@ -1412,7 +1431,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Ringkasan $count transaksi',
+            strings.txSummaryTitle(count),
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w700,
@@ -1424,7 +1443,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
               if (showIncome)
                 Expanded(
                   child: _SummaryColumn(
-                    label: 'Masuk',
+                    label: strings.txSummaryIn,
                     value: fmt(totalIncome),
                     color: ds.incomeColor,
                   ),
@@ -1432,7 +1451,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
               if (showExpense)
                 Expanded(
                   child: _SummaryColumn(
-                    label: 'Keluar',
+                    label: strings.txSummaryOut,
                     value: fmt(totalExpense),
                     color: ds.expenseColor,
                   ),
@@ -1440,7 +1459,7 @@ class _MonthlySummaryStrip extends StatelessWidget {
               if (showNet)
                 Expanded(
                   child: _SummaryColumn(
-                    label: 'Selisih',
+                    label: strings.txSummaryNet,
                     value: fmt(net, signed: true),
                     color: net >= 0 ? ds.incomeColor : ds.expenseColor,
                   ),
