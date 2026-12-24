@@ -523,7 +523,9 @@ class _TrackedItemCard extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               MihuuChip(
-                label: item.isArchived ? 'Aktifkan' : 'Arsipkan',
+                label: item.isArchived
+                    ? (isEn ? 'Activate' : 'Aktifkan')
+                    : (isEn ? 'Archive' : 'Arsipkan'),
                 icon: item.isArchived
                     ? LucideIcons.rotateCcw
                     : LucideIcons.archive,
@@ -536,7 +538,7 @@ class _TrackedItemCard extends StatelessWidget {
                 size: 34,
                 iconSize: 15,
                 color: ds.expenseColor,
-                tooltip: 'Hapus',
+                tooltip: isEn ? 'Delete' : 'Hapus',
                 onPressed: onDelete,
               ),
             ],
