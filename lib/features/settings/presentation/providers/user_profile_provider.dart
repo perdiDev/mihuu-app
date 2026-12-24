@@ -224,13 +224,13 @@ class UserProfileState {
   String subGreetingFor(DateTime now) {
     final hour = now.hour;
     if (hour >= 4 && hour < 11) {
-      return 'Jangan lupa sarapan & catat jajan hari ini ya.';
+      return 'Yuk catat jajan hari ini.';
     } else if (hour >= 11 && hour < 15) {
-      return 'Makan siang apa hari ini? Yuk catat biar rapi.';
+      return 'Makan siang apa? Yuk catat.';
     } else if (hour >= 15 && hour < 18) {
-      return 'Rehat sebentar, cek pengeluaran sore ini yuk.';
+      return 'Cek pengeluaran sore ini yuk.';
     } else {
-      return 'Hihuu, hari ini habis jajan apa aja? Yuk catat biar nggak lupa.';
+      return 'Hari ini jajan apa? Yuk catat.';
     }
   }
 }
