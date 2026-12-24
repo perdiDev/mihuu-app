@@ -21,6 +21,7 @@ class Transactions extends Table {
   TextColumn get imagePath => text().nullable()();
   TextColumn get mood => text().nullable()();
   BoolColumn get isWorthIt => boolean().withDefault(const Constant(false))();
+  BoolColumn get isPinned => boolean().withDefault(const Constant(false))();
   TextColumn get postPurchaseRating => text().nullable()();
   DateTimeColumn get deletedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();

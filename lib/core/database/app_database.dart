@@ -65,7 +65,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 11;
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -130,6 +130,13 @@ class AppDatabase extends _$AppDatabase {
         );
         await _createTableIfMissing(m, arisanGroups);
         await _createTableIfMissing(m, favoriteAccounts);
+      }
+      if (from < 12) {
+        await _addColumnIfMissing(m, transactions, transactions.isPinned);
+      }
+      if (from < 13) {
+        await _addColumnIfMissing(m, categories, categories.description);
+        await _seedDefaultCategories();
       }
     },
     beforeOpen: (details) async {
@@ -228,10 +235,17 @@ class AppDatabase extends _$AppDatabase {
   }
 
   Future<void> _seedDefaultCategories() async {
+    final existingRows = await select(categories).get();
+    final existingByKey = <(TransactionType, String), Category>{
+      for (final row in existingRows)
+        (row.type, row.name.trim().toLowerCase()): row,
+    };
+
     final defaults = <CategoriesCompanion>[
       // Expense categories
       CategoriesCompanion.insert(
         name: 'Makan & Minum',
+        description: const Value('Sarapan, makan siang, makan malam, dan masak di rumah'),
         type: TransactionType.expense,
         iconKey: 'restaurant',
         colorHex: 0xFFF2A7A0,
@@ -239,34 +253,127 @@ class AppDatabase extends _$AppDatabase {
       ),
       CategoriesCompanion.insert(
         name: 'Jajan',
+        description: const Value('Camilan, street food, dan kudapan ringan'),
         type: TransactionType.expense,
         iconKey: 'cookie',
         colorHex: 0xFFF6C28B,
         isDefault: const Value(true),
       ),
       CategoriesCompanion.insert(
+        name: 'Kopi & Nongkrong',
+        description: const Value('Ngopi di kafe, teh, boba, dan kumpul santai'),
+        type: TransactionType.expense,
+        iconKey: 'coffee',
+        colorHex: 0xFFD9A982,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
         name: 'Transport',
+        description: const Value('Ojek online, angkot, bus, kereta, dan taksi'),
         type: TransactionType.expense,
         iconKey: 'directions_bus',
         colorHex: 0xFF9AC5DB,
         isDefault: const Value(true),
       ),
       CategoriesCompanion.insert(
+        name: 'Bensin & Parkir',
+        description: const Value('Isi BBM, tol, parkir, dan cuci kendaraan'),
+        type: TransactionType.expense,
+        iconKey: 'fuel',
+        colorHex: 0xFF8AB8C9,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
         name: 'Belanja',
+        description: const Value('Kebutuhan harian, baju, dan barang pribadi'),
         type: TransactionType.expense,
         iconKey: 'shopping_bag',
         colorHex: 0xFFD7A8C8,
         isDefault: const Value(true),
       ),
       CategoriesCompanion.insert(
+        name: 'Groceries',
+        description: const Value('Belanja bulanan, sayur, buah, dan bahan dapur'),
+        type: TransactionType.expense,
+        iconKey: 'shopping_cart',
+        colorHex: 0xFFB8CFA0,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
         name: 'Tagihan',
+        description: const Value('Listrik, air, cicilan, dan tagihan rutin lainnya'),
         type: TransactionType.expense,
         iconKey: 'receipt_long',
         colorHex: 0xFFC5B4E3,
         isDefault: const Value(true),
       ),
       CategoriesCompanion.insert(
+        name: 'Internet & Pulsa',
+        description: const Value('Paket data, Wi-Fi rumah, dan pulsa telepon'),
+        type: TransactionType.expense,
+        iconKey: 'wifi',
+        colorHex: 0xFF9FB4E8,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Tempat Tinggal',
+        description: const Value('Kos, kontrakan, IPL, dan perawatan rumah'),
+        type: TransactionType.expense,
+        iconKey: 'home',
+        colorHex: 0xFFD6BFA5,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Kesehatan',
+        description: const Value('Obat, dokter, vitamin, dan perawatan medis'),
+        type: TransactionType.expense,
+        iconKey: 'health',
+        colorHex: 0xFF98D4C5,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Perawatan Diri',
+        description: const Value('Skincare, potong rambut, laundry, dan spa'),
+        type: TransactionType.expense,
+        iconKey: 'sparkles',
+        colorHex: 0xFFF2B6CE,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Hiburan',
+        description: const Value('Bioskop, streaming, game, konser, dan hobi'),
+        type: TransactionType.expense,
+        iconKey: 'music',
+        colorHex: 0xFFE5B3E0,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Pendidikan',
+        description: const Value('Buku, kursus, seminar, dan perlengkapan belajar'),
+        type: TransactionType.expense,
+        iconKey: 'book',
+        colorHex: 0xFFA3BFE6,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Hadiah & Donasi',
+        description: const Value('Kado, traktiran, zakat, infaq, dan sedekah'),
+        type: TransactionType.expense,
+        iconKey: 'heart',
+        colorHex: 0xFFF4A8B8,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Liburan & Travel',
+        description: const Value('Tiket perjalanan, penginapan, dan oleh-oleh'),
+        type: TransactionType.expense,
+        iconKey: 'plane',
+        colorHex: 0xFF8ECAE6,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
         name: 'Lainnya',
+        description: const Value('Pengeluaran lain yang belum masuk kategori khusus'),
         type: TransactionType.expense,
         iconKey: 'more_horiz',
         colorHex: 0xFFC9B8B0,
@@ -275,6 +382,7 @@ class AppDatabase extends _$AppDatabase {
       // Income categories
       CategoriesCompanion.insert(
         name: 'Gaji',
+        description: const Value('Penghasilan tetap bulanan dari pekerjaan utama'),
         type: TransactionType.income,
         iconKey: 'account_balance_wallet',
         colorHex: 0xFF97C9A6,
@@ -282,13 +390,47 @@ class AppDatabase extends _$AppDatabase {
       ),
       CategoriesCompanion.insert(
         name: 'Bonus',
+        description: const Value('THR, insentif kinerja, dan komisi tambahan'),
         type: TransactionType.income,
         iconKey: 'star',
         colorHex: 0xFFA8D5BA,
         isDefault: const Value(true),
       ),
       CategoriesCompanion.insert(
+        name: 'Freelance',
+        description: const Value('Proyek sampingan, jasa, dan honor lepas'),
+        type: TransactionType.income,
+        iconKey: 'briefcase',
+        colorHex: 0xFF8CC5B8,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Usaha & Jualan',
+        description: const Value('Omzet toko, reseller, dan keuntungan bisnis'),
+        type: TransactionType.income,
+        iconKey: 'store',
+        colorHex: 0xFFB4D9A0,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Investasi & Dividen',
+        description: const Value('Bunga tabungan, dividen, kupon, dan profit aset'),
+        type: TransactionType.income,
+        iconKey: 'trending_up',
+        colorHex: 0xFF93C9C0,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
+        name: 'Cashback & Refund',
+        description: const Value('Pengembalian dana, promo cashback, dan reimburse'),
+        type: TransactionType.income,
+        iconKey: 'coins',
+        colorHex: 0xFFD9CC8E,
+        isDefault: const Value(true),
+      ),
+      CategoriesCompanion.insert(
         name: 'Hadiah',
+        description: const Value('Angpao, uang saku, atau pemberian dari orang terdekat'),
         type: TransactionType.income,
         iconKey: 'card_giftcard',
         colorHex: 0xFFF4B6C2,
@@ -296,6 +438,7 @@ class AppDatabase extends _$AppDatabase {
       ),
       CategoriesCompanion.insert(
         name: 'Lainnya',
+        description: const Value('Pemasukan lain yang belum masuk kategori khusus'),
         type: TransactionType.income,
         iconKey: 'more_horiz',
         colorHex: 0xFFC9B8B0,
@@ -303,9 +446,31 @@ class AppDatabase extends _$AppDatabase {
       ),
     ];
 
-    await batch((b) {
-      b.insertAll(categories, defaults);
-    });
+    final toInsert = <CategoriesCompanion>[];
+    final toFillDescription = <(int, String)>[];
+
+    for (final item in defaults) {
+      final key = (item.type.value, item.name.value.trim().toLowerCase());
+      final existing = existingByKey[key];
+      if (existing == null) {
+        toInsert.add(item);
+      } else if ((existing.description == null || existing.description!.isEmpty) &&
+          item.description.present &&
+          item.description.value != null) {
+        toFillDescription.add((existing.id, item.description.value!));
+      }
+    }
+
+    if (toInsert.isNotEmpty) {
+      await batch((b) {
+        b.insertAll(categories, toInsert);
+      });
+    }
+    for (final (id, desc) in toFillDescription) {
+      await (update(categories)..where((c) => c.id.equals(id))).write(
+        CategoriesCompanion(description: Value(desc)),
+      );
+    }
   }
 
   static QueryExecutor _openConnection() {

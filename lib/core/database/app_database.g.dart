@@ -35,6 +35,21 @@ class $CategoriesTable extends Categories
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _descriptionMeta = const VerificationMeta(
+    'description',
+  );
+  @override
+  late final GeneratedColumn<String> description = GeneratedColumn<String>(
+    'description',
+    aliasedName,
+    true,
+    additionalChecks: GeneratedColumn.checkTextLength(
+      minTextLength: 0,
+      maxTextLength: 200,
+    ),
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   late final GeneratedColumnWithTypeConverter<TransactionType, String> type =
       GeneratedColumn<String>(
@@ -89,6 +104,7 @@ class $CategoriesTable extends Categories
   List<GeneratedColumn> get $columns => [
     id,
     name,
+    description,
     type,
     iconKey,
     colorHex,
@@ -116,6 +132,15 @@ class $CategoriesTable extends Categories
       );
     } else if (isInserting) {
       context.missing(_nameMeta);
+    }
+    if (data.containsKey('description')) {
+      context.handle(
+        _descriptionMeta,
+        description.isAcceptableOrUnknown(
+          data['description']!,
+          _descriptionMeta,
+        ),
+      );
     }
     if (data.containsKey('icon_key')) {
       context.handle(
@@ -156,6 +181,10 @@ class $CategoriesTable extends Categories
         DriftSqlType.string,
         data['${effectivePrefix}name'],
       )!,
+      description: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}description'],
+      ),
       type: $CategoriesTable.$convertertype.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
@@ -189,6 +218,7 @@ class $CategoriesTable extends Categories
 class Category extends DataClass implements Insertable<Category> {
   final int id;
   final String name;
+  final String? description;
   final TransactionType type;
   final String iconKey;
   final int colorHex;
@@ -196,6 +226,7 @@ class Category extends DataClass implements Insertable<Category> {
   const Category({
     required this.id,
     required this.name,
+    this.description,
     required this.type,
     required this.iconKey,
     required this.colorHex,
@@ -206,6 +237,9 @@ class Category extends DataClass implements Insertable<Category> {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     map['name'] = Variable<String>(name);
+    if (!nullToAbsent || description != null) {
+      map['description'] = Variable<String>(description);
+    }
     {
       map['type'] = Variable<String>(
         $CategoriesTable.$convertertype.toSql(type),
@@ -221,6 +255,9 @@ class Category extends DataClass implements Insertable<Category> {
     return CategoriesCompanion(
       id: Value(id),
       name: Value(name),
+      description: description == null && nullToAbsent
+          ? const Value.absent()
+          : Value(description),
       type: Value(type),
       iconKey: Value(iconKey),
       colorHex: Value(colorHex),
@@ -236,6 +273,7 @@ class Category extends DataClass implements Insertable<Category> {
     return Category(
       id: serializer.fromJson<int>(json['id']),
       name: serializer.fromJson<String>(json['name']),
+      description: serializer.fromJson<String?>(json['description']),
       type: $CategoriesTable.$convertertype.fromJson(
         serializer.fromJson<String>(json['type']),
       ),
@@ -250,6 +288,7 @@ class Category extends DataClass implements Insertable<Category> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'name': serializer.toJson<String>(name),
+      'description': serializer.toJson<String?>(description),
       'type': serializer.toJson<String>(
         $CategoriesTable.$convertertype.toJson(type),
       ),
@@ -262,6 +301,7 @@ class Category extends DataClass implements Insertable<Category> {
   Category copyWith({
     int? id,
     String? name,
+    Value<String?> description = const Value.absent(),
     TransactionType? type,
     String? iconKey,
     int? colorHex,
@@ -269,6 +309,7 @@ class Category extends DataClass implements Insertable<Category> {
   }) => Category(
     id: id ?? this.id,
     name: name ?? this.name,
+    description: description.present ? description.value : this.description,
     type: type ?? this.type,
     iconKey: iconKey ?? this.iconKey,
     colorHex: colorHex ?? this.colorHex,
@@ -278,6 +319,9 @@ class Category extends DataClass implements Insertable<Category> {
     return Category(
       id: data.id.present ? data.id.value : this.id,
       name: data.name.present ? data.name.value : this.name,
+      description: data.description.present
+          ? data.description.value
+          : this.description,
       type: data.type.present ? data.type.value : this.type,
       iconKey: data.iconKey.present ? data.iconKey.value : this.iconKey,
       colorHex: data.colorHex.present ? data.colorHex.value : this.colorHex,
@@ -290,6 +334,7 @@ class Category extends DataClass implements Insertable<Category> {
     return (StringBuffer('Category(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('description: $description, ')
           ..write('type: $type, ')
           ..write('iconKey: $iconKey, ')
           ..write('colorHex: $colorHex, ')
@@ -299,13 +344,15 @@ class Category extends DataClass implements Insertable<Category> {
   }
 
   @override
-  int get hashCode => Object.hash(id, name, type, iconKey, colorHex, isDefault);
+  int get hashCode =>
+      Object.hash(id, name, description, type, iconKey, colorHex, isDefault);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Category &&
           other.id == this.id &&
           other.name == this.name &&
+          other.description == this.description &&
           other.type == this.type &&
           other.iconKey == this.iconKey &&
           other.colorHex == this.colorHex &&
@@ -315,6 +362,7 @@ class Category extends DataClass implements Insertable<Category> {
 class CategoriesCompanion extends UpdateCompanion<Category> {
   final Value<int> id;
   final Value<String> name;
+  final Value<String?> description;
   final Value<TransactionType> type;
   final Value<String> iconKey;
   final Value<int> colorHex;
@@ -322,6 +370,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   const CategoriesCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
+    this.description = const Value.absent(),
     this.type = const Value.absent(),
     this.iconKey = const Value.absent(),
     this.colorHex = const Value.absent(),
@@ -330,6 +379,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   CategoriesCompanion.insert({
     this.id = const Value.absent(),
     required String name,
+    this.description = const Value.absent(),
     required TransactionType type,
     required String iconKey,
     required int colorHex,
@@ -341,6 +391,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   static Insertable<Category> custom({
     Expression<int>? id,
     Expression<String>? name,
+    Expression<String>? description,
     Expression<String>? type,
     Expression<String>? iconKey,
     Expression<int>? colorHex,
@@ -349,6 +400,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (name != null) 'name': name,
+      if (description != null) 'description': description,
       if (type != null) 'type': type,
       if (iconKey != null) 'icon_key': iconKey,
       if (colorHex != null) 'color_hex': colorHex,
@@ -359,6 +411,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
   CategoriesCompanion copyWith({
     Value<int>? id,
     Value<String>? name,
+    Value<String?>? description,
     Value<TransactionType>? type,
     Value<String>? iconKey,
     Value<int>? colorHex,
@@ -367,6 +420,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     return CategoriesCompanion(
       id: id ?? this.id,
       name: name ?? this.name,
+      description: description ?? this.description,
       type: type ?? this.type,
       iconKey: iconKey ?? this.iconKey,
       colorHex: colorHex ?? this.colorHex,
@@ -382,6 +436,9 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     }
     if (name.present) {
       map['name'] = Variable<String>(name.value);
+    }
+    if (description.present) {
+      map['description'] = Variable<String>(description.value);
     }
     if (type.present) {
       map['type'] = Variable<String>(
@@ -405,6 +462,7 @@ class CategoriesCompanion extends UpdateCompanion<Category> {
     return (StringBuffer('CategoriesCompanion(')
           ..write('id: $id, ')
           ..write('name: $name, ')
+          ..write('description: $description, ')
           ..write('type: $type, ')
           ..write('iconKey: $iconKey, ')
           ..write('colorHex: $colorHex, ')
@@ -1157,6 +1215,21 @@ class $TransactionsTable extends Transactions
     ),
     defaultValue: const Constant(false),
   );
+  static const VerificationMeta _isPinnedMeta = const VerificationMeta(
+    'isPinned',
+  );
+  @override
+  late final GeneratedColumn<bool> isPinned = GeneratedColumn<bool>(
+    'is_pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("is_pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   static const VerificationMeta _postPurchaseRatingMeta =
       const VerificationMeta('postPurchaseRating');
   @override
@@ -1205,6 +1278,7 @@ class $TransactionsTable extends Transactions
     imagePath,
     mood,
     isWorthIt,
+    isPinned,
     postPurchaseRating,
     deletedAt,
     createdAt,
@@ -1294,6 +1368,12 @@ class $TransactionsTable extends Transactions
         isWorthIt.isAcceptableOrUnknown(data['is_worth_it']!, _isWorthItMeta),
       );
     }
+    if (data.containsKey('is_pinned')) {
+      context.handle(
+        _isPinnedMeta,
+        isPinned.isAcceptableOrUnknown(data['is_pinned']!, _isPinnedMeta),
+      );
+    }
     if (data.containsKey('post_purchase_rating')) {
       context.handle(
         _postPurchaseRatingMeta,
@@ -1374,6 +1454,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.bool,
         data['${effectivePrefix}is_worth_it'],
       )!,
+      isPinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}is_pinned'],
+      )!,
       postPurchaseRating: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}post_purchase_rating'],
@@ -1411,6 +1495,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final String? imagePath;
   final String? mood;
   final bool isWorthIt;
+  final bool isPinned;
   final String? postPurchaseRating;
   final DateTime? deletedAt;
   final DateTime createdAt;
@@ -1427,6 +1512,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     this.imagePath,
     this.mood,
     required this.isWorthIt,
+    required this.isPinned,
     this.postPurchaseRating,
     this.deletedAt,
     required this.createdAt,
@@ -1458,6 +1544,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       map['mood'] = Variable<String>(mood);
     }
     map['is_worth_it'] = Variable<bool>(isWorthIt);
+    map['is_pinned'] = Variable<bool>(isPinned);
     if (!nullToAbsent || postPurchaseRating != null) {
       map['post_purchase_rating'] = Variable<String>(postPurchaseRating);
     }
@@ -1484,6 +1571,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           : Value(imagePath),
       mood: mood == null && nullToAbsent ? const Value.absent() : Value(mood),
       isWorthIt: Value(isWorthIt),
+      isPinned: Value(isPinned),
       postPurchaseRating: postPurchaseRating == null && nullToAbsent
           ? const Value.absent()
           : Value(postPurchaseRating),
@@ -1514,6 +1602,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       imagePath: serializer.fromJson<String?>(json['imagePath']),
       mood: serializer.fromJson<String?>(json['mood']),
       isWorthIt: serializer.fromJson<bool>(json['isWorthIt']),
+      isPinned: serializer.fromJson<bool>(json['isPinned']),
       postPurchaseRating: serializer.fromJson<String?>(
         json['postPurchaseRating'],
       ),
@@ -1539,6 +1628,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'imagePath': serializer.toJson<String?>(imagePath),
       'mood': serializer.toJson<String?>(mood),
       'isWorthIt': serializer.toJson<bool>(isWorthIt),
+      'isPinned': serializer.toJson<bool>(isPinned),
       'postPurchaseRating': serializer.toJson<String?>(postPurchaseRating),
       'deletedAt': serializer.toJson<DateTime?>(deletedAt),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -1558,6 +1648,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     Value<String?> imagePath = const Value.absent(),
     Value<String?> mood = const Value.absent(),
     bool? isWorthIt,
+    bool? isPinned,
     Value<String?> postPurchaseRating = const Value.absent(),
     Value<DateTime?> deletedAt = const Value.absent(),
     DateTime? createdAt,
@@ -1574,6 +1665,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     imagePath: imagePath.present ? imagePath.value : this.imagePath,
     mood: mood.present ? mood.value : this.mood,
     isWorthIt: isWorthIt ?? this.isWorthIt,
+    isPinned: isPinned ?? this.isPinned,
     postPurchaseRating: postPurchaseRating.present
         ? postPurchaseRating.value
         : this.postPurchaseRating,
@@ -1598,6 +1690,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
       mood: data.mood.present ? data.mood.value : this.mood,
       isWorthIt: data.isWorthIt.present ? data.isWorthIt.value : this.isWorthIt,
+      isPinned: data.isPinned.present ? data.isPinned.value : this.isPinned,
       postPurchaseRating: data.postPurchaseRating.present
           ? data.postPurchaseRating.value
           : this.postPurchaseRating,
@@ -1621,6 +1714,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('imagePath: $imagePath, ')
           ..write('mood: $mood, ')
           ..write('isWorthIt: $isWorthIt, ')
+          ..write('isPinned: $isPinned, ')
           ..write('postPurchaseRating: $postPurchaseRating, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('createdAt: $createdAt')
@@ -1642,6 +1736,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     imagePath,
     mood,
     isWorthIt,
+    isPinned,
     postPurchaseRating,
     deletedAt,
     createdAt,
@@ -1662,6 +1757,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.imagePath == this.imagePath &&
           other.mood == this.mood &&
           other.isWorthIt == this.isWorthIt &&
+          other.isPinned == this.isPinned &&
           other.postPurchaseRating == this.postPurchaseRating &&
           other.deletedAt == this.deletedAt &&
           other.createdAt == this.createdAt);
@@ -1680,6 +1776,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String?> imagePath;
   final Value<String?> mood;
   final Value<bool> isWorthIt;
+  final Value<bool> isPinned;
   final Value<String?> postPurchaseRating;
   final Value<DateTime?> deletedAt;
   final Value<DateTime> createdAt;
@@ -1696,6 +1793,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.imagePath = const Value.absent(),
     this.mood = const Value.absent(),
     this.isWorthIt = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.postPurchaseRating = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1713,6 +1811,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.imagePath = const Value.absent(),
     this.mood = const Value.absent(),
     this.isWorthIt = const Value.absent(),
+    this.isPinned = const Value.absent(),
     this.postPurchaseRating = const Value.absent(),
     this.deletedAt = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -1735,6 +1834,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<String>? imagePath,
     Expression<String>? mood,
     Expression<bool>? isWorthIt,
+    Expression<bool>? isPinned,
     Expression<String>? postPurchaseRating,
     Expression<DateTime>? deletedAt,
     Expression<DateTime>? createdAt,
@@ -1752,6 +1852,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (imagePath != null) 'image_path': imagePath,
       if (mood != null) 'mood': mood,
       if (isWorthIt != null) 'is_worth_it': isWorthIt,
+      if (isPinned != null) 'is_pinned': isPinned,
       if (postPurchaseRating != null)
         'post_purchase_rating': postPurchaseRating,
       if (deletedAt != null) 'deleted_at': deletedAt,
@@ -1772,6 +1873,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<String?>? imagePath,
     Value<String?>? mood,
     Value<bool>? isWorthIt,
+    Value<bool>? isPinned,
     Value<String?>? postPurchaseRating,
     Value<DateTime?>? deletedAt,
     Value<DateTime>? createdAt,
@@ -1789,6 +1891,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       imagePath: imagePath ?? this.imagePath,
       mood: mood ?? this.mood,
       isWorthIt: isWorthIt ?? this.isWorthIt,
+      isPinned: isPinned ?? this.isPinned,
       postPurchaseRating: postPurchaseRating ?? this.postPurchaseRating,
       deletedAt: deletedAt ?? this.deletedAt,
       createdAt: createdAt ?? this.createdAt,
@@ -1836,6 +1939,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (isWorthIt.present) {
       map['is_worth_it'] = Variable<bool>(isWorthIt.value);
     }
+    if (isPinned.present) {
+      map['is_pinned'] = Variable<bool>(isPinned.value);
+    }
     if (postPurchaseRating.present) {
       map['post_purchase_rating'] = Variable<String>(postPurchaseRating.value);
     }
@@ -1863,6 +1969,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('imagePath: $imagePath, ')
           ..write('mood: $mood, ')
           ..write('isWorthIt: $isWorthIt, ')
+          ..write('isPinned: $isPinned, ')
           ..write('postPurchaseRating: $postPurchaseRating, ')
           ..write('deletedAt: $deletedAt, ')
           ..write('createdAt: $createdAt')
@@ -9569,6 +9676,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
 typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
   required String name,
+  Value<String?> description,
   required TransactionType type,
   required String iconKey,
   required int colorHex,
@@ -9577,6 +9685,7 @@ typedef $$CategoriesTableCreateCompanionBuilder = CategoriesCompanion Function({
 typedef $$CategoriesTableUpdateCompanionBuilder = CategoriesCompanion Function({
   Value<int> id,
   Value<String> name,
+  Value<String?> description,
   Value<TransactionType> type,
   Value<String> iconKey,
   Value<int> colorHex,
@@ -9712,6 +9821,11 @@ class $$CategoriesTableFilterComposer
 
   ColumnFilters<String> get name => $composableBuilder(
     column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get description => $composableBuilder(
+    column: $table.description,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9882,6 +9996,11 @@ class $$CategoriesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get type => $composableBuilder(
     column: $table.type,
     builder: (column) => ColumnOrderings(column),
@@ -9917,6 +10036,11 @@ class $$CategoriesTableAnnotationComposer
 
   GeneratedColumn<String> get name =>
       $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get description => $composableBuilder(
+    column: $table.description,
+    builder: (column) => column,
+  );
 
   GeneratedColumnWithTypeConverter<TransactionType, String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
@@ -10095,6 +10219,7 @@ class $$CategoriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<String> name = const Value.absent(),
+                Value<String?> description = const Value.absent(),
                 Value<TransactionType> type = const Value.absent(),
                 Value<String> iconKey = const Value.absent(),
                 Value<int> colorHex = const Value.absent(),
@@ -10102,6 +10227,7 @@ class $$CategoriesTableTableManager
               }) => CategoriesCompanion(
                 id: id,
                 name: name,
+                description: description,
                 type: type,
                 iconKey: iconKey,
                 colorHex: colorHex,
@@ -10111,6 +10237,7 @@ class $$CategoriesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 required String name,
+                Value<String?> description = const Value.absent(),
                 required TransactionType type,
                 required String iconKey,
                 required int colorHex,
@@ -10118,6 +10245,7 @@ class $$CategoriesTableTableManager
               }) => CategoriesCompanion.insert(
                 id: id,
                 name: name,
+                description: description,
                 type: type,
                 iconKey: iconKey,
                 colorHex: colorHex,
@@ -10894,6 +11022,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<String?> imagePath,
       Value<String?> mood,
       Value<bool> isWorthIt,
+      Value<bool> isPinned,
       Value<String?> postPurchaseRating,
       Value<DateTime?> deletedAt,
       Value<DateTime> createdAt,
@@ -10912,6 +11041,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String?> imagePath,
       Value<String?> mood,
       Value<bool> isWorthIt,
+      Value<bool> isPinned,
       Value<String?> postPurchaseRating,
       Value<DateTime?> deletedAt,
       Value<DateTime> createdAt,
@@ -11052,6 +11182,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<bool> get isWorthIt => $composableBuilder(
     column: $table.isWorthIt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -11226,6 +11361,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<bool> get isPinned => $composableBuilder(
+    column: $table.isPinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get postPurchaseRating => $composableBuilder(
     column: $table.postPurchaseRating,
     builder: (column) => ColumnOrderings(column),
@@ -11328,6 +11468,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<bool> get isWorthIt =>
       $composableBuilder(column: $table.isWorthIt, builder: (column) => column);
+
+  GeneratedColumn<bool> get isPinned =>
+      $composableBuilder(column: $table.isPinned, builder: (column) => column);
 
   GeneratedColumn<String> get postPurchaseRating => $composableBuilder(
     column: $table.postPurchaseRating,
@@ -11483,6 +11626,7 @@ class $$TransactionsTableTableManager
                 Value<String?> imagePath = const Value.absent(),
                 Value<String?> mood = const Value.absent(),
                 Value<bool> isWorthIt = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<String?> postPurchaseRating = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -11499,6 +11643,7 @@ class $$TransactionsTableTableManager
                 imagePath: imagePath,
                 mood: mood,
                 isWorthIt: isWorthIt,
+                isPinned: isPinned,
                 postPurchaseRating: postPurchaseRating,
                 deletedAt: deletedAt,
                 createdAt: createdAt,
@@ -11517,6 +11662,7 @@ class $$TransactionsTableTableManager
                 Value<String?> imagePath = const Value.absent(),
                 Value<String?> mood = const Value.absent(),
                 Value<bool> isWorthIt = const Value.absent(),
+                Value<bool> isPinned = const Value.absent(),
                 Value<String?> postPurchaseRating = const Value.absent(),
                 Value<DateTime?> deletedAt = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -11533,6 +11679,7 @@ class $$TransactionsTableTableManager
                 imagePath: imagePath,
                 mood: mood,
                 isWorthIt: isWorthIt,
+                isPinned: isPinned,
                 postPurchaseRating: postPurchaseRating,
                 deletedAt: deletedAt,
                 createdAt: createdAt,
