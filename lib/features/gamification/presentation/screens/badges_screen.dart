@@ -204,7 +204,7 @@ class BadgesScreen extends ConsumerWidget {
                               ),
                               const Spacer(),
                               Text(
-                                badge.title,
+                                _badgeTitle(badge.id, badge.title, isEn: isEn),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.titleSmall?.copyWith(
@@ -213,7 +213,11 @@ class BadgesScreen extends ConsumerWidget {
                               ),
                               const SizedBox(height: 3),
                               Text(
-                                badge.description,
+                                _badgeDescription(
+                                  badge.id,
+                                  badge.description,
+                                  isEn: isEn,
+                                ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.labelSmall?.copyWith(
@@ -233,6 +237,33 @@ class BadgesScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
+  String _badgeTitle(String id, String fallback, {required bool isEn}) {
+    if (!isEn) return fallback;
+    return switch (id) {
+      'first_step' => 'First Step',
+      'streak_7' => '7-Day Streak',
+      'streak_30' => '30-Day Consistent',
+      'receipt_hunter' => 'Receipt Hunter',
+      'saving_queen' => 'Saving Queen',
+      'goal_chaser' => 'Goal Chaser',
+      _ => fallback,
+    };
+  }
+
+  String _badgeDescription(String id, String fallback, {required bool isEn}) {
+    if (!isEn) return fallback;
+    return switch (id) {
+      'first_step' => 'Log your first transaction in Mihuu.',
+      'streak_7' => 'Keep logging for 7 days in a row.',
+      'streak_30' => 'Amazing! 30 straight days without missing a log.',
+      'receipt_hunter' => 'Attach a receipt photo to 5 transactions.',
+      'saving_queen' =>
+        'Keep this month\'s expenses under income (min. 5 logs).',
+      'goal_chaser' => 'Start saving in a goal jar or complete 1 goal.',
+      _ => fallback,
+    };
   }
 
   IconData _badgeIcon(String key) {

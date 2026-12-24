@@ -142,9 +142,10 @@ class RewardVouchersScreen extends ConsumerWidget {
     MihuuDesignSystem ds, {
     required bool isEn,
   }) async {
+    final title = voucher.localizedTitle(isEn: isEn);
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: isEn ? 'Claim ${voucher.title}?' : 'Klaim ${voucher.title}?',
+      title: isEn ? 'Claim $title?' : 'Klaim $title?',
       message: isEn
           ? 'Show this voucher after claiming as proof of your special reward!'
           : 'Tunjukkan kupon ini setelah diklaim sebagai bukti hadiah spesialmu!',
@@ -157,8 +158,8 @@ class RewardVouchersScreen extends ConsumerWidget {
       showMihuuToast(
         context,
         isEn
-            ? '${voucher.title} claimed!'
-            : '${voucher.title} berhasil diklaim!',
+            ? '$title claimed!'
+            : '$title berhasil diklaim!',
       );
     }
   }
@@ -209,14 +210,14 @@ class _VoucherTicketCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    voucher.title,
+                    voucher.localizedTitle(isEn: isEn),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    voucher.subtitle,
+                    voucher.localizedSubtitle(isEn: isEn),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -272,7 +273,7 @@ class _VoucherTicketCard extends StatelessWidget {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            voucher.requirementLabel,
+                            voucher.localizedRequirementLabel(isEn: isEn),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
