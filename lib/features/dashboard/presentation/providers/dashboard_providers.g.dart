@@ -60,6 +60,57 @@ final class ComputeDashboardSummaryUseCaseProvider
 String _$computeDashboardSummaryUseCaseHash() =>
     r'b0db5dedcb4c80df3e44b6c873be2bea7702555b';
 
+@ProviderFor(computeDashboardAnalyticsUseCase)
+final computeDashboardAnalyticsUseCaseProvider =
+    ComputeDashboardAnalyticsUseCaseProvider._();
+
+final class ComputeDashboardAnalyticsUseCaseProvider
+    extends
+        $FunctionalProvider<
+          ComputeDashboardAnalyticsUseCase,
+          ComputeDashboardAnalyticsUseCase,
+          ComputeDashboardAnalyticsUseCase
+        >
+    with $Provider<ComputeDashboardAnalyticsUseCase> {
+  ComputeDashboardAnalyticsUseCaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'computeDashboardAnalyticsUseCaseProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$computeDashboardAnalyticsUseCaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<ComputeDashboardAnalyticsUseCase> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ComputeDashboardAnalyticsUseCase create(Ref ref) {
+    return computeDashboardAnalyticsUseCase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ComputeDashboardAnalyticsUseCase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ComputeDashboardAnalyticsUseCase>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$computeDashboardAnalyticsUseCaseHash() =>
+    r'7171b880bcef9aeeec2574d0816a45ef882f92ff';
+
 @ProviderFor(currentMonthDashboardSummary)
 final currentMonthDashboardSummaryProvider =
     CurrentMonthDashboardSummaryProvider._();
@@ -108,3 +159,103 @@ final class CurrentMonthDashboardSummaryProvider
 
 String _$currentMonthDashboardSummaryHash() =>
     r'571c098391a6992fc1017ee8973085ade84dae78';
+
+@ProviderFor(monthlyDashboardAnalytics)
+final monthlyDashboardAnalyticsProvider = MonthlyDashboardAnalyticsFamily._();
+
+final class MonthlyDashboardAnalyticsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<DashboardAnalytics>,
+          AsyncValue<DashboardAnalytics>,
+          AsyncValue<DashboardAnalytics>
+        >
+    with $Provider<AsyncValue<DashboardAnalytics>> {
+  MonthlyDashboardAnalyticsProvider._({
+    required MonthlyDashboardAnalyticsFamily super.from,
+    required ({int year, int month}) super.argument,
+  }) : super(
+         retry: null,
+         name: r'monthlyDashboardAnalyticsProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$monthlyDashboardAnalyticsHash();
+
+  @override
+  String toString() {
+    return r'monthlyDashboardAnalyticsProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<DashboardAnalytics>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<DashboardAnalytics> create(Ref ref) {
+    final argument = this.argument as ({int year, int month});
+    return monthlyDashboardAnalytics(
+      ref,
+      year: argument.year,
+      month: argument.month,
+    );
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<DashboardAnalytics> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<DashboardAnalytics>>(
+        value,
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is MonthlyDashboardAnalyticsProvider &&
+        other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$monthlyDashboardAnalyticsHash() =>
+    r'e90facfe9f1b1fbfc59fcb700d8eac39c4d7f543';
+
+final class MonthlyDashboardAnalyticsFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          AsyncValue<DashboardAnalytics>,
+          ({int year, int month})
+        > {
+  MonthlyDashboardAnalyticsFamily._()
+    : super(
+        retry: null,
+        name: r'monthlyDashboardAnalyticsProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  MonthlyDashboardAnalyticsProvider call({
+    required int year,
+    required int month,
+  }) => MonthlyDashboardAnalyticsProvider._(
+    argument: (year: year, month: month),
+    from: this,
+  );
+
+  @override
+  String toString() => r'monthlyDashboardAnalyticsProvider';
+}
