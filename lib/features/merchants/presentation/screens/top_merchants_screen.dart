@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -23,6 +24,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final now = DateTime.now();
     final start =
         _yearly ? DateTime(now.year, 1, 1) : DateTime(now.year, now.month, 1);
@@ -38,14 +42,18 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
     );
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    final periodText = _yearly ? 'tahun ini' : 'bulan ini';
+    final periodText = _yearly
+        ? (isEn ? 'this year' : 'tahun ini')
+        : (isEn ? 'this month' : 'bulan ini');
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Top Merchant',
-            subtitle: 'Tempat paling sering kamu jajan',
+          MihuuHeader(
+            title: isEn ? 'Top Merchants' : 'Top Merchant',
+            subtitle: isEn
+                ? 'Where you spend the most'
+                : 'Tempat paling sering kamu jajan',
             showBack: true,
           ),
           Padding(
@@ -53,13 +61,13 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
             child: Row(
               children: [
                 MihuuChip(
-                  label: 'Bulan Ini',
+                  label: isEn ? 'This Month' : 'Bulan Ini',
                   selected: !_yearly,
                   onTap: () => setState(() => _yearly = false),
                 ),
                 const SizedBox(width: 8),
                 MihuuChip(
-                  label: 'Tahun Ini',
+                  label: isEn ? 'This Year' : 'Tahun Ini',
                   selected: _yearly,
                   onTap: () => setState(() => _yearly = true),
                 ),
@@ -69,11 +77,13 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
           Expanded(
             child: txAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
+              error: (_, _) => Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Leaderboard merchant belum bisa dimuat.',
+                    isEn
+                        ? 'Could not load merchant leaderboard.'
+                        : 'Leaderboard merchant belum bisa dimuat.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -98,7 +108,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada data jajan $periodText',
+                            isEn
+                                ? 'No spending data $periodText yet'
+                                : 'Belum ada data jajan $periodText',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -106,7 +118,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Catat pengeluaran dengan nama tempat/toko supaya leaderboard otomatis terisi.',
+                            isEn
+                                ? 'Log expenses with merchant/store names to fill the leaderboard automatically.'
+                                : 'Catat pengeluaran dengan nama tempat/toko supaya leaderboard otomatis terisi.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -155,7 +169,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'Juara #1 $periodText',
+                                      isEn
+                                          ? '#1 Winner $periodText'
+                                          : 'Juara #1 $periodText',
                                       style:
                                           theme.textTheme.labelSmall?.copyWith(
                                         color: theme.colorScheme.primary,
@@ -164,7 +180,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Sudah habis $amountLabel di ${top.merchantName} $periodText',
+                                      isEn
+                                          ? 'Spent $amountLabel at ${top.merchantName} $periodText'
+                                          : 'Sudah habis $amountLabel di ${top.merchantName} $periodText',
                                       style:
                                           theme.textTheme.titleSmall?.copyWith(
                                         fontWeight: FontWeight.w700,
@@ -232,7 +250,9 @@ class _TopMerchantsScreenState extends ConsumerState<TopMerchantsScreen> {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      '${entry.visitCount}x transaksi',
+                                      isEn
+                                          ? '${entry.visitCount}x transactions'
+                                          : '${entry.visitCount}x transaksi',
                                       style:
                                           theme.textTheme.labelSmall?.copyWith(
                                         color:
