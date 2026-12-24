@@ -34,20 +34,26 @@ void main() {
     final expenseCategories =
         await repository.watchCategoriesByType(TransactionKind.expense).first;
     final categoryId = expenseCategories.first.id;
+    final cards = await db.select(db.cards).get();
+    final cardId = cards.first.id;
 
     final decId = await repository.saveTransaction(
       title: 'Makan siang',
       amount: 25000,
       type: TransactionKind.expense,
       categoryId: categoryId,
+      cardId: cardId,
       occurredAt: DateTime(2026, 12, 10),
       note: 'Nasi padang',
+      tag: 'Event - Jalan ke Malino',
+      imagePath: '/tmp/struk_malino.jpg',
     );
     await repository.saveTransaction(
       title: 'Kopi November',
       amount: 18000,
       type: TransactionKind.expense,
       categoryId: categoryId,
+      cardId: cardId,
       occurredAt: DateTime(2026, 11, 20),
     );
 
@@ -56,7 +62,10 @@ void main() {
         .first;
     expect(decList.length, 1);
     expect(decList.first.title, 'Makan siang');
+    expect(decList.first.tag, 'Event - Jalan ke Malino');
+    expect(decList.first.imagePath, '/tmp/struk_malino.jpg');
     expect(decList.first.categoryName, isNotNull);
+    expect(decList.first.cardName, isNotNull);
 
     await repository.updateTransaction(
       id: decId,
@@ -64,8 +73,11 @@ void main() {
       amount: 35000,
       type: TransactionKind.expense,
       categoryId: categoryId,
+      cardId: cardId,
       occurredAt: DateTime(2026, 12, 10),
       note: 'Sate ayam',
+      tag: 'Liburan Malino',
+      imagePath: '/tmp/struk_update.jpg',
     );
 
     final afterUpdate = await repository
@@ -73,6 +85,8 @@ void main() {
         .first;
     expect(afterUpdate.first.title, 'Makan malam');
     expect(afterUpdate.first.amount, 35000);
+    expect(afterUpdate.first.tag, 'Liburan Malino');
+    expect(afterUpdate.first.imagePath, '/tmp/struk_update.jpg');
 
     await repository.deleteTransaction(decId);
     final afterDelete = await repository
