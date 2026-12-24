@@ -50,6 +50,7 @@ class BackupRepository {
           .map((c) => {
                 'id': c.id,
                 'name': c.name,
+                'description': c.description,
                 'type': c.type.name,
                 'iconKey': c.iconKey,
                 'colorHex': c.colorHex,
@@ -288,6 +289,7 @@ class BackupRepository {
               CategoriesCompanion.insert(
                 id: Value(item['id'] as int),
                 name: item['name'] as String,
+                description: Value(item['description'] as String?),
                 type: TransactionType.values.byName(item['type'] as String),
                 iconKey: item['iconKey'] as String,
                 colorHex: item['colorHex'] as int,

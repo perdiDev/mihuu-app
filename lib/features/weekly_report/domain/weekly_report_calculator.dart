@@ -63,9 +63,21 @@ class WeeklyReportCalculator {
   static WeeklyReportData compute({
     required List<TransactionEntity> allTransactions,
     required DateTime now,
+    bool? weekStartsOnMonday,
   }) {
-    final endDay = DateTime(now.year, now.month, now.day);
-    final startDay = endDay.subtract(const Duration(days: 6));
+    final today = DateTime(now.year, now.month, now.day);
+    final DateTime startDay;
+    final DateTime endDay;
+    if (weekStartsOnMonday == null) {
+      endDay = today;
+      startDay = endDay.subtract(const Duration(days: 6));
+    } else {
+      final daysFromStart = weekStartsOnMonday
+          ? today.weekday - DateTime.monday
+          : today.weekday % 7;
+      startDay = today.subtract(Duration(days: daysFromStart));
+      endDay = startDay.add(const Duration(days: 6));
+    }
     final prevStartDay = startDay.subtract(const Duration(days: 7));
     final endExclusive = endDay.add(const Duration(days: 1));
 

@@ -7,6 +7,7 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/searchable_icon_picker.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
@@ -252,17 +253,11 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _iconChoices.map((c) {
-                return MihuuChip(
-                  label: c.label,
-                  icon: categoryIconFromKey(c.key),
-                  selected: _iconKey == c.key,
-                  onTap: () => setState(() => _iconKey = c.key),
-                );
-              }).toList(),
+            SearchableIconPicker(
+              choices: _iconChoices,
+              selectedKey: _iconKey,
+              onSelected: (key) => setState(() => _iconKey = key),
+              iconBuilder: categoryIconFromKey,
             ),
             const SizedBox(height: 10),
             catsAsync.when(

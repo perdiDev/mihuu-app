@@ -8,6 +8,7 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/weekly_report_calculator.dart';
 
@@ -19,6 +20,9 @@ class WeeklyReportScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
+    final weekStartsOnMonday = ref.watch(
+      userProfileProvider.select((s) => s.weekStartsOnMonday),
+    );
     final currentMonthAsync = ref.watch(
       monthlyTransactionsProvider(year: now.year, month: now.month),
     );
@@ -59,6 +63,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                 final report = WeeklyReportCalculator.compute(
                   allTransactions: [...currentTxs, ...prevTxs],
                   now: now,
+                  weekStartsOnMonday: weekStartsOnMonday,
                 );
                 final stampColor = switch (report.stamp) {
                   WeeklyStampKind.frugalQueen => ds.incomeColor,

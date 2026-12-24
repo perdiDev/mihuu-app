@@ -14,6 +14,7 @@ import '../../../../core/widgets/detent_budget_slider.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/pastel_confetti_overlay.dart';
 import '../../../../core/widgets/safe_currency_text.dart';
+import '../../../../core/widgets/searchable_icon_picker.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/savings_goal_entity.dart';
 import '../../domain/repositories/savings_repository.dart';
@@ -730,17 +731,11 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
               ),
             ),
             const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: savingsIconChoices.map((choice) {
-                return MihuuChip(
-                  label: choice.label,
-                  icon: savingsIconFromKey(choice.key),
-                  selected: _iconKey == choice.key,
-                  onTap: () => setState(() => _iconKey = choice.key),
-                );
-              }).toList(),
+            SearchableIconPicker(
+              choices: savingsIconChoices,
+              selectedKey: _iconKey,
+              onSelected: (key) => setState(() => _iconKey = key),
+              iconBuilder: savingsIconFromKey,
             ),
             const SizedBox(height: 14),
             Text(
