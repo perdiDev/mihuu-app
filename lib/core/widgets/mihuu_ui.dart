@@ -353,6 +353,8 @@ class MihuuHeader extends StatelessWidget {
     this.leading,
     this.trailing,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 10),
+    this.titleFontSize = 22,
+    this.subtitleFontSize,
   });
 
   final String title;
@@ -362,6 +364,8 @@ class MihuuHeader extends StatelessWidget {
   final Widget? leading;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
+  final double titleFontSize;
+  final double? subtitleFontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -397,9 +401,9 @@ class MihuuHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      fontSize: 22,
+                      fontSize: titleFontSize,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: -0.6,
+                      letterSpacing: -0.5,
                       height: 1.15,
                     ),
                   ),
@@ -410,6 +414,7 @@ class MihuuHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
+                        fontSize: subtitleFontSize,
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
