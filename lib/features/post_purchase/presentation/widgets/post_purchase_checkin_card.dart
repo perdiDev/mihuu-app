@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/post_purchase_evaluator.dart';
 
@@ -34,6 +36,7 @@ class PostPurchaseCheckInCard extends ConsumerWidget {
 
         final tx = pending.first;
         final theme = Theme.of(context);
+        final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
         return MihuuSurfaceCard(
           margin: const EdgeInsets.fromLTRB(20, 0, 20, 12),
           padding: const EdgeInsets.all(14),
@@ -49,7 +52,7 @@ class PostPurchaseCheckInCard extends ConsumerWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Evaluasi Pembelian H+7',
+                    isEn ? 'Day-7 Purchase Check-In' : 'Evaluasi Pembelian H+7',
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.primary,
@@ -59,7 +62,9 @@ class PostPurchaseCheckInCard extends ConsumerWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Gimana, masih puas sama "${tx.title}" (${CurrencyFormatter.format(tx.amount)}) minggu lalu?',
+                isEn
+                    ? 'Still happy with "${tx.title}" (${CurrencyFormatter.format(tx.amount)}) from last week?'
+                    : 'Gimana, masih puas sama "${tx.title}" (${CurrencyFormatter.format(tx.amount)}) minggu lalu?',
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontWeight: FontWeight.w600,
                 ),
