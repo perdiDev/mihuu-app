@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/currency_formatter.dart';
@@ -50,6 +51,7 @@ class UserProfileState {
     this.bottomNavItemIds = BottomNavConfig.defaultIds,
     this.weekStartsOnMonday = true,
     this.outdoorContrastMode = false,
+    this.language = AppLanguage.id,
   });
 
   final String nickname;
@@ -93,6 +95,7 @@ class UserProfileState {
   final List<String> bottomNavItemIds;
   final bool weekStartsOnMonday;
   final bool outdoorContrastMode;
+  final AppLanguage language;
 
   DateTime? get specialDayDate =>
       specialDayDateIso == null ? null : DateTime.tryParse(specialDayDateIso!);
@@ -150,6 +153,7 @@ class UserProfileState {
     List<String>? bottomNavItemIds,
     bool? weekStartsOnMonday,
     bool? outdoorContrastMode,
+    AppLanguage? language,
   }) {
     return UserProfileState(
       nickname: nickname ?? this.nickname,
@@ -202,14 +206,26 @@ class UserProfileState {
       bottomNavItemIds: bottomNavItemIds ?? this.bottomNavItemIds,
       weekStartsOnMonday: weekStartsOnMonday ?? this.weekStartsOnMonday,
       outdoorContrastMode: outdoorContrastMode ?? this.outdoorContrastMode,
+      language: language ?? this.language,
     );
   }
 
-  /// Warm Bahasa Indonesia greeting based on time of day.
+  /// Warm greeting based on time of day and active [language].
   String greetingFor(DateTime now) {
     final hour = now.hour;
     final name = nickname.trim();
     final suffix = name.isEmpty ? '' : ', $name';
+    if (language.isEnglish) {
+      if (hour >= 4 && hour < 12) {
+        return 'Good morning$suffix!';
+      } else if (hour >= 12 && hour < 17) {
+        return 'Good afternoon$suffix!';
+      } else if (hour >= 17 && hour < 21) {
+        return 'Good evening$suffix!';
+      } else {
+        return 'Good night$suffix!';
+      }
+    }
     if (hour >= 4 && hour < 11) {
       return 'Selamat pagi$suffix!';
     } else if (hour >= 11 && hour < 15) {
@@ -223,6 +239,17 @@ class UserProfileState {
 
   String subGreetingFor(DateTime now) {
     final hour = now.hour;
+    if (language.isEnglish) {
+      if (hour >= 4 && hour < 12) {
+        return 'Let\'s log today\'s spending.';
+      } else if (hour >= 12 && hour < 17) {
+        return 'What\'s for lunch? Log it here.';
+      } else if (hour >= 17 && hour < 21) {
+        return 'Check this evening\'s spending.';
+      } else {
+        return 'Spent anything today? Log it.';
+      }
+    }
     if (hour >= 4 && hour < 11) {
       return 'Yuk catat jajan hari ini.';
     } else if (hour >= 11 && hour < 15) {
@@ -277,6 +304,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
   static const _kBottomNavItemIds = 'mihuu_bottom_nav_item_ids';
   static const _kWeekStartsOnMonday = 'mihuu_week_starts_on_monday';
   static const _kOutdoorContrastMode = 'mihuu_outdoor_contrast_mode';
+  static const _kAppLanguage = 'mihuu_app_language';
 
   @override
   UserProfileState build() {
@@ -345,6 +373,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
           : BottomNavConfig.normalizeIds(storedNavIds),
       weekStartsOnMonday: prefs.getBool(_kWeekStartsOnMonday) ?? true,
       outdoorContrastMode: prefs.getBool(_kOutdoorContrastMode) ?? false,
+      language: AppLanguage.fromStorageKey(prefs.getString(_kAppLanguage)),
     );
   }
 
@@ -680,6 +709,12 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_kOutdoorContrastMode, enabled);
     state = state.copyWith(outdoorContrastMode: enabled);
+  }
+
+  Future<void> setLanguage(AppLanguage language) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setString(_kAppLanguage, language.storageKey);
+    state = state.copyWith(language: language);
   }
 }
 
