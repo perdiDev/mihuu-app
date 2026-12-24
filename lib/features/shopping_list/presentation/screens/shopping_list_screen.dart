@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/shopping_item_entity.dart';
@@ -20,6 +22,9 @@ class ShoppingListScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final itemsAsync = ref.watch(shoppingItemsProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -31,7 +36,7 @@ class ShoppingListScreen extends ConsumerWidget {
         padding: EdgeInsets.only(right: 4, bottom: 92 + navClearance),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Barang',
+          tooltip: isEn ? 'Add Item' : 'Tambah Barang',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -44,15 +49,21 @@ class ShoppingListScreen extends ConsumerWidget {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Daftar Belanja',
-            subtitle: 'Centang di kasir, otomatis jadi 1 transaksi',
+            title: isEn ? 'Shopping List' : 'Daftar Belanja',
+            subtitle: isEn
+                ? 'Check off at checkout, becomes 1 transaction'
+                : 'Centang di kasir, otomatis jadi 1 transaksi',
             showBack: !isShellTab,
           ),
           Expanded(
             child: itemsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat daftar belanja.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load shopping list.'
+                      : 'Gagal memuat daftar belanja.',
+                ),
               ),
               data: (items) {
                 final totals = ShoppingListTotals.fromItems(items);
@@ -64,7 +75,9 @@ class ShoppingListScreen extends ConsumerWidget {
                               child: Padding(
                                 padding: const EdgeInsets.all(28),
                                 child: Text(
-                                  'Daftar belanja masih kosong. Tambahkan kebutuhan bulanan atau minimarket di sini.',
+                                  isEn
+                                      ? 'Your shopping list is empty. Add monthly groceries or minimarket items here.'
+                                      : 'Daftar belanja masih kosong. Tambahkan kebutuhan bulanan atau minimarket di sini.',
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -81,6 +94,7 @@ class ShoppingListScreen extends ConsumerWidget {
                                 final item = items[index];
                                 return _ShoppingItemTile(
                                   item: item,
+                                  isEn: isEn,
                                   onToggle: () => ref
                                       .read(shoppingListRepositoryProvider)
                                       .toggleChecked(
@@ -119,7 +133,9 @@ class ShoppingListScreen extends ConsumerWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 Text(
-                                  'Dicentang (${totals.checkedItems} item)',
+                                  isEn
+                                      ? 'Checked (${totals.checkedItems} items)'
+                                      : 'Dicentang (${totals.checkedItems} item)',
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -137,11 +153,12 @@ class ShoppingListScreen extends ConsumerWidget {
                             ),
                           ),
                           MihuuButton(
-                            label: 'Selesai Belanja',
+                            label: isEn ? 'Finish Shopping' : 'Selesai Belanja',
                             icon: LucideIcons.circleCheck,
                             onPressed: totals.checkedTotal <= 0
                                 ? null
-                                : () => _finishShopping(context, ref, items),
+                                : () =>
+                                    _finishShopping(context, ref, items, isEn),
                           ),
                         ],
                       ),
@@ -160,6 +177,7 @@ class ShoppingListScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     List<ShoppingItemEntity> allItems,
+    bool isEn,
   ) async {
     final checked = allItems.where((i) => i.isChecked).toList();
     final total = checked.fold<int>(0, (sum, i) => sum + i.subtotal);
@@ -167,9 +185,10 @@ class ShoppingListScreen extends ConsumerWidget {
 
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Catat belanja sekarang?',
-      message:
-          '${checked.length} barang (${CurrencyFormatter.format(total)}) akan dicatat sebagai 1 transaksi pengeluaran.',
+      title: isEn ? 'Log shopping now?' : 'Catat belanja sekarang?',
+      message: isEn
+          ? '${checked.length} items (${CurrencyFormatter.format(total)}) will be logged as 1 expense transaction.'
+          : '${checked.length} barang (${CurrencyFormatter.format(total)}) akan dicatat sebagai 1 transaksi pengeluaran.',
     );
     if (!confirmed || !context.mounted) return;
 
@@ -181,13 +200,20 @@ class ShoppingListScreen extends ConsumerWidget {
           .first;
       if (cards.isEmpty || categories.isEmpty) {
         if (context.mounted) {
-          showMihuuToast(context, 'Pastikan kartu & kategori sudah tersedia.');
+          showMihuuToast(
+            context,
+            isEn
+                ? 'Make sure cards & categories are available.'
+                : 'Pastikan kartu & kategori sudah tersedia.',
+          );
         }
         return;
       }
 
       final shoppingCategory = categories.firstWhere(
-        (c) => c.name.toLowerCase().contains('belanja'),
+        (c) =>
+            c.name.toLowerCase().contains('belanja') ||
+            c.name.toLowerCase().contains('shop'),
         orElse: () => categories.first,
       );
       final noteLines = checked
@@ -198,7 +224,9 @@ class ShoppingListScreen extends ConsumerWidget {
           .join('\n');
 
       await ref.read(transactionRepositoryProvider).saveTransaction(
-            title: 'Belanja (${checked.length} item)',
+            title: isEn
+                ? 'Shopping (${checked.length} items)'
+                : 'Belanja (${checked.length} item)',
             amount: total,
             type: TransactionKind.expense,
             categoryId: shoppingCategory.id,
@@ -212,12 +240,19 @@ class ShoppingListScreen extends ConsumerWidget {
       if (context.mounted) {
         showMihuuToast(
           context,
-          'Transaksi belanja ${CurrencyFormatter.format(total)} berhasil dicatat!',
+          isEn
+              ? 'Shopping transaction ${CurrencyFormatter.format(total)} saved!'
+              : 'Transaksi belanja ${CurrencyFormatter.format(total)} berhasil dicatat!',
         );
       }
     } on Exception catch (e) {
       if (context.mounted) {
-        showMihuuToast(context, 'Gagal mencatat belanja: $e');
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to log shopping: $e'
+              : 'Gagal mencatat belanja: $e',
+        );
       }
     }
   }
@@ -226,11 +261,13 @@ class ShoppingListScreen extends ConsumerWidget {
 class _ShoppingItemTile extends StatelessWidget {
   const _ShoppingItemTile({
     required this.item,
+    required this.isEn,
     required this.onToggle,
     required this.onDelete,
   });
 
   final ShoppingItemEntity item;
+  final bool isEn;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
 
@@ -282,7 +319,7 @@ class _ShoppingItemTile extends StatelessWidget {
             ),
             MihuuIconButton(
               icon: LucideIcons.trash2,
-              tooltip: 'Hapus',
+              tooltip: isEn ? 'Delete' : 'Hapus',
               size: 32,
               iconSize: 15,
               bordered: false,
@@ -319,6 +356,9 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
@@ -333,7 +373,7 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tambah Barang Belanja',
+              isEn ? 'Add Shopping Item' : 'Tambah Barang Belanja',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -342,8 +382,10 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _nameCtrl,
-              label: 'Nama barang',
-              hint: 'Mis. Beras 5kg, Sabun Cuci',
+              label: isEn ? 'Item name' : 'Nama barang',
+              hint: isEn
+                  ? 'e.g. Rice 5kg, Laundry Soap'
+                  : 'Mis. Beras 5kg, Sabun Cuci',
             ),
             const SizedBox(height: 10),
             Row(
@@ -351,7 +393,9 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
                 Expanded(
                   child: MihuuTextField(
                     controller: _priceCtrl,
-                    label: 'Estimasi harga (Rp)',
+                    label: isEn
+                        ? 'Estimated price (Rp)'
+                        : 'Estimasi harga (Rp)',
                     hint: '15000',
                     textCapitalization: TextCapitalization.none,
                   ),
@@ -361,7 +405,7 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
                   width: 96,
                   child: MihuuTextField(
                     controller: _qtyCtrl,
-                    label: 'Jumlah',
+                    label: isEn ? 'Qty' : 'Jumlah',
                     textCapitalization: TextCapitalization.none,
                   ),
                 ),
@@ -369,7 +413,7 @@ class _AddShoppingItemSheetState extends ConsumerState<_AddShoppingItemSheet> {
             ),
             const SizedBox(height: 14),
             MihuuButton(
-              label: 'Tambah ke Daftar',
+              label: isEn ? 'Add to List' : 'Tambah ke Daftar',
               icon: LucideIcons.plus,
               expand: true,
               onPressed: () async {
