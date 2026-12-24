@@ -14,6 +14,61 @@ enum MihuuFontFamily {
     subtitle: 'Inter — nyaman dibaca panjang',
     familyName: 'Inter',
   ),
+  poppins(
+    displayName: 'Bulat Modern',
+    subtitle: 'Poppins — geometris & ceria',
+    familyName: 'Poppins',
+  ),
+  nunito(
+    displayName: 'Imut Lembut',
+    subtitle: 'Nunito — bulat halus & hangat',
+    familyName: 'Nunito',
+  ),
+  quicksand(
+    displayName: 'Kapsul Manis',
+    subtitle: 'Quicksand — ringan & playful',
+    familyName: 'Quicksand',
+  ),
+  outfit(
+    displayName: 'Minimal Futuristik',
+    subtitle: 'Outfit — simetris & bersih',
+    familyName: 'Outfit',
+  ),
+  manrope(
+    displayName: 'Rapi Elegan',
+    subtitle: 'Manrope — seimbang & tajam',
+    familyName: 'Manrope',
+  ),
+  lora(
+    displayName: 'Klasik Serif',
+    subtitle: 'Lora — hangat ala buku jurnal',
+    familyName: 'Lora',
+  ),
+  playfairDisplay(
+    displayName: 'Editorial Mewah',
+    subtitle: 'Playfair Display — serif berkarakter',
+    familyName: 'PlayfairDisplay',
+  ),
+  merriweather(
+    displayName: 'Novel Nyaman',
+    subtitle: 'Merriweather — serif tegas & terbaca',
+    familyName: 'Merriweather',
+  ),
+  caveat(
+    displayName: 'Tulisan Tangan',
+    subtitle: 'Caveat — santai & personal',
+    familyName: 'Caveat',
+  ),
+  spaceGrotesk(
+    displayName: 'Brutalist Unik',
+    subtitle: 'Space Grotesk — modern & edgy',
+    familyName: 'SpaceGrotesk',
+  ),
+  jetBrainsMono(
+    displayName: 'Kode & Pixel',
+    subtitle: 'JetBrains Mono — monospaced presisi',
+    familyName: 'JetBrainsMono',
+  ),
   system(
     displayName: 'Sistem',
     subtitle: 'Ikuti font bawaan perangkat',

@@ -53,6 +53,7 @@ dependencies:
   timezone: ^0.11.2
   file_picker: ^13.6.3
   crypto: ^3.0.8
+  flex_color_picker: ^4.0.0
 
 dev_dependencies:
   flutter_test:
@@ -90,6 +91,14 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  assets:
+    - assets/images/app_icon.jpg
+    - assets/images/icon_pastel.jpg
+    - assets/images/icon_night.jpg
+    - assets/images/icon_comic.jpg
+    - assets/images/icon_cloud.jpg
+    - assets/images/icon_journal.jpg
+
   fonts:
     - family: PlusJakartaSans
       fonts:
@@ -100,6 +109,39 @@ flutter:
     - family: DMSans
       fonts:
         - asset: assets/fonts/DMSans-Regular.ttf
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito-Regular.ttf
+    - family: Quicksand
+      fonts:
+        - asset: assets/fonts/Quicksand-Regular.ttf
+    - family: Outfit
+      fonts:
+        - asset: assets/fonts/Outfit-Regular.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope-Regular.ttf
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora-Regular.ttf
+    - family: PlayfairDisplay
+      fonts:
+        - asset: assets/fonts/PlayfairDisplay-Regular.ttf
+    - family: Merriweather
+      fonts:
+        - asset: assets/fonts/Merriweather-Regular.ttf
+    - family: Caveat
+      fonts:
+        - asset: assets/fonts/Caveat-Regular.ttf
+    - family: SpaceGrotesk
+      fonts:
+        - asset: assets/fonts/SpaceGrotesk-Regular.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono-Regular.ttf
 
   # To add assets to your application, add an assets section, like this:
   # assets:
