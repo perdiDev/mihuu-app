@@ -16,6 +16,17 @@ subprojects {
     project.layout.buildDirectory.value(newSubprojectBuildDir)
 }
 subprojects {
+    if (name == "camera_android_camerax") {
+        // camera-core:1.5.3 declares concurrent-futures as runtime-only in its POM,
+        // so Gradle 9 omits it from javac's compile classpath when attaching @NonNull annotations.
+        pluginManager.withPlugin("com.android.library") {
+            dependencies {
+                add("implementation", "androidx.concurrent:concurrent-futures:1.1.0")
+            }
+        }
+    }
+}
+subprojects {
     project.evaluationDependsOn(":app")
 }
 
