@@ -1,19 +1,232 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_theme_provider.dart';
+import '../widgets/mihuu_ui.dart';
+import 'bottom_nav_config.dart';
+import 'bottom_nav_icon_helper.dart';
+import 'bottom_nav_visibility_provider.dart';
+import 'shell_retap_provider.dart';
+import '../../features/account_vault/presentation/screens/account_vault_screen.dart';
+import '../../features/arisan/presentation/screens/arisan_screen.dart';
+import '../../features/backup/presentation/screens/backup_screen.dart';
+import '../../features/budget/presentation/screens/budget_screen.dart';
+import '../../features/cards/presentation/screens/cards_screen.dart';
+import '../../features/cash_counter/presentation/screens/cash_counter_screen.dart';
+import '../../features/cooling_off/presentation/screens/cooling_off_screen.dart';
+import '../../features/dashboard/presentation/screens/analytics_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
+import '../../features/dashboard/presentation/screens/mihuu_wrapped_screen.dart';
+import '../../features/decision_helper/presentation/screens/decision_helper_screen.dart';
+import '../../features/gamification/presentation/screens/badges_screen.dart';
+import '../../features/gamification/presentation/screens/reward_vouchers_screen.dart';
+import '../../features/merchants/presentation/screens/top_merchants_screen.dart';
+import '../../features/onboarding/presentation/screens/welcome_story_screen.dart';
+import '../../features/price_book/presentation/screens/price_book_screen.dart';
+import '../../features/promo_calculator/presentation/screens/promo_calculator_screen.dart';
+import '../../features/quick_inbox/presentation/screens/quick_inbox_screen.dart';
+import '../../features/reconcile/presentation/screens/reconcile_screen.dart';
+import '../../features/recurring/presentation/screens/recurring_screen.dart';
+import '../../features/savings/presentation/screens/date_jar_screen.dart';
+import '../../features/savings/presentation/screens/savings_screen.dart';
+import '../../features/security/presentation/screens/privacy_lock_screen.dart';
+import '../../features/settings/presentation/screens/app_icon_screen.dart';
+import '../../features/settings/presentation/screens/dashboard_customizer_screen.dart';
+import '../../features/settings/presentation/screens/error_log_screen.dart';
+import '../../features/settings/presentation/screens/gesture_cheat_sheet_screen.dart';
+import '../../features/settings/presentation/screens/navbar_customizer_screen.dart';
+import '../../features/settings/presentation/screens/notification_health_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/settings/presentation/providers/user_profile_provider.dart';
 import '../../features/settings/presentation/screens/theme_studio_screen.dart';
+import '../../features/shopping_list/presentation/screens/shopping_list_screen.dart';
+import '../../features/special_dates/presentation/screens/special_dates_screen.dart';
+import '../../features/statement_import/presentation/screens/statement_import_screen.dart';
+import '../../features/storage_cleaner/presentation/screens/storage_cleaner_screen.dart';
+import '../../features/subscriptions/presentation/screens/subscriptions_screen.dart';
+import '../../features/tags/presentation/screens/tag_summary_screen.dart';
+import '../../features/templates/presentation/screens/templates_screen.dart';
+import '../../features/time_capsule/presentation/screens/time_capsule_screen.dart';
+import '../../features/tips/presentation/screens/financial_tips_screen.dart';
 import '../../features/transactions/presentation/screens/transactions_history_screen.dart';
+import '../../features/transactions/presentation/screens/trash_screen.dart';
+import '../../features/warranty/presentation/screens/tracked_items_screen.dart';
+import '../../features/weekly_report/presentation/screens/weekly_report_screen.dart';
+import '../../features/worth_it/presentation/screens/worth_it_screen.dart';
+
+final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'root');
 
 final appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/beranda',
   routes: [
+    GoRoute(
+      path: '/riwayat',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TransactionsHistoryScreen(),
+    ),
+    GoRoute(
+      path: '/kartu',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const CardsScreen(),
+    ),
+    GoRoute(
+      path: '/tabungan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const SavingsScreen(),
+    ),
+    GoRoute(
+      path: '/berulang',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const RecurringScreen(),
+    ),
+    GoRoute(
+      path: '/template',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TemplatesScreen(),
+    ),
+    GoRoute(
+      path: '/lencana',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const BadgesScreen(),
+    ),
+    GoRoute(
+      path: '/kupon',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const RewardVouchersScreen(),
+    ),
+    GoRoute(
+      path: '/wrapped',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const MihuuWrappedScreen(),
+    ),
+    GoRoute(
+      path: '/tahan-beli',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const CoolingOffScreen(),
+    ),
+    GoRoute(
+      path: '/garansi',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TrackedItemsScreen(),
+    ),
+    GoRoute(
+      path: '/coin-flip',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const DecisionHelperScreen(),
+    ),
+    GoRoute(
+      path: '/date-jar',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const DateJarScreen(),
+    ),
+    GoRoute(
+      path: '/tanggal-spesial',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const SpecialDatesScreen(),
+    ),
+    GoRoute(
+      path: '/kapsul-waktu',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TimeCapsuleScreen(),
+    ),
+    GoRoute(
+      path: '/worth-it',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const WorthItScreen(),
+    ),
+    GoRoute(
+      path: '/langganan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const SubscriptionsScreen(),
+    ),
+    GoRoute(
+      path: '/cek-selisih',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ReconcileScreen(),
+    ),
+    GoRoute(
+      path: '/kalkulator-promo',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const PromoCalculatorScreen(),
+    ),
+    GoRoute(
+      path: '/buku-harga',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const PriceBookScreen(),
+    ),
+    GoRoute(
+      path: '/daftar-belanja',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ShoppingListScreen(),
+    ),
+    GoRoute(
+      path: '/tag',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TagSummaryScreen(),
+    ),
+    GoRoute(
+      path: '/tips',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const FinancialTipsScreen(),
+    ),
+    GoRoute(
+      path: '/rapor-mingguan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const WeeklyReportScreen(),
+    ),
+    GoRoute(
+      path: '/sampah',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TrashScreen(),
+    ),
+    GoRoute(
+      path: '/top-merchant',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const TopMerchantsScreen(),
+    ),
+    GoRoute(
+      path: '/impor-mutasi',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const StatementImportScreen(),
+    ),
+    GoRoute(
+      path: '/hitung-uang',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const CashCounterScreen(),
+    ),
+    GoRoute(
+      path: '/arisan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ArisanScreen(),
+    ),
+    GoRoute(
+      path: '/brankas',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const AccountVaultScreen(),
+    ),
+    GoRoute(
+      path: '/penyimpanan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const StorageCleanerScreen(),
+    ),
+    GoRoute(
+      path: '/welcome-story',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const WelcomeStoryScreen(),
+    ),
+    GoRoute(
+      path: '/antrean',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const QuickInboxScreen(),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         return _MihuuShellScaffold(navigationShell: navigationShell);
       },
       branches: [
+        // Canonical branch order MUST match BottomNavConfig.canonicalOrder.
         StatefulShellBranch(
           routes: [
             GoRoute(
@@ -25,8 +238,25 @@ final appRouter = GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: '/riwayat',
-              builder: (context, state) => const TransactionsHistoryScreen(),
+              path: '/tab/riwayat',
+              builder: (context, state) =>
+                  const TransactionsHistoryScreen(isShellTab: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/budget',
+              builder: (context, state) => const BudgetScreen(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/dashboard',
+              builder: (context, state) => const AnalyticsScreen(),
             ),
           ],
         ),
@@ -38,9 +268,98 @@ final appRouter = GoRouter(
               routes: [
                 GoRoute(
                   path: 'tema',
+                  parentNavigatorKey: rootNavigatorKey,
                   builder: (context, state) => const ThemeStudioScreen(),
                 ),
+                GoRoute(
+                  path: 'backup',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const BackupScreen(),
+                ),
+                GoRoute(
+                  path: 'privasi',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const PrivacyLockScreen(),
+                ),
+                GoRoute(
+                  path: 'ikon',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const AppIconScreen(),
+                ),
+                GoRoute(
+                  path: 'beranda',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const DashboardCustomizerScreen(),
+                ),
+                GoRoute(
+                  path: 'navbar',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const NavbarCustomizerScreen(),
+                ),
+                GoRoute(
+                  path: 'gestur',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const GestureCheatSheetScreen(),
+                ),
+                GoRoute(
+                  path: 'log-error',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const ErrorLogScreen(),
+                ),
+                GoRoute(
+                  path: 'cek-izin',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const NotificationHealthScreen(),
+                ),
               ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tab/kartu',
+              builder: (context, state) => const CardsScreen(isShellTab: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tab/tabungan',
+              builder: (context, state) =>
+                  const SavingsScreen(isShellTab: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tab/langganan',
+              builder: (context, state) =>
+                  const SubscriptionsScreen(isShellTab: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tab/daftar-belanja',
+              builder: (context, state) =>
+                  const ShoppingListScreen(isShellTab: true),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/tab/antrean',
+              builder: (context, state) =>
+                  const QuickInboxScreen(isShellTab: true),
             ),
           ],
         ),
@@ -49,40 +368,76 @@ final appRouter = GoRouter(
   ],
 );
 
-class _MihuuShellScaffold extends StatelessWidget {
+class _MihuuShellScaffold extends ConsumerWidget {
   const _MihuuShellScaffold({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final showNavLabels = ref.watch(
+      appThemeProvider.select((state) => state.showNavLabels),
+    );
+    final configuredIds = ref.watch(
+      userProfileProvider.select((state) => state.bottomNavItemIds),
+    );
+    final navVisible = ref.watch(bottomNavVisibleProvider);
+
+    final activeTabs = BottomNavConfig.normalizeIds(configuredIds)
+        .map(BottomNavTabId.fromStorageKey)
+        .whereType<BottomNavTabId>()
+        .toList(growable: false);
+
+    final navItems = [
+      for (final tabId in activeTabs)
+        MihuuNavItem(
+          label: BottomNavConfig.metaOf(tabId).label,
+          icon: iconForBottomNavTab(tabId),
+          activeIcon: iconForBottomNavTab(tabId),
+        ),
+    ];
+
+    final currentBranchIndex = navigationShell.currentIndex;
+    final currentTabId = (currentBranchIndex >= 0 &&
+            currentBranchIndex < BottomNavConfig.canonicalOrder.length)
+        ? BottomNavConfig.canonicalOrder[currentBranchIndex]
+        : BottomNavTabId.beranda;
+    final visualIndex = activeTabs.indexOf(currentTabId);
+
     return Scaffold(
+      extendBody: true,
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Beranda',
+      bottomNavigationBar: AnimatedSlide(
+        offset: navVisible ? Offset.zero : const Offset(0, 1.3),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        child: AnimatedOpacity(
+          opacity: navVisible ? 1.0 : 0.0,
+          duration: const Duration(milliseconds: 180),
+          child: IgnorePointer(
+            ignoring: !navVisible,
+            child: MihuuBottomNav(
+              currentIndex: visualIndex < 0 ? 0 : visualIndex,
+              items: navItems,
+              showLabels: showNavLabels,
+              onTap: (index) {
+                ref.read(bottomNavVisibleProvider.notifier).show();
+                final targetTab = activeTabs[index];
+                final targetBranch = BottomNavConfig.branchIndexOf(targetTab);
+                final isCurrent = targetBranch == navigationShell.currentIndex;
+                if (isCurrent) {
+                  ref
+                      .read(shellTabRetapProvider.notifier)
+                      .notifyRetap(targetTab);
+                }
+                navigationShell.goBranch(
+                  targetBranch,
+                  initialLocation: isCurrent,
+                );
+              },
+            ),
           ),
-          NavigationDestination(
-            icon: Icon(Icons.receipt_long_outlined),
-            selectedIcon: Icon(Icons.receipt_long_rounded),
-            label: 'Riwayat',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'Pengaturan',
-          ),
-        ],
+        ),
       ),
     );
   }
