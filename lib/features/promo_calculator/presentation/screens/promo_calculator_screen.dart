@@ -1,21 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/promo_calculator.dart';
 
-class PromoCalculatorScreen extends StatefulWidget {
+class PromoCalculatorScreen extends ConsumerStatefulWidget {
   const PromoCalculatorScreen({super.key});
 
   @override
-  State<PromoCalculatorScreen> createState() => _PromoCalculatorScreenState();
+  ConsumerState<PromoCalculatorScreen> createState() =>
+      _PromoCalculatorScreenState();
 }
 
-class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
+class _PromoCalculatorScreenState extends ConsumerState<PromoCalculatorScreen> {
   int _tabIndex = 0;
 
   // Promo fields
@@ -48,12 +52,20 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Cek Promo & Harga Satuan',
-            subtitle: 'Bandingkan diskon & isi kemasan sebelum bayar',
+          MihuuHeader(
+            title: isEn
+                ? 'Promo & Unit Price Check'
+                : 'Cek Promo & Harga Satuan',
+            subtitle: isEn
+                ? 'Compare discounts & package sizes before paying'
+                : 'Bandingkan diskon & isi kemasan sebelum bayar',
             showBack: true,
           ),
           Padding(
@@ -62,7 +74,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
               children: [
                 Expanded(
                   child: MihuuChip(
-                    label: 'Banding Promo',
+                    label: isEn ? 'Compare Promo' : 'Banding Promo',
                     selected: _tabIndex == 0,
                     onTap: () => setState(() => _tabIndex = 0),
                   ),
@@ -70,7 +82,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: MihuuChip(
-                    label: 'Harga Satuan',
+                    label: isEn ? 'Unit Price' : 'Harga Satuan',
                     selected: _tabIndex == 1,
                     onTap: () => setState(() => _tabIndex = 1),
                   ),
@@ -82,7 +94,10 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
               children: [
-                if (_tabIndex == 0) _buildPromoTab(context) else _buildUnitTab(context),
+                if (_tabIndex == 0)
+                  _buildPromoTab(context, isEn)
+                else
+                  _buildUnitTab(context, isEn),
               ],
             ),
           ),
@@ -91,7 +106,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
     );
   }
 
-  Widget _buildPromoTab(BuildContext context) {
+  Widget _buildPromoTab(BuildContext context, bool isEn) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final price = _parseInt(_priceCtrl);
@@ -117,7 +132,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
       children: [
         MihuuTextField(
           controller: _priceCtrl,
-          label: 'Harga awal barang (Rp)',
+          label: isEn ? 'Original price (Rp)' : 'Harga awal barang (Rp)',
           textCapitalization: TextCapitalization.none,
           onChanged: (_) => setState(() {}),
         ),
@@ -127,7 +142,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _p1Ctrl,
-                label: 'Promo A: Diskon 1 (%)',
+                label: isEn ? 'Promo A: Discount 1 (%)' : 'Promo A: Diskon 1 (%)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -136,7 +151,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _p2Ctrl,
-                label: 'Diskon 2 (%)',
+                label: isEn ? 'Discount 2 (%)' : 'Diskon 2 (%)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -146,7 +161,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
         const SizedBox(height: 12),
         MihuuTextField(
           controller: _flatCtrl,
-          label: 'Promo B: Potongan langsung (Rp)',
+          label: isEn
+              ? 'Promo B: Flat discount (Rp)'
+              : 'Promo B: Potongan langsung (Rp)',
           textCapitalization: TextCapitalization.none,
           onChanged: (_) => setState(() {}),
         ),
@@ -171,7 +188,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
                       ),
                     ),
                     Text(
-                      'Hemat ${CurrencyFormatter.format(promoA.totalDiscount)}',
+                      isEn
+                          ? 'Save ${CurrencyFormatter.format(promoA.totalDiscount)}'
+                          : 'Hemat ${CurrencyFormatter.format(promoA.totalDiscount)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -195,7 +214,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Promo B (Potongan ${CurrencyFormatter.format(flat)})',
+                      isEn
+                          ? 'Promo B (Off ${CurrencyFormatter.format(flat)})'
+                          : 'Promo B (Potongan ${CurrencyFormatter.format(flat)})',
                       style: theme.textTheme.labelMedium,
                     ),
                     Text(
@@ -205,7 +226,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
                       ),
                     ),
                     Text(
-                      'Hemat ${CurrencyFormatter.format(promoB.totalDiscount)}',
+                      isEn
+                          ? 'Save ${CurrencyFormatter.format(promoB.totalDiscount)}'
+                          : 'Hemat ${CurrencyFormatter.format(promoB.totalDiscount)}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -220,11 +243,17 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          aBetter
-              ? 'Promo A lebih hemat ${CurrencyFormatter.format(diff)}!'
-              : bBetter
-                  ? 'Promo B lebih hemat ${CurrencyFormatter.format(diff)}!'
-                  : 'Keduanya menghasilkan harga akhir yang sama.',
+          isEn
+              ? (aBetter
+                  ? 'Promo A saves ${CurrencyFormatter.format(diff)} more!'
+                  : bBetter
+                      ? 'Promo B saves ${CurrencyFormatter.format(diff)} more!'
+                      : 'Both give the same final price.')
+              : (aBetter
+                  ? 'Promo A lebih hemat ${CurrencyFormatter.format(diff)}!'
+                  : bBetter
+                      ? 'Promo B lebih hemat ${CurrencyFormatter.format(diff)}!'
+                      : 'Keduanya menghasilkan harga akhir yang sama.'),
           textAlign: TextAlign.center,
           style: theme.textTheme.titleSmall?.copyWith(
             fontWeight: FontWeight.w800,
@@ -235,7 +264,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
     );
   }
 
-  Widget _buildUnitTab(BuildContext context) {
+  Widget _buildUnitTab(BuildContext context, bool isEn) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final result = PromoCalculator.compareUnitPrice(
@@ -253,7 +282,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _priceACtrl,
-                label: 'Harga Kemasan A (Rp)',
+                label: isEn ? 'Pack A Price (Rp)' : 'Harga Kemasan A (Rp)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -262,7 +291,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _sizeACtrl,
-                label: 'Isi A (g/ml/pcs)',
+                label: isEn ? 'Size A (g/ml/pcs)' : 'Isi A (g/ml/pcs)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -275,7 +304,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _priceBCtrl,
-                label: 'Harga Kemasan B (Rp)',
+                label: isEn ? 'Pack B Price (Rp)' : 'Harga Kemasan B (Rp)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -284,7 +313,7 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             Expanded(
               child: MihuuTextField(
                 controller: _sizeBCtrl,
-                label: 'Isi B (g/ml/pcs)',
+                label: isEn ? 'Size B (g/ml/pcs)' : 'Isi B (g/ml/pcs)',
                 textCapitalization: TextCapitalization.none,
                 onChanged: (_) => setState(() {}),
               ),
@@ -298,7 +327,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Kemasan A: ${CurrencyFormatter.format(result.pricePerUnitA)} / 100 satuan',
+                isEn
+                    ? 'Pack A: ${CurrencyFormatter.format(result.pricePerUnitA)} / 100 units'
+                    : 'Kemasan A: ${CurrencyFormatter.format(result.pricePerUnitA)} / 100 satuan',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: result.cheaperOption == 'A' ? ds.incomeColor : null,
@@ -306,7 +337,9 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Kemasan B: ${CurrencyFormatter.format(result.pricePerUnitB)} / 100 satuan',
+                isEn
+                    ? 'Pack B: ${CurrencyFormatter.format(result.pricePerUnitB)} / 100 units'
+                    : 'Kemasan B: ${CurrencyFormatter.format(result.pricePerUnitB)} / 100 satuan',
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                   color: result.cheaperOption == 'B' ? ds.incomeColor : null,
@@ -315,8 +348,12 @@ class _PromoCalculatorScreenState extends State<PromoCalculatorScreen> {
               const SizedBox(height: 12),
               Text(
                 result.cheaperOption == 'equal'
-                    ? 'Harga per satuan keduanya sama.'
-                    : 'Kemasan ${result.cheaperOption} lebih hemat sekitar ${result.savingsPercent}%!',
+                    ? (isEn
+                        ? 'Both have the same unit price.'
+                        : 'Harga per satuan keduanya sama.')
+                    : (isEn
+                        ? 'Pack ${result.cheaperOption} is about ${result.savingsPercent}% cheaper!'
+                        : 'Kemasan ${result.cheaperOption} lebih hemat sekitar ${result.savingsPercent}%!'),
                 style: theme.textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: theme.colorScheme.primary,
