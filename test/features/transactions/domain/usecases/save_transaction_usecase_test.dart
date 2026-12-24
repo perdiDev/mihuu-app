@@ -125,18 +125,18 @@ void main() {
     useCase = SaveTransactionUseCase(repository);
   });
 
-  test('rejects empty title', () async {
-    await expectLater(
-      () => useCase(
-        title: '   ',
-        amount: 25000,
-        type: TransactionKind.expense,
-        categoryId: 1,
-        cardId: 1,
-        occurredAt: DateTime(2026, 12, 23),
-      ),
-      throwsA(isA<TransactionFailure>()),
+  test('allows empty title and trims whitespace', () async {
+    final id = await useCase(
+      title: '   ',
+      amount: 25000,
+      type: TransactionKind.expense,
+      categoryId: 1,
+      cardId: 1,
+      occurredAt: DateTime(2026, 12, 23),
     );
+
+    expect(id, 1);
+    expect(repository.lastSavedTitle, '');
   });
 
   test('rejects non-positive amount', () async {

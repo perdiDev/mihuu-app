@@ -2,7 +2,6 @@ import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mihuu/core/database/app_database.dart';
-import 'package:mihuu/core/database/tables/categories_table.dart';
 import 'package:mihuu/core/theme/currency_formatter.dart';
 import 'package:mihuu/features/transactions/data/datasources/transaction_local_datasource.dart';
 

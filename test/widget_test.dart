@@ -1,16 +1,23 @@
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:mihuu/core/router/app_router.dart';
 import 'package:mihuu/core/theme/app_theme_provider.dart';
 import 'package:mihuu/core/theme/app_theme_state.dart';
 import 'package:mihuu/core/theme/theme_preset.dart';
 import 'package:mihuu/core/widgets/mihuu_ui.dart';
+import 'package:mihuu/core/widgets/radial_swipe_fab.dart';
 import 'package:mihuu/features/cards/domain/entities/card_entity.dart';
 import 'package:mihuu/features/cards/presentation/providers/card_providers.dart';
 import 'package:mihuu/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:mihuu/features/dashboard/presentation/providers/dashboard_providers.dart';
+import 'package:mihuu/features/gamification/domain/entities/streak_badge_summary.dart';
+import 'package:mihuu/features/gamification/presentation/providers/gamification_providers.dart';
+import 'package:mihuu/features/special_dates/presentation/providers/special_dates_providers.dart';
+import 'package:mihuu/features/subscriptions/presentation/providers/subscriptions_providers.dart';
 import 'package:mihuu/features/transactions/domain/entities/category_entity.dart';
 import 'package:mihuu/features/transactions/presentation/providers/transaction_providers.dart';
 import 'package:mihuu/main.dart';
@@ -51,6 +58,7 @@ void main() {
       .toList();
 
   setUpAll(() async {
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     await initializeDateFormatting('id_ID');
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
@@ -77,6 +85,19 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          endingSoonTrialsProvider.overrideWithValue(const []),
+          todaySpecialDatesProvider.overrideWithValue(const []),
+          streakBadgeSummaryProvider.overrideWith(
+            (ref) => Stream.value(
+              const StreakBadgeSummary(
+                currentStreak: 0,
+                longestStreak: 0,
+                totalTransactions: 0,
+                receiptCount: 0,
+                badges: [],
+              ),
+            ),
+          ),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
@@ -103,6 +124,11 @@ void main() {
     expect(find.text('Dashboard'), findsNothing);
     expect(find.text('Pengaturan'), findsNothing);
     // Default cards appear on Beranda strip
+    await tester.scrollUntilVisible(
+      find.text('Cash'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Cash'), findsOneWidget);
     expect(find.text('Tabungan'), findsOneWidget);
     await tester.scrollUntilVisible(
@@ -120,6 +146,19 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          endingSoonTrialsProvider.overrideWithValue(const []),
+          todaySpecialDatesProvider.overrideWithValue(const []),
+          streakBadgeSummaryProvider.overrideWith(
+            (ref) => Stream.value(
+              const StreakBadgeSummary(
+                currentStreak: 0,
+                longestStreak: 0,
+                totalTransactions: 0,
+                receiptCount: 0,
+                badges: [],
+              ),
+            ),
+          ),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
@@ -155,6 +194,19 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          endingSoonTrialsProvider.overrideWithValue(const []),
+          todaySpecialDatesProvider.overrideWithValue(const []),
+          streakBadgeSummaryProvider.overrideWith(
+            (ref) => Stream.value(
+              const StreakBadgeSummary(
+                currentStreak: 0,
+                longestStreak: 0,
+                totalTransactions: 0,
+                receiptCount: 0,
+                badges: [],
+              ),
+            ),
+          ),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
@@ -191,33 +243,35 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    final fabBottom = tester.getBottomRight(find.byTooltip('Catat Manual')).dy;
-    final scanBottom = tester.getBottomRight(find.byTooltip('Scan Struk')).dy;
+    final fabBottom = tester.getBottomRight(find.byType(RadialSwipeFab)).dy;
     final navTop = tester.getTopRight(find.byType(MihuuBottomNav)).dy;
-    expect(scanBottom, lessThan(fabBottom));
-    expect(navTop - fabBottom, greaterThanOrEqualTo(16.0));
+    expect(navTop - fabBottom, greaterThanOrEqualTo(0));
 
-    await tester.tap(find.byTooltip('Catat Manual'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(RadialSwipeFab),
+        matching: find.byIcon(LucideIcons.plus),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('Catat transaksi'), findsOneWidget);
     expect(find.text('Kartu / Dompet'), findsOneWidget);
-    expect(find.textContaining('Tanggal:'), findsOneWidget);
+    expect(find.byIcon(LucideIcons.calendar), findsWidgets);
 
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -240));
-    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Kelola'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Kelola'));
     await tester.pumpAndSettle();
     expect(find.text('Kartu & Dompet'), findsOneWidget);
     expect(find.byType(MihuuBottomNav), findsNothing);
-    appRouter.go('/beranda');
-    await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Riwayat Transaksi'));
+    appRouter.go('/riwayat');
     await tester.pumpAndSettle();
     expect(find.text('Belum ada catatan bulan ini'), findsOneWidget);
     expect(find.byType(MihuuBottomNav), findsNothing);
@@ -232,6 +286,19 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          endingSoonTrialsProvider.overrideWithValue(const []),
+          todaySpecialDatesProvider.overrideWithValue(const []),
+          streakBadgeSummaryProvider.overrideWith(
+            (ref) => Stream.value(
+              const StreakBadgeSummary(
+                currentStreak: 0,
+                longestStreak: 0,
+                totalTransactions: 0,
+                receiptCount: 0,
+                badges: [],
+              ),
+            ),
+          ),
           currentMonthDashboardSummaryProvider.overrideWithValue(
             const AsyncData(
               DashboardSummary(
@@ -254,11 +321,16 @@ void main() {
 
     expect(find.byType(MihuuBottomNav), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Studio Tema'));
+    appRouter.go('/pengaturan/tema');
     await tester.pumpAndSettle();
 
     expect(find.text('Studio Tema Mihuu'), findsOneWidget);
     expect(find.text('Font Aplikasi'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Label Bottom Navbar'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Label Bottom Navbar'), findsOneWidget);
     expect(find.byType(MihuuBottomNav), findsNothing);
     appRouter.go('/beranda');

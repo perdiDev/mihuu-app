@@ -254,6 +254,7 @@ void main() {
   test(
     'upgrades from v8 when newer columns, tables, and indexes already exist',
     () async {
+      await db.close();
       final legacyDb = AppDatabase(
         NativeDatabase.memory(
           setup: (rawDb) {
