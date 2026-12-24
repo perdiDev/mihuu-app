@@ -7,7 +7,7 @@
 
 ## 2. Actual Tech Stack (`pubspec.yaml`)
 - **SDK & Lint:** Dart `^3.14.3`, Flutter SDK, `flutter_lints ^6.0.0`.
-- **UI & Navigation:** `material_ui ^1.1.0`, `cupertino_icons ^1.0.8`, `go_router ^18.2.1`, `intl ^0.20.3`.
+- **UI & Navigation:** `material_ui ^1.1.0` (low-level host only — **never** use base Material chrome; use custom minimalist primitives in `lib/core/widgets/mihuu_ui.dart`), `cupertino_icons ^1.0.8`, `go_router ^18.2.1`, `intl ^0.20.3`.
 - **State & Models:** `flutter_riverpod ^3.5.0`, `riverpod_annotation ^4.0.8`, `riverpod_generator ^4.0.10`, `freezed_annotation ^3.1.0`, `freezed ^4.0.3`.
 - **Local Persistence:** `drift ^2.36.0`, `drift_flutter ^0.3.1`, `drift_dev ^2.36.0`, `path_provider ^2.1.7`, `shared_preferences ^2.5.6`.
 - **Offline OCR:** `google_mlkit_text_recognition ^1.0.3`, `cunning_document_scanner ^3.1.0`.
