@@ -1,20 +1,24 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/financial_tip.dart';
 
-class FinancialTipsScreen extends StatefulWidget {
+class FinancialTipsScreen extends ConsumerStatefulWidget {
   const FinancialTipsScreen({super.key});
 
   @override
-  State<FinancialTipsScreen> createState() => _FinancialTipsScreenState();
+  ConsumerState<FinancialTipsScreen> createState() =>
+      _FinancialTipsScreenState();
 }
 
-class _FinancialTipsScreenState extends State<FinancialTipsScreen> {
+class _FinancialTipsScreenState extends ConsumerState<FinancialTipsScreen> {
   final _pageController = PageController(viewportFraction: 0.9);
   int _currentIndex = 0;
 
@@ -26,6 +30,9 @@ class _FinancialTipsScreenState extends State<FinancialTipsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom + 24;
@@ -33,9 +40,11 @@ class _FinancialTipsScreenState extends State<FinancialTipsScreen> {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Tips 1 Menit',
-            subtitle: 'Bacaan santai offline ala kucing Mihuu',
+          MihuuHeader(
+            title: isEn ? '1-Min Tips' : 'Tips 1 Menit',
+            subtitle: isEn
+                ? 'Casual offline reads by Mihuu the cat'
+                : 'Bacaan santai offline ala kucing Mihuu',
             showBack: true,
           ),
           Expanded(
