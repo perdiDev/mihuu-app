@@ -132,24 +132,46 @@ class _FinancialTipsScreenState extends State<FinancialTipsScreen> {
             ),
           ),
           Padding(
-            padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPadding),
+            padding: EdgeInsets.fromLTRB(24, 8, 24, bottomPadding),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(offlineFinancialTips.length, (index) {
-                final active = index == _currentIndex;
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 4),
-                  width: active ? 22 : 7,
-                  height: 7,
-                  decoration: BoxDecoration(
-                    color: active
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurface.withValues(alpha: 0.16),
+              children: [
+                Expanded(
+                  child: ClipRRect(
                     borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 6,
+                      child: Stack(
+                        children: [
+                          Container(
+                            color: theme.colorScheme.onSurface
+                                .withValues(alpha: 0.12),
+                          ),
+                          FractionallySizedBox(
+                            widthFactor: (_currentIndex + 1) /
+                                offlineFinancialTips.length,
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 200),
+                              decoration: BoxDecoration(
+                                color: theme.colorScheme.primary,
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                );
-              }),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  '${_currentIndex + 1} / ${offlineFinancialTips.length}',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
