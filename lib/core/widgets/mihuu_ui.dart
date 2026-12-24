@@ -1,6 +1,10 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../services/feedback_config.dart';
+import '../services/sound_effects_service.dart';
 import '../theme/mihuu_design_system.dart';
 
 enum MihuuButtonVariant { primary, secondary, soft, ghost, danger }
@@ -15,6 +19,7 @@ class MihuuPressable extends StatefulWidget {
     this.pressedScale = 0.97,
     this.pressedOpacity = 0.86,
     this.enabled = true,
+    this.feedbackComponent = FeedbackComponent.button,
   });
 
   final Widget child;
@@ -23,6 +28,7 @@ class MihuuPressable extends StatefulWidget {
   final double pressedScale;
   final double pressedOpacity;
   final bool enabled;
+  final FeedbackComponent? feedbackComponent;
 
   @override
   State<MihuuPressable> createState() => _MihuuPressableState();
@@ -38,11 +44,25 @@ class _MihuuPressableState extends State<MihuuPressable> {
     setState(() => _pressed = value);
   }
 
+  void _handleTap() {
+    final component = widget.feedbackComponent;
+    if (component != null) {
+      try {
+        final container = ProviderScope.containerOf(context, listen: false);
+        final config = container.read(feedbackConfigProvider);
+        container.read(soundEffectsServiceProvider).playFeedback(component, config);
+      } on StateError {
+        HapticFeedback.selectionClick();
+      }
+    }
+    widget.onTap?.call();
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: _interactive ? widget.onTap : null,
+      onTap: _interactive ? _handleTap : null,
       onTapDown: _interactive ? (_) => _setPressed(true) : null,
       onTapUp: _interactive ? (_) => _setPressed(false) : null,
       onTapCancel: _interactive ? () => _setPressed(false) : null,
@@ -185,6 +205,7 @@ class MihuuButton extends StatelessWidget {
     return MihuuPressable(
       onTap: onPressed,
       enabled: isEnabled,
+      feedbackComponent: FeedbackComponent.button,
       child: box,
     );
   }
@@ -222,6 +243,7 @@ class MihuuIconButton extends StatelessWidget {
     final button = MihuuPressable(
       onTap: onPressed,
       pressedScale: 0.92,
+      feedbackComponent: FeedbackComponent.iconButton,
       child: Container(
         width: size,
         height: size,
@@ -289,6 +311,7 @@ class MihuuChip extends StatelessWidget {
     return MihuuPressable(
       onTap: onTap,
       pressedScale: 0.95,
+      feedbackComponent: FeedbackComponent.chip,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
@@ -418,6 +441,7 @@ class MihuuTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.sentences,
     this.textInputAction,
     this.keyboardType,
+    this.inputFormatters,
     this.obscureText = false,
     this.onChanged,
   });
@@ -431,6 +455,7 @@ class MihuuTextField extends StatefulWidget {
   final TextCapitalization textCapitalization;
   final TextInputAction? textInputAction;
   final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final ValueChanged<String>? onChanged;
 
@@ -544,6 +569,7 @@ class _MihuuTextFieldState extends State<MihuuTextField> {
                   textCapitalization: widget.textCapitalization,
                   textInputAction: widget.textInputAction,
                   keyboardType: widget.keyboardType,
+                  inputFormatters: widget.inputFormatters,
                   obscureText: widget.obscureText,
                   onChanged: widget.onChanged,
                   cursorColor: theme.colorScheme.primary,
@@ -610,6 +636,7 @@ class MihuuFab extends StatelessWidget {
     final content = MihuuPressable(
       onTap: onPressed,
       pressedScale: 0.94,
+      feedbackComponent: FeedbackComponent.fab,
       child: Container(
         width: hasLabel ? null : size,
         height: hasLabel ? (secondary ? 44 : 48) : size,
@@ -829,6 +856,7 @@ class _MihuuNavTile extends StatelessWidget {
       child: MihuuPressable(
         onTap: onTap,
         pressedScale: 0.94,
+        feedbackComponent: FeedbackComponent.navTab,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOutCubic,

@@ -40,14 +40,16 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
 
   RadialFabAction? _resolveAction(Offset delta) {
     if (delta.distance < _triggerDistance) return null;
+    // The FAB sits in the bottom-right corner, so all three bubbles fan out
+    // toward left, up-left, and up to stay on screen.
+    if (delta.dx < -_triggerDistance && delta.dy < -_triggerDistance) {
+      return RadialFabAction.income;
+    }
     if (delta.dy < -_triggerDistance && delta.dy.abs() >= delta.dx.abs()) {
       return RadialFabAction.transfer;
     }
     if (delta.dx < -_triggerDistance) {
       return RadialFabAction.scanReceipt;
-    }
-    if (delta.dx > _triggerDistance) {
-      return RadialFabAction.income;
     }
     return null;
   }
@@ -68,6 +70,14 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
       }
       setState(() => _hoveredAction = nextAction);
     }
+  }
+
+  void _onLongPressCancel() {
+    if (!_isDragging && _hoveredAction == null) return;
+    setState(() {
+      _isDragging = false;
+      _hoveredAction = null;
+    });
   }
 
   void _onLongPressEnd(LongPressEndDetails _) {
@@ -139,8 +149,10 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
             onLongPressStart: _onLongPressStart,
             onLongPressMoveUpdate: _onLongPressMoveUpdate,
             onLongPressEnd: _onLongPressEnd,
-            child: Tooltip(
-              message: 'Ketuk: Pengeluaran • Tahan & geser: Aksi cepat',
+            onLongPressCancel: _onLongPressCancel,
+            child: Semantics(
+              button: true,
+              label: 'Ketuk: Pengeluaran. Tahan dan geser: Aksi cepat',
               child: AnimatedScale(
                 scale: _isDragging ? 1.08 : 1.0,
                 duration: const Duration(milliseconds: 140),

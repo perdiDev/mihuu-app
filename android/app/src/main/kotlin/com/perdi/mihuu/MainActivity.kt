@@ -130,6 +130,26 @@ class MainActivity : FlutterActivity() {
                         playChime(doubleArrayOf(523.25, 659.25, 783.99, 1046.50), 95)
                         result.success(null)
                     }
+                    "playSoftTick" -> {
+                        playToneGlide(startFreq = 1200.0, endFreq = 900.0, durationMs = 28, volume = 0.14)
+                        result.success(null)
+                    }
+                    "playPop" -> {
+                        playToneGlide(startFreq = 280.0, endFreq = 560.0, durationMs = 55, volume = 0.24)
+                        result.success(null)
+                    }
+                    "playChime" -> {
+                        playChime(doubleArrayOf(783.99, 1046.50), 75)
+                        result.success(null)
+                    }
+                    "playWoodTap" -> {
+                        playToneGlide(startFreq = 420.0, endFreq = 210.0, durationMs = 45, volume = 0.26)
+                        result.success(null)
+                    }
+                    "playWhoosh" -> {
+                        playToneGlide(startFreq = 220.0, endFreq = 480.0, durationMs = 85, volume = 0.12)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -291,6 +311,28 @@ class MainActivity : FlutterActivity() {
                 val env = sin(PI * t)
                 phase += 2.0 * PI * freq / sampleRate
                 buffer[i] = (sin(phase) * env * 0.22 * Short.MAX_VALUE).toInt().toShort()
+            }
+            writePcm(sampleRate, buffer)
+        }
+    }
+
+    private fun playToneGlide(
+        startFreq: Double,
+        endFreq: Double,
+        durationMs: Int,
+        volume: Double,
+    ) {
+        thread(isDaemon = true) {
+            val sampleRate = 22050
+            val totalSamples = sampleRate * durationMs / 1000
+            val buffer = ShortArray(totalSamples)
+            var phase = 0.0
+            for (i in 0 until totalSamples) {
+                val t = i.toDouble() / totalSamples
+                val freq = startFreq + (endFreq - startFreq) * t
+                val env = (1.0 - t) * sin(PI * t)
+                phase += 2.0 * PI * freq / sampleRate
+                buffer[i] = (sin(phase) * env * volume * Short.MAX_VALUE).toInt().toShort()
             }
             writePcm(sampleRate, buffer)
         }

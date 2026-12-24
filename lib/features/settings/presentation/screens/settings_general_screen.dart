@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -131,6 +132,12 @@ class SettingsGeneralScreen extends ConsumerWidget {
                               .playCoinCling(enabled: true);
                         }
                       },
+                    ),
+                    SettingsRowTile(
+                      icon: LucideIcons.slidersHorizontal,
+                      title: 'Kustomisasi Suara & Haptic',
+                      subtitle: 'Atur getaran & suara berbeda untuk tiap komponen',
+                      onTap: () => context.push('/pengaturan/feedback'),
                     ),
                     SettingsToggleTile(
                       icon: LucideIcons.smartphone,

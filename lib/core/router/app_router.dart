@@ -39,6 +39,7 @@ import '../../features/settings/presentation/screens/dashboard_customizer_screen
 import '../../features/settings/presentation/screens/error_log_screen.dart';
 import '../../features/settings/presentation/screens/feature_hub_screen.dart';
 import '../../features/settings/presentation/screens/gesture_cheat_sheet_screen.dart';
+import '../../features/settings/presentation/screens/feedback_customizer_screen.dart';
 import '../../features/settings/presentation/screens/navbar_customizer_screen.dart';
 import '../../features/settings/presentation/screens/notification_health_screen.dart';
 import '../../features/settings/presentation/screens/settings_about_screen.dart';
@@ -330,6 +331,12 @@ final appRouter = GoRouter(
                       const NavbarCustomizerScreen(),
                 ),
                 GoRoute(
+                  path: 'feedback',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const FeedbackCustomizerScreen(),
+                ),
+                GoRoute(
                   path: 'gestur',
                   parentNavigatorKey: rootNavigatorKey,
                   builder: (context, state) =>
@@ -475,12 +482,13 @@ class _MihuuShellScaffold extends ConsumerWidget {
       extendBody: true,
       body: navigationShell,
       bottomNavigationBar: AnimatedSlide(
-        offset: navVisible ? Offset.zero : const Offset(0, 1.3),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
+        offset: navVisible ? Offset.zero : const Offset(0, 1.35),
+        duration: MihuuDynamicFabPosition.animationDuration,
+        curve: MihuuDynamicFabPosition.animationCurve,
         child: AnimatedOpacity(
           opacity: navVisible ? 1.0 : 0.0,
-          duration: const Duration(milliseconds: 180),
+          duration: const Duration(milliseconds: 200),
+          curve: Curves.easeOut,
           child: IgnorePointer(
             ignoring: !navVisible,
             child: MihuuBottomNav(
