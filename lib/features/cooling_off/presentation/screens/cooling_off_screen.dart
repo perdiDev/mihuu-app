@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/cooling_off_item.dart';
 import '../providers/cooling_off_providers.dart';
 
@@ -41,6 +43,9 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final itemsAsync = ref.watch(coolingOffItemsProvider);
     final totalSaved = ref.watch(coolingOffSavedTotalProvider);
     final theme = Theme.of(context);
@@ -54,22 +59,28 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
         ),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          label: 'Tahan Barang',
-          onPressed: () => _showAddSheet(context),
+          label: isEn ? 'Hold Item' : 'Tahan Barang',
+          onPressed: () => _showAddSheet(context, isEn: isEn),
         ),
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Tahan Beli Dulu',
-            subtitle: 'Beri jeda 24–72 jam sebelum checkout impulsif',
+          MihuuHeader(
+            title: isEn ? 'Cooling-Off Timer' : 'Tahan Beli Dulu',
+            subtitle: isEn
+                ? 'Pause 24–72 hours before an impulse checkout'
+                : 'Beri jeda 24–72 jam sebelum checkout impulsif',
             showBack: true,
           ),
           Expanded(
             child: itemsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Daftar belum bisa dimuat. Coba lagi nanti ya.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load list. Please try again later.'
+                      : 'Daftar belum bisa dimuat. Coba lagi nanti ya.',
+                ),
               ),
               data: (items) {
                 final waiting = items
@@ -105,7 +116,9 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Berhasil Diselamatkan',
+                                  isEn
+                                      ? 'Successfully Saved'
+                                      : 'Berhasil Diselamatkan',
                                   style: theme.textTheme.labelMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                     fontWeight: FontWeight.w600,
@@ -144,14 +157,18 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'Belum ada barang yang ditahan',
+                              isEn
+                                  ? 'No items on hold yet'
+                                  : 'Belum ada barang yang ditahan',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Lagi kepengin beli sesuatu? Masukkan ke sini dulu biar bisa mikir tenang 24 atau 72 jam!',
+                              isEn
+                                  ? 'Tempted to buy something? Add it here to think calmly for 24 or 72 hours!'
+                                  : 'Lagi kepengin beli sesuatu? Masukkan ke sini dulu biar bisa mikir tenang 24 atau 72 jam!',
                               textAlign: TextAlign.center,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
@@ -162,7 +179,9 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                       ),
                     if (waiting.isNotEmpty) ...[
                       Text(
-                        'Sedang Menunggu (${waiting.length})',
+                        isEn
+                            ? 'Waiting (${waiting.length})'
+                            : 'Sedang Menunggu (${waiting.length})',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -173,15 +192,20 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                         _CoolingOffTile(
                           item: item,
                           nowUtc: _nowUtc,
+                          isEn: isEn,
                           onResisted: () => _markStatus(
                             item,
                             CoolingOffStatus.resisted,
-                            'Yeay! Kamu berhasil menyelamatkan ${CurrencyFormatter.format(item.price)}!',
+                            isEn
+                                ? 'Yay! You saved ${CurrencyFormatter.format(item.price)}!'
+                                : 'Yeay! Kamu berhasil menyelamatkan ${CurrencyFormatter.format(item.price)}!',
                           ),
                           onBought: () => _markStatus(
                             item,
                             CoolingOffStatus.bought,
-                            '"${item.name}" ditandai jadi dibeli.',
+                            isEn
+                                ? '"${item.name}" marked as bought.'
+                                : '"${item.name}" ditandai jadi dibeli.',
                           ),
                           onDelete: () => ref
                               .read(coolingOffRepositoryProvider)
@@ -193,7 +217,9 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                     if (resolved.isNotEmpty) ...[
                       const SizedBox(height: 10),
                       Text(
-                        'Riwayat Keputusan (${resolved.length})',
+                        isEn
+                            ? 'Decision History (${resolved.length})'
+                            : 'Riwayat Keputusan (${resolved.length})',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -204,6 +230,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                         _CoolingOffTile(
                           item: item,
                           nowUtc: _nowUtc,
+                          isEn: isEn,
                           onDelete: () => ref
                               .read(coolingOffRepositoryProvider)
                               .deleteItem(item.id),
@@ -232,7 +259,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
     }
   }
 
-  Future<void> _showAddSheet(BuildContext context) {
+  Future<void> _showAddSheet(BuildContext context, {required bool isEn}) {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
     final noteController = TextEditingController();
@@ -261,7 +288,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Tahan Beli Dulu',
+                      isEn ? 'Cooling-Off Timer' : 'Tahan Beli Dulu',
                       style: Theme.of(sheetContext)
                           .textTheme
                           .titleMedium
@@ -270,34 +297,42 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                     const SizedBox(height: 12),
                     MihuuTextField(
                       controller: nameController,
-                      label: 'Nama Barang',
-                      hint: 'Mis. Tas lucuu, keyboard baru',
+                      label: isEn ? 'Item Name' : 'Nama Barang',
+                      hint: isEn
+                          ? 'e.g. Cute bag, new keyboard'
+                          : 'Mis. Tas lucuu, keyboard baru',
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
                       controller: priceController,
-                      label: 'Perkiraan Harga (Rp)',
-                      hint: 'Mis. 150000',
+                      label: isEn
+                          ? 'Estimated Price (Rp)'
+                          : 'Perkiraan Harga (Rp)',
+                      hint: isEn ? 'e.g. 150000' : 'Mis. 150000',
                       textCapitalization: TextCapitalization.none,
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
                       controller: noteController,
-                      label: 'Kenapa ingin beli? (opsional)',
-                      hint: 'Mis. Lagi diskon 12.12',
+                      label: isEn
+                          ? 'Why do you want it? (optional)'
+                          : 'Kenapa ingin beli? (opsional)',
+                      hint: isEn
+                          ? 'e.g. On 12.12 sale'
+                          : 'Mis. Lagi diskon 12.12',
                     ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         MihuuChip(
-                          label: '24 Jam',
+                          label: isEn ? '24 Hours' : '24 Jam',
                           selected: durationHours == 24,
                           onTap: () =>
                               setSheetState(() => durationHours = 24),
                         ),
                         const SizedBox(width: 8),
                         MihuuChip(
-                          label: '72 Jam',
+                          label: isEn ? '72 Hours' : '72 Jam',
                           selected: durationHours == 72,
                           onTap: () =>
                               setSheetState(() => durationHours = 72),
@@ -306,7 +341,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                     ),
                     const SizedBox(height: 18),
                     MihuuButton(
-                      label: 'Mulai Hitung Mundur',
+                      label: isEn ? 'Start Countdown' : 'Mulai Hitung Mundur',
                       icon: LucideIcons.timer,
                       expand: true,
                       onPressed: () async {
@@ -318,7 +353,9 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                         if (name.isEmpty || price == null || price <= 0) {
                           showMihuuToast(
                             sheetContext,
-                            'Isi nama barang dan harga yang valid ya.',
+                            isEn
+                                ? 'Please enter a valid item name and price.'
+                                : 'Isi nama barang dan harga yang valid ya.',
                           );
                           return;
                         }
@@ -348,6 +385,7 @@ class _CoolingOffTile extends StatelessWidget {
   const _CoolingOffTile({
     required this.item,
     required this.nowUtc,
+    required this.isEn,
     this.onResisted,
     this.onBought,
     required this.onDelete,
@@ -355,6 +393,7 @@ class _CoolingOffTile extends StatelessWidget {
 
   final CoolingOffItemEntity item;
   final DateTime nowUtc;
+  final bool isEn;
   final VoidCallback? onResisted;
   final VoidCallback? onBought;
   final VoidCallback onDelete;
@@ -363,7 +402,7 @@ class _CoolingOffTile extends StatelessWidget {
     final hours = d.inHours;
     final mins = d.inMinutes.remainder(60).toString().padLeft(2, '0');
     final secs = d.inSeconds.remainder(60).toString().padLeft(2, '0');
-    return '${hours}j ${mins}m ${secs}d';
+    return isEn ? '${hours}h ${mins}m ${secs}s' : '${hours}j ${mins}m ${secs}d';
   }
 
   @override
@@ -405,11 +444,11 @@ class _CoolingOffTile extends StatelessWidget {
               ),
               MihuuIconButton(
                 icon: LucideIcons.trash2,
-                tooltip: 'Hapus',
+                tooltip: isEn ? 'Delete' : 'Hapus',
                 size: 34,
                 iconSize: 16,
                 bordered: false,
-                color: theme.colorScheme.onSurfaceVariant,
+                backgroundColor: Colors.transparent,
                 onPressed: onDelete,
               ),
             ],
@@ -442,8 +481,12 @@ class _CoolingOffTile extends StatelessWidget {
                   const SizedBox(width: 6),
                   Text(
                     isReady
-                        ? 'Waktu tunggu selesai! Masih butuh nggak?'
-                        : 'Sisa waktu: ${_formatRemaining(remaining)}',
+                        ? (isEn
+                            ? 'Wait time is over! Still need it?'
+                            : 'Waktu tunggu selesai! Masih butuh nggak?')
+                        : (isEn
+                            ? 'Time left: ${_formatRemaining(remaining)}'
+                            : 'Sisa waktu: ${_formatRemaining(remaining)}'),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color:
                           isReady ? ds.incomeColor : theme.colorScheme.primary,
@@ -459,7 +502,7 @@ class _CoolingOffTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: MihuuButton(
-                    label: 'Berhasil Nahan!',
+                    label: isEn ? 'Resisted!' : 'Berhasil Nahan!',
                     icon: LucideIcons.partyPopper,
                     height: 38,
                     padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -468,7 +511,7 @@ class _CoolingOffTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 MihuuButton(
-                  label: 'Jadi Beli',
+                  label: isEn ? 'Bought It' : 'Jadi Beli',
                   variant: MihuuButtonVariant.secondary,
                   height: 38,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -482,7 +525,9 @@ class _CoolingOffTile extends StatelessWidget {
                 Icon(LucideIcons.circleCheck, size: 15, color: ds.incomeColor),
                 const SizedBox(width: 6),
                 Text(
-                  'Berhasil nahan! Uang terselamatkan',
+                  isEn
+                      ? 'Resisted! Money saved'
+                      : 'Berhasil nahan! Uang terselamatkan',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: ds.incomeColor,
                     fontWeight: FontWeight.w700,
@@ -500,7 +545,7 @@ class _CoolingOffTile extends StatelessWidget {
                 ),
                 const SizedBox(width: 6),
                 Text(
-                  'Akhirnya jadi dibeli',
+                  isEn ? 'Ended up buying it' : 'Akhirnya jadi dibeli',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
