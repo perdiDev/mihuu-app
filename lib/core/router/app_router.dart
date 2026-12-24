@@ -11,6 +11,8 @@ import 'shell_retap_provider.dart';
 import '../../features/account_vault/presentation/screens/account_vault_screen.dart';
 import '../../features/arisan/presentation/screens/arisan_screen.dart';
 import '../../features/backup/presentation/screens/backup_screen.dart';
+import '../../features/budget/presentation/screens/budget_detail_screen.dart';
+import '../../features/budget/presentation/screens/budget_form_screen.dart';
 import '../../features/budget/presentation/screens/budget_screen.dart';
 import '../../features/cards/presentation/screens/cards_screen.dart';
 import '../../features/cash_counter/presentation/screens/cash_counter_screen.dart';
@@ -252,6 +254,37 @@ final appRouter = GoRouter(
       path: '/fitur',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const FeatureHubScreen(),
+    ),
+    GoRoute(
+      path: '/budget-form',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final now = DateTime.now();
+        final args = state.extra as BudgetFormRouteArgs?;
+        return BudgetFormScreen(
+          year: args?.year ?? now.year,
+          month: args?.month ?? now.month,
+          existing: args?.existing,
+        );
+      },
+    ),
+    GoRoute(
+      path: '/budget-detail',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final now = DateTime.now();
+        final categoryId =
+            int.tryParse(state.uri.queryParameters['categoryId'] ?? '') ?? 0;
+        final year =
+            int.tryParse(state.uri.queryParameters['year'] ?? '') ?? now.year;
+        final month =
+            int.tryParse(state.uri.queryParameters['month'] ?? '') ?? now.month;
+        return BudgetDetailScreen(
+          categoryId: categoryId,
+          year: year,
+          month: month,
+        );
+      },
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
