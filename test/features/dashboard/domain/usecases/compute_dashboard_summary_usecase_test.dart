@@ -16,6 +16,7 @@ TransactionEntity _tx({
     amount: amount,
     type: type,
     categoryId: 1,
+    cardId: 1,
     occurredAt: occurredAt,
     createdAt: createdAt ?? occurredAt,
   );
