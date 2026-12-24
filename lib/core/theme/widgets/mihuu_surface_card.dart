@@ -11,6 +11,7 @@ class MihuuSurfaceCard extends StatelessWidget {
     this.margin,
     this.padding = const EdgeInsets.all(16),
     this.backgroundColor,
+    this.borderColor,
     this.gradient,
   });
 
@@ -18,6 +19,7 @@ class MihuuSurfaceCard extends StatelessWidget {
   final EdgeInsetsGeometry? margin;
   final EdgeInsetsGeometry padding;
   final Color? backgroundColor;
+  final Color? borderColor;
   final Gradient? gradient;
 
   @override
@@ -39,15 +41,24 @@ class MihuuSurfaceCard extends StatelessWidget {
             )
             : null);
 
+    final isHardOffset = ds.shadowStyle == MihuuShadowStyle.hardOffset;
+    final effectiveBorderColor =
+        borderColor ??
+        (isHardOffset || ds.useDashedBorder
+            ? ds.cardBorder
+            : ds.cardBorder.withValues(alpha: 0.72));
+
     final content = Container(
       decoration: BoxDecoration(
         color: effectiveGradient == null ? effectiveBg : null,
         gradient: effectiveGradient,
         borderRadius: borderRadius,
-        border:
-            ds.useDashedBorder
-                ? null
-                : Border.all(color: ds.cardBorder, width: ds.borderWidth),
+        border: ds.useDashedBorder
+            ? null
+            : Border.all(
+                color: effectiveBorderColor,
+                width: ds.borderWidth,
+              ),
         boxShadow: ds.cardShadows,
       ),
       child: ClipRRect(

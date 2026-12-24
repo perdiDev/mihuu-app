@@ -20,6 +20,7 @@ class MihuuBalanceFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final ds = MihuuDesignSystem.of(context);
     final hasTopEarSpace = ds.heroDecoration == MihuuHeroDecoration.catEars;
+    final hasDecoration = ds.heroDecoration != MihuuHeroDecoration.none;
 
     return Padding(
       padding: margin,
@@ -27,34 +28,39 @@ class MihuuBalanceFrame extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Padding(
-            padding: EdgeInsets.only(top: hasTopEarSpace ? 12 : 6),
+            padding: EdgeInsets.only(
+              top: hasTopEarSpace ? 14 : (hasDecoration ? 6 : 0),
+            ),
             child: MihuuSurfaceCard(
               padding: padding,
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [ds.heroGradientStart, ds.heroGradientEnd],
-              ),
+              gradient: ds.heroGradientStart == ds.heroGradientEnd
+                  ? null
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [ds.heroGradientStart, ds.heroGradientEnd],
+                    ),
               child: child,
             ),
           ),
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: 28,
-            child: IgnorePointer(
-              child: CustomPaint(
-                painter: MihuuHeroDecorationPainter(
-                  decoration: ds.heroDecoration,
-                  primaryColor: ds.decorationPrimary,
-                  accentColor: ds.decorationAccent,
-                  borderColor: ds.cardBorder,
-                  borderWidth: ds.borderWidth,
+          if (hasDecoration)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: hasTopEarSpace ? 26 : 24,
+              child: IgnorePointer(
+                child: CustomPaint(
+                  painter: MihuuHeroDecorationPainter(
+                    decoration: ds.heroDecoration,
+                    primaryColor: ds.decorationPrimary,
+                    accentColor: ds.decorationAccent,
+                    borderColor: ds.cardBorder,
+                    borderWidth: ds.borderWidth,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
     );

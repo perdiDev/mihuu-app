@@ -20,6 +20,8 @@ class MihuuPatternPainter extends CustomPainter {
     switch (pattern) {
       case MihuuBackgroundPattern.none:
         return;
+      case MihuuBackgroundPattern.pixelGrid:
+        _paintPixelGrid(canvas, size);
       case MihuuBackgroundPattern.pawWatermark:
         _paintPawWatermark(canvas, size);
       case MihuuBackgroundPattern.softClouds:
@@ -33,21 +35,34 @@ class MihuuPatternPainter extends CustomPainter {
     }
   }
 
+  void _paintPixelGrid(Canvas canvas, Size size) {
+    final linePaint = Paint()
+      ..color = color.withValues(alpha: 0.24)
+      ..strokeWidth = 1.0;
+    const step = 20.0;
+    for (var x = 0.0; x < size.width; x += step) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), linePaint);
+    }
+    for (var y = 0.0; y < size.height; y += step) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), linePaint);
+    }
+  }
+
   void _paintPawWatermark(Canvas canvas, Size size) {
-    final paint = Paint()..color = color.withValues(alpha: 0.24);
-    const stepX = 96.0;
-    const stepY = 104.0;
+    final paint = Paint()..color = color.withValues(alpha: 0.13);
+    const stepX = 116.0;
+    const stepY = 124.0;
 
     for (var row = 0; row * stepY < size.height + stepY; row++) {
       final offsetX = row.isOdd ? stepX * 0.5 : 0.0;
       for (var col = -1; col * stepX < size.width + stepX; col++) {
-        final cx = col * stepX + offsetX + 28;
-        final cy = row * stepY + 36;
-        final angle = ((row + col) % 3 - 1) * 0.25;
+        final cx = col * stepX + offsetX + 36;
+        final cy = row * stepY + 42;
+        final angle = ((row + col) % 3 - 1) * 0.22;
         canvas.save();
         canvas.translate(cx, cy);
         canvas.rotate(angle);
-        _drawPaw(canvas, paint, 11);
+        _drawPaw(canvas, paint, 8.5);
         canvas.restore();
       }
     }
@@ -111,11 +126,11 @@ class MihuuPatternPainter extends CustomPainter {
   }
 
   void _paintDotGrid(Canvas canvas, Size size) {
-    final paint = Paint()..color = color.withValues(alpha: 0.58);
-    const spacing = 22.0;
-    for (var y = 14.0; y < size.height; y += spacing) {
-      for (var x = 14.0; x < size.width; x += spacing) {
-        canvas.drawCircle(Offset(x, y), 1.35, paint);
+    final paint = Paint()..color = color.withValues(alpha: 0.34);
+    const spacing = 24.0;
+    for (var y = 16.0; y < size.height; y += spacing) {
+      for (var x = 16.0; x < size.width; x += spacing) {
+        canvas.drawCircle(Offset(x, y), 1.1, paint);
       }
     }
   }

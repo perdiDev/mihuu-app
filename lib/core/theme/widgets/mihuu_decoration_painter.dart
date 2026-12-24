@@ -22,6 +22,14 @@ class MihuuHeroDecorationPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     switch (decoration) {
+      case MihuuHeroDecoration.none:
+        return;
+      case MihuuHeroDecoration.brutalistStamp:
+        _paintBrutalistStamp(canvas, size);
+      case MihuuHeroDecoration.pillCapsule:
+        _paintPillCapsule(canvas, size);
+      case MihuuHeroDecoration.pixelCorner:
+        _paintPixelCorner(canvas, size);
       case MihuuHeroDecoration.catEars:
         _paintCatEars(canvas, size);
       case MihuuHeroDecoration.comicSticker:
@@ -35,6 +43,43 @@ class MihuuHeroDecorationPainter extends CustomPainter {
       case MihuuHeroDecoration.sleepingMoonCat:
         _paintSleepingMoonCat(canvas, size);
     }
+  }
+
+  void _paintBrutalistStamp(Canvas canvas, Size size) {
+    final rect = Rect.fromLTWH(size.width - 42, 4, 28, 12);
+    canvas.drawRect(rect.shift(const Offset(2, 2)), Paint()..color = borderColor);
+    canvas.drawRect(rect, Paint()..color = primaryColor);
+    canvas.drawRect(
+      rect,
+      Paint()
+        ..color = borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = borderWidth.clamp(1.5, 2.5),
+    );
+  }
+
+  void _paintPillCapsule(Canvas canvas, Size size) {
+    final rrect = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(size.width * 0.5, 10), width: 46, height: 8),
+      const Radius.circular(999),
+    );
+    canvas.drawRRect(
+      rrect,
+      Paint()..color = primaryColor.withValues(alpha: 0.72),
+    );
+  }
+
+  void _paintPixelCorner(Canvas canvas, Size size) {
+    final main = Paint()..color = accentColor;
+    final sub = Paint()..color = primaryColor;
+    const p = 5.0;
+    final ox = size.width - 32;
+    const oy = 6.0;
+    canvas.drawRect(Rect.fromLTWH(ox, oy + p, p, p), sub);
+    canvas.drawRect(Rect.fromLTWH(ox + p, oy, p, p), main);
+    canvas.drawRect(Rect.fromLTWH(ox + p * 2, oy, p, p), main);
+    canvas.drawRect(Rect.fromLTWH(ox + p * 2, oy + p, p, p), main);
+    canvas.drawRect(Rect.fromLTWH(ox + p * 3, oy + p, p, p), sub);
   }
 
   void _paintCatEars(Canvas canvas, Size size) {
