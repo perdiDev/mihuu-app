@@ -24,9 +24,13 @@ class ReceiptScannerDatasource {
       return null;
     }
 
+    return recognizeFile(pictures.first);
+  }
+
+  Future<List<OcrTextLine>> recognizeFile(String filePath) async {
     final recognizer = TextRecognizer(script: TextRecognitionScript.latin);
     try {
-      final inputImage = InputImage.fromFilePath(pictures.first);
+      final inputImage = InputImage.fromFilePath(filePath);
       final recognized = await recognizer.processImage(inputImage);
 
       final result = <OcrTextLine>[];

@@ -18,4 +18,10 @@ class ReceiptScannerRepositoryImpl implements ReceiptScannerRepository {
     if (lines == null) return null;
     return parser.parse(lines);
   }
+
+  @override
+  Future<ParsedReceipt> scanImageFile(String imagePath) async {
+    final lines = await datasource.recognizeFile(imagePath);
+    return parser.parse(lines);
+  }
 }
