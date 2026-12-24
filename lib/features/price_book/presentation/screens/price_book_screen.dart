@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/price_book_entry_entity.dart';
 import '../providers/price_book_providers.dart';
 
@@ -20,7 +22,6 @@ class PriceBookScreen extends ConsumerStatefulWidget {
 
 class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
   final _searchCtrl = TextEditingController();
-  static final _dateFmt = DateFormat('d MMM yyyy', 'id_ID');
 
   @override
   void dispose() {
@@ -28,8 +29,21 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
     super.dispose();
   }
 
+  String _trendLabel(PriceTrend trend, bool isEn) {
+    if (!isEn) return trend.label;
+    return switch (trend) {
+      PriceTrend.up => 'Up',
+      PriceTrend.down => 'Down',
+      PriceTrend.steady => 'Steady',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
     final entriesAsync = ref.watch(priceBookEntriesProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -40,7 +54,7 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
         padding: const EdgeInsets.only(right: 4, bottom: 12),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Catat Harga Barang',
+          tooltip: isEn ? 'Log Item Price' : 'Catat Harga Barang',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -52,17 +66,21 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Buku Catatan Harga',
-            subtitle: 'Bandingkan harga rutin antar toko',
+          MihuuHeader(
+            title: isEn ? 'Price Notebook' : 'Buku Catatan Harga',
+            subtitle: isEn
+                ? 'Compare routine prices across stores'
+                : 'Bandingkan harga rutin antar toko',
             showBack: true,
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             child: MihuuTextField(
               controller: _searchCtrl,
-              label: 'Cari barang atau toko',
-              hint: 'Cari barang (kopi, skincare, sabun...)',
+              label: isEn ? 'Search item or store' : 'Cari barang atau toko',
+              hint: isEn
+                  ? 'Search items (coffee, skincare, soap...)'
+                  : 'Cari barang (kopi, skincare, sabun...)',
               prefixIcon: LucideIcons.search,
               textCapitalization: TextCapitalization.none,
               onChanged: (_) => setState(() {}),
@@ -71,8 +89,12 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
           Expanded(
             child: entriesAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat buku harga.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load price notebook.'
+                      : 'Gagal memuat buku harga.',
+                ),
               ),
               data: (entries) {
                 final summaries = PriceBookItemSummary.groupEntries(entries)
@@ -89,7 +111,9 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                     child: Padding(
                       padding: const EdgeInsets.all(28),
                       child: Text(
-                        'Belum ada riwayat harga. Catat harga barang rutinmu supaya tahu toko mana yang paling murah.',
+                        isEn
+                            ? 'No price history yet. Log your routine item prices to see which store is cheapest.'
+                            : 'Belum ada riwayat harga. Catat harga barang rutinmu supaya tahu toko mana yang paling murah.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -135,7 +159,7 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                                   borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
-                                  s.trend.label,
+                                  _trendLabel(s.trend, isEn),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: trendColor,
                                     fontWeight: FontWeight.w700,
@@ -146,7 +170,9 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Termurah: ${CurrencyFormatter.format(s.cheapest.price)} di ${s.cheapest.storeName}${s.cheapest.unitLabel != null ? ' (${s.cheapest.unitLabel})' : ''}',
+                            isEn
+                                ? 'Cheapest: ${CurrencyFormatter.format(s.cheapest.price)} at ${s.cheapest.storeName}${s.cheapest.unitLabel != null ? ' (${s.cheapest.unitLabel})' : ''}'
+                                : 'Termurah: ${CurrencyFormatter.format(s.cheapest.price)} di ${s.cheapest.storeName}${s.cheapest.unitLabel != null ? ' (${s.cheapest.unitLabel})' : ''}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: ds.incomeColor,
                               fontWeight: FontWeight.w700,
@@ -160,7 +186,7 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      '${e.storeName} • ${_dateFmt.format(e.recordedAt.toLocal())}',
+                                      '${e.storeName} • ${dateFmt.format(e.recordedAt.toLocal())}',
                                       style: theme.textTheme.labelSmall
                                           ?.copyWith(
                                         color:
@@ -181,7 +207,7 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                                   const SizedBox(width: 6),
                                   MihuuIconButton(
                                     icon: LucideIcons.x,
-                                    tooltip: 'Hapus',
+                                    tooltip: isEn ? 'Delete' : 'Hapus',
                                     size: 26,
                                     iconSize: 13,
                                     bordered: false,
@@ -233,6 +259,9 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
@@ -247,7 +276,7 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Catat Harga Barang',
+              isEn ? 'Log Item Price' : 'Catat Harga Barang',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -256,14 +285,18 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _itemCtrl,
-              label: 'Nama barang',
-              hint: 'Mis. Susu Oat, Sunscreen, Kopi Bubuk',
+              label: isEn ? 'Item name' : 'Nama barang',
+              hint: isEn
+                  ? 'e.g. Oat Milk, Sunscreen, Coffee'
+                  : 'Mis. Susu Oat, Sunscreen, Kopi Bubuk',
             ),
             const SizedBox(height: 10),
             MihuuTextField(
               controller: _storeCtrl,
-              label: 'Toko / Marketplace',
-              hint: 'Mis. Indomaret, Alfamart, Shopee',
+              label: isEn ? 'Store / Marketplace' : 'Toko / Marketplace',
+              hint: isEn
+                  ? 'e.g. Indomaret, Alfamart, Shopee'
+                  : 'Mis. Indomaret, Alfamart, Shopee',
             ),
             const SizedBox(height: 10),
             Row(
@@ -271,7 +304,7 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
                 Expanded(
                   child: MihuuTextField(
                     controller: _priceCtrl,
-                    label: 'Harga (Rp)',
+                    label: isEn ? 'Price (Rp)' : 'Harga (Rp)',
                     hint: '35000',
                     textCapitalization: TextCapitalization.none,
                   ),
@@ -280,7 +313,7 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
                 Expanded(
                   child: MihuuTextField(
                     controller: _unitCtrl,
-                    label: 'Ukuran (opsional)',
+                    label: isEn ? 'Size (optional)' : 'Ukuran (opsional)',
                     hint: '1L / 50ml / 200g',
                     textCapitalization: TextCapitalization.none,
                   ),
@@ -289,7 +322,7 @@ class _PriceBookFormSheetState extends ConsumerState<_PriceBookFormSheet> {
             ),
             const SizedBox(height: 14),
             MihuuButton(
-              label: 'Simpan Harga',
+              label: isEn ? 'Save Price' : 'Simpan Harga',
               icon: LucideIcons.check,
               expand: true,
               onPressed: () async {
