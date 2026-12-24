@@ -77,6 +77,7 @@ class _SearchableIconPickerState extends State<SearchableIconPicker> {
                           .withValues(alpha: 0.65),
                     ),
                     isDense: true,
+                    filled: false,
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
                     focusedBorder: InputBorder.none,
