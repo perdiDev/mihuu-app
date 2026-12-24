@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
@@ -20,7 +21,6 @@ class BackupScreen extends ConsumerStatefulWidget {
 
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   static const _intervalOptions = [1, 3, 7, 14, 30];
-  static final _dateTimeFmt = DateFormat('d MMM yyyy, HH:mm', 'id_ID');
 
   bool _busy = false;
   List<LocalBackupFileInfo> _localBackups = const [];
@@ -53,8 +53,9 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
   }
 
   Future<void> _pickFolder() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
     final uri = await FilePicker.pickDirectory(
-      dialogTitle: 'Pilih Folder Auto-Backup Mihuu',
+      dialogTitle: s.backupPickFolderTitle,
     );
     if (uri == null || !mounted) return;
     final path = uri.scheme == 'file' ? uri.toFilePath() : uri.toString();
@@ -62,33 +63,25 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
         .read(userProfileProvider.notifier)
         .setAutoBackupSettings(directory: path);
     if (!mounted) return;
-    showMihuuToast(context, 'Folder backup berhasil diperbarui.');
+    showMihuuToast(context, s.backupFolderUpdatedToast);
     await _refreshLocalList();
-  }
-
-  String _intervalLabel(int days) {
-    return switch (days) {
-      1 => 'Harian',
-      3 => 'Tiap 3 hari',
-      7 => 'Mingguan',
-      14 => '2 Minggu',
-      30 => 'Bulanan',
-      _ => 'Tiap $days hari',
-    };
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final dateTimeFmt =
+        DateFormat('d MMM yyyy, HH:mm', profile.language.localeCode);
     final now = DateTime.now();
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Backup & Restore',
-            subtitle: 'Cadangkan data lokal dengan aman',
+          MihuuHeader(
+            title: s.backupTitle,
+            subtitle: s.backupSubtitle,
             showBack: true,
           ),
           Expanded(
@@ -110,14 +103,16 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Auto-Backup Lokal Berkala',
+                              s.backupAutoTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
                           MihuuChip(
-                            label: profile.autoBackupEnabled ? 'Aktif' : 'Mati',
+                            label: profile.autoBackupEnabled
+                                ? s.backupActive
+                                : s.backupOff,
                             selected: profile.autoBackupEnabled,
                             onTap: () => ref
                                 .read(userProfileProvider.notifier)
@@ -129,7 +124,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Menyimpan salinan cadangan JSON secara otomatis dengan rotasi maksimal 3 versi terakhir agar hemat penyimpanan.',
+                        s.backupAutoDesc,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -137,7 +132,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       if (profile.autoBackupEnabled) ...[
                         const SizedBox(height: 12),
                         Text(
-                          'Jadwal backup',
+                          s.backupScheduleLabel,
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -148,7 +143,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           runSpacing: 8,
                           children: _intervalOptions.map((days) {
                             return MihuuChip(
-                              label: _intervalLabel(days),
+                              label: s.backupIntervalLabel(days),
                               selected: profile.autoBackupIntervalDays == days,
                               onTap: () => ref
                                   .read(userProfileProvider.notifier)
@@ -158,7 +153,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'Lokasi penyimpanan',
+                          s.backupLocationLabel,
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -166,7 +161,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         const SizedBox(height: 4),
                         Text(
                           profile.autoBackupDirectory ??
-                              'Folder internal aplikasi (default)',
+                              s.backupDefaultLocation,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -176,7 +171,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           children: [
                             Expanded(
                               child: MihuuButton(
-                                label: 'Pilih Folder',
+                                label: s.backupPickFolderButton,
                                 icon: LucideIcons.folderOpen,
                                 variant: MihuuButtonVariant.secondary,
                                 height: 38,
@@ -186,7 +181,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             if (profile.autoBackupDirectory != null) ...[
                               const SizedBox(width: 8),
                               MihuuButton(
-                                label: 'Default',
+                                label: s.backupDefaultButton,
                                 variant: MihuuButtonVariant.ghost,
                                 height: 38,
                                 onPressed: _busy
@@ -206,7 +201,11 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         if (profile.lastAutoBackupAt != null) ...[
                           const SizedBox(height: 10),
                           Text(
-                            'Backup otomatis terakhir: ${_dateTimeFmt.format(profile.lastAutoBackupAt!.toLocal())}',
+                            s.backupLastAutoLabel(
+                              dateTimeFmt.format(
+                                profile.lastAutoBackupAt!.toLocal(),
+                              ),
+                            ),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.primary,
                               fontWeight: FontWeight.w600,
@@ -215,7 +214,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ],
                         const SizedBox(height: 10),
                         MihuuButton(
-                          label: 'Buat Auto-Backup Sekarang',
+                          label: s.backupRunAutoNow,
                           icon: LucideIcons.refreshCw,
                           variant: MihuuButtonVariant.soft,
                           expand: true,
@@ -240,7 +239,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         if (_localBackups.isNotEmpty) ...[
                           const SizedBox(height: 14),
                           Text(
-                            'Versi Tersimpan (${_localBackups.length}/3)',
+                            s.backupSavedVersions(_localBackups.length),
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -259,7 +258,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
-                                      '${_dateTimeFmt.format(item.modifiedAt.toLocal())} • ${(item.sizeBytes / 1024).toStringAsFixed(1)} KB',
+                                      '${dateTimeFmt.format(item.modifiedAt.toLocal())} • ${(item.sizeBytes / 1024).toStringAsFixed(1)} KB',
                                       style:
                                           theme.textTheme.bodySmall?.copyWith(
                                         color:
@@ -268,7 +267,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                                     ),
                                   ),
                                   MihuuButton(
-                                    label: 'Pulihkan',
+                                    label: s.backupRestoreButton,
                                     variant: MihuuButtonVariant.ghost,
                                     height: 30,
                                     padding: const EdgeInsets.symmetric(
@@ -280,9 +279,12 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                                             final ok =
                                                 await showMihuuConfirmDialog(
                                               context,
-                                              title: 'Pulihkan versi ini?',
+                                              title:
+                                                  s.backupRestoreVersionTitle,
                                               message:
-                                                  'Data saat ini akan diganti dengan ${item.fileName}.',
+                                                  s.backupRestoreVersionMessage(
+                                                item.fileName,
+                                              ),
                                             );
                                             if (!ok || !mounted) return;
                                             await _run(
@@ -319,7 +321,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Cadangan Manual (JSON)',
+                            s.backupManualTitle,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -328,14 +330,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Menyimpan seluruh kategori, kartu, transaksi, budget, celengan, jadwal rutin, dan template ke satu file JSON lokal.',
+                        s.backupManualDesc,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 14),
                       MihuuButton(
-                        label: 'Ekspor Backup JSON',
+                        label: s.backupExportJsonButton,
                         icon: LucideIcons.download,
                         expand: true,
                         onPressed: _busy
@@ -348,7 +350,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ),
                       const SizedBox(height: 8),
                       MihuuButton(
-                        label: 'Pulihkan dari File JSON',
+                        label: s.backupRestoreFileButton,
                         icon: LucideIcons.upload,
                         variant: MihuuButtonVariant.secondary,
                         expand: true,
@@ -357,9 +359,8 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                             : () async {
                                 final ok = await showMihuuConfirmDialog(
                                   context,
-                                  title: 'Pulihkan data dari backup?',
-                                  message:
-                                      'Data saat ini akan diganti dengan isi file backup JSON yang dipilih.',
+                                  title: s.backupRestoreConfirmTitle,
+                                  message: s.backupRestoreConfirmMessage,
                                 );
                                 if (!ok || !mounted) return;
                                 await _run(
@@ -387,7 +388,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Impor Mutasi Bank / E-Wallet',
+                            s.backupImportTitle,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -396,14 +397,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Pindai file ekspor mutasi CSV atau PDF secara offline untuk dijadikan draf transaksi siap simpan.',
+                        s.backupImportDesc,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 12),
                       MihuuButton(
-                        label: 'Buka Impor Mutasi',
+                        label: s.backupOpenImportButton,
                         icon: LucideIcons.upload,
                         variant: MihuuButtonVariant.soft,
                         expand: true,
@@ -427,7 +428,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'Laporan Bulanan (CSV / Excel)',
+                            s.backupCsvTitle,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -436,14 +437,14 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Ekspor transaksi bulan ${now.month}/${now.year} ke format CSV yang rapi dibuka di Excel atau Google Sheets.',
+                        s.backupCsvDesc(now.month, now.year),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 14),
                       MihuuButton(
-                        label: 'Ekspor CSV Bulan Ini',
+                        label: s.backupExportCsvButton,
                         icon: LucideIcons.fileSpreadsheet,
                         variant: MihuuButtonVariant.soft,
                         expand: true,
