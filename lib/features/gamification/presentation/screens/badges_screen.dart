@@ -223,7 +223,7 @@ class BadgesScreen extends ConsumerWidget {
       'trophy' => LucideIcons.trophy,
       'receipt' => LucideIcons.receipt,
       'award' => LucideIcons.award,
-      'piggy_bank' => LucideIcons.piggyBank,
+      'piggy_bank' => LucideIcons.coins,
       _ => LucideIcons.star,
     };
   }

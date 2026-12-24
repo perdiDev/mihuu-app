@@ -28,7 +28,7 @@ class DashboardEmptyState extends StatelessWidget {
             ),
             child: Center(
               child: Icon(
-                LucideIcons.piggyBank,
+                LucideIcons.coins,
                 size: 32,
                 color: theme.colorScheme.primary,
               ),

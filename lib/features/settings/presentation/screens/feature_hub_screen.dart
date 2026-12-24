@@ -150,7 +150,7 @@ const List<_FeatureEntry> _allFeatures = [
     title: 'Celengan Target',
     subtitle: 'Wishlist tabungan dengan progres persentase',
     route: '/tabungan',
-    icon: LucideIcons.piggyBank,
+    icon: LucideIcons.coins,
     category: _FeatureCategory.goals,
     keywords: ['celengan', 'tabungan', 'target', 'wishlist'],
   ),

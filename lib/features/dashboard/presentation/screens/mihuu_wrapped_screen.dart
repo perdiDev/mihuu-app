@@ -143,7 +143,7 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
                   _WrappedSlideCard(
                     background: const Color(0xFFDDF3E6),
                     accent: const Color(0xFF1F6F4F),
-                    icon: LucideIcons.piggyBank,
+                    icon: LucideIcons.coins,
                     eyebrow: 'Tabungan Bulan Ini',
                     bigValue: CurrencyFormatter.format(wrapped.netSaved),
                     subtitle: wrapped.netSaved >= 0

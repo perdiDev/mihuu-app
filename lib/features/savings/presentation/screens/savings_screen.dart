@@ -111,7 +111,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: Icon(
-                              LucideIcons.piggyBank,
+                              LucideIcons.coins,
                               size: 30,
                               color: theme.colorScheme.primary,
                             ),

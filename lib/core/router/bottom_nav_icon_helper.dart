@@ -12,7 +12,7 @@ IconData iconForBottomNavTab(BottomNavTabId id) {
     BottomNavTabId.dashboard => LucideIcons.chartColumn,
     BottomNavTabId.pengaturan => LucideIcons.slidersHorizontal,
     BottomNavTabId.kartu => LucideIcons.walletCards,
-    BottomNavTabId.tabungan => LucideIcons.piggyBank,
+    BottomNavTabId.tabungan => LucideIcons.coins,
     BottomNavTabId.langganan => LucideIcons.calendarClock,
     BottomNavTabId.belanja => LucideIcons.shoppingBag,
     BottomNavTabId.antrean => LucideIcons.inbox,

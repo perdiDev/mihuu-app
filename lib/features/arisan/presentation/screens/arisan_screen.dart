@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -182,8 +183,9 @@ class ArisanScreen extends ConsumerWidget {
                 MihuuTextField(
                   controller: amountCtrl,
                   label: 'Nominal setoran (Rp)',
-                  hint: '100000',
+                  hint: '100.000',
                   keyboardType: TextInputType.number,
+                  inputFormatters: const [RupiahInputFormatter()],
                 ),
                 const SizedBox(height: 10),
                 Row(

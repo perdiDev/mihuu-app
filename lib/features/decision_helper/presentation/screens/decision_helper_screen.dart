@@ -290,7 +290,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                                         ? LucideIcons.cat
                                         : (_coinResult!
                                             ? LucideIcons.shoppingBag
-                                            : LucideIcons.piggyBank),
+                                            : LucideIcons.coins),
                                     size: 38,
                                     color: color,
                                   ),

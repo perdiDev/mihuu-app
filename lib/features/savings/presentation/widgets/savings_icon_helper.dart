@@ -10,13 +10,13 @@ IconData savingsIconFromKey(String? key) {
     'smartphone' => LucideIcons.smartphone,
     'heart' => LucideIcons.heart,
     'house' => LucideIcons.house,
-    'piggy_bank' => LucideIcons.piggyBank,
-    _ => LucideIcons.piggyBank,
+    'piggy_bank' => LucideIcons.coins,
+    _ => LucideIcons.coins,
   };
 }
 
 const List<({String key, String label})> savingsIconChoices = [
-  (key: 'piggy_bank', label: 'Celengan'),
+  (key: 'piggy_bank', label: 'Tabungan'),
   (key: 'plane', label: 'Liburan'),
   (key: 'sparkles', label: 'Skincare'),
   (key: 'music', label: 'Konser'),

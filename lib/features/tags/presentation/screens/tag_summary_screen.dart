@@ -8,7 +8,7 @@ import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
-import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
+import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/widgets/transaction_list_tile.dart';
 import '../../domain/compute_tag_summary.dart';
 
@@ -188,9 +188,9 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                             padding: const EdgeInsets.only(bottom: 6),
                             child: TransactionListTile(
                               transaction: tx,
-                              onTap: () => showTransactionFormSheet(
+                              onTap: () => showTransactionDetailSheet(
                                 context,
-                                existing: tx,
+                                transaction: tx,
                               ),
                               onDelete: () async {
                                 final confirmed = await showMihuuConfirmDialog(

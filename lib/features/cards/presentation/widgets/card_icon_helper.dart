@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 IconData cardIconFromKey(String? key) {
   return switch (key) {
     'payments' => LucideIcons.banknote,
-    'savings' => LucideIcons.piggyBank,
+    'savings' => LucideIcons.coins,
     'account_balance' => LucideIcons.landmark,
     'account_balance_wallet' => LucideIcons.wallet,
     'credit_card' => LucideIcons.creditCard,

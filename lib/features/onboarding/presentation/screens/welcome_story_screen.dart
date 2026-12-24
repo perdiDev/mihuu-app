@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/domain/entities/card_entity.dart';
@@ -168,8 +169,9 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
                     child: MihuuTextField(
                       controller: _balanceCtrl,
                       label: 'Saldo awal Tunai (Rp)',
-                      hint: 'Mis. 500000',
+                      hint: 'Mis. 500.000',
                       keyboardType: TextInputType.number,
+                      inputFormatters: const [RupiahInputFormatter()],
                     ),
                   ),
                 ],

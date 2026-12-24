@@ -11,6 +11,7 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 
 class _CommandDestination {
@@ -132,7 +133,7 @@ const List<_CommandDestination> _allDestinations = [
     title: 'Celengan Target',
     subtitle: 'Wishlist tabungan & progres',
     route: '/tabungan',
-    icon: LucideIcons.piggyBank,
+    icon: LucideIcons.coins,
     keywords: ['celengan', 'tabungan', 'target', 'wishlist'],
   ),
   _CommandDestination(
@@ -569,7 +570,7 @@ class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
                     MihuuPressable(
                       onTap: () {
                         Navigator.of(context).pop();
-                        showTransactionFormSheet(context, existing: tx);
+                        showTransactionDetailSheet(context, transaction: tx);
                       },
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 8),
