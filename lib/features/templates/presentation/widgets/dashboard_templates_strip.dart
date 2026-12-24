@@ -4,9 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../providers/templates_providers.dart';
 
@@ -16,6 +18,7 @@ class DashboardTemplatesStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final templatesAsync = ref.watch(templatesListProvider);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
@@ -31,7 +34,7 @@ class DashboardTemplatesStrip extends ConsumerWidget {
               child: Row(
                 children: [
                   Text(
-                    'Catat Cepat (1 Ketuk)',
+                    isEn ? 'Quick Log (1 Tap)' : 'Catat Cepat (1 Ketuk)',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.2,
@@ -44,7 +47,9 @@ class DashboardTemplatesStrip extends ConsumerWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          templates.isEmpty ? 'Buat' : 'Atur',
+                          templates.isEmpty
+                              ? (isEn ? 'Create' : 'Buat')
+                              : (isEn ? 'Manage' : 'Atur'),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.primary,
                             fontWeight: FontWeight.w700,
@@ -90,7 +95,9 @@ class DashboardTemplatesStrip extends ConsumerWidget {
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Buat tombol cepat seperti Parkir 2rb atau Kopi 20rb',
+                            isEn
+                                ? 'Create quick buttons like Parking 2K or Coffee 20K'
+                                : 'Buat tombol cepat seperti Parkir 2rb atau Kopi 20rb',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -118,9 +125,12 @@ class DashboardTemplatesStrip extends ConsumerWidget {
                             .applyTemplate(tpl);
                         HapticFeedback.lightImpact();
                         if (context.mounted) {
+                          final formatted = CurrencyFormatter.format(tpl.amount);
                           showMihuuToast(
                             context,
-                            '"${tpl.title}" ${CurrencyFormatter.format(tpl.amount)} dicatat!',
+                            isEn
+                                ? '"${tpl.title}" $formatted logged!'
+                                : '"${tpl.title}" $formatted dicatat!',
                           );
                         }
                       },
@@ -144,7 +154,7 @@ class DashboardTemplatesStrip extends ConsumerWidget {
                             ),
                             const SizedBox(width: 6),
                             Text(
-                              '${tpl.title} • ${_compactRupiah(tpl.amount)}',
+                              '${tpl.title} • ${_compactRupiah(tpl.amount, isEn: isEn)}',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -162,12 +172,12 @@ class DashboardTemplatesStrip extends ConsumerWidget {
     );
   }
 
-  String _compactRupiah(int amount) {
+  String _compactRupiah(int amount, {required bool isEn}) {
     if (amount >= 1000000 && amount % 1000000 == 0) {
-      return '${amount ~/ 1000000}jt';
+      return '${amount ~/ 1000000}${isEn ? 'M' : 'jt'}';
     }
     if (amount >= 1000 && amount % 1000 == 0) {
-      return '${amount ~/ 1000}rb';
+      return '${amount ~/ 1000}${isEn ? 'K' : 'rb'}';
     }
     return CurrencyFormatter.format(amount);
   }
