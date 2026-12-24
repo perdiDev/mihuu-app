@@ -7,7 +7,7 @@ import 'bottom_nav_config.dart';
 IconData iconForBottomNavTab(BottomNavTabId id) {
   return switch (id) {
     BottomNavTabId.beranda => LucideIcons.house,
-    BottomNavTabId.riwayat => LucideIcons.clock,
+    BottomNavTabId.riwayat => LucideIcons.arrowLeftRight,
     BottomNavTabId.budget => LucideIcons.chartPie,
     BottomNavTabId.dashboard => LucideIcons.chartColumn,
     BottomNavTabId.pengaturan => LucideIcons.slidersHorizontal,

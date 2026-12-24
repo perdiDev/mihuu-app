@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/app_strings.dart';
 import '../theme/app_theme_provider.dart';
 import '../widgets/mihuu_ui.dart';
 import 'bottom_nav_config.dart';
@@ -488,6 +489,10 @@ class _MihuuShellScaffold extends ConsumerWidget {
     final configuredIds = ref.watch(
       userProfileProvider.select((state) => state.bottomNavItemIds),
     );
+    final language = ref.watch(
+      userProfileProvider.select((state) => state.language),
+    );
+    final strings = AppStrings.of(language);
     final navVisible = ref.watch(bottomNavVisibleProvider);
 
     final activeTabs = BottomNavConfig.normalizeIds(configuredIds)
@@ -498,7 +503,7 @@ class _MihuuShellScaffold extends ConsumerWidget {
     final navItems = [
       for (final tabId in activeTabs)
         MihuuNavItem(
-          label: BottomNavConfig.metaOf(tabId).label,
+          label: strings.tabLabel(tabId.name),
           icon: iconForBottomNavTab(tabId),
           activeIcon: iconForBottomNavTab(tabId),
         ),

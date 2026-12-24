@@ -74,7 +74,7 @@ class BottomNavConfig {
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.riwayat,
-      label: 'Riwayat',
+      label: 'Transaksi',
       routePath: '/riwayat',
       description: 'Daftar semua transaksi, filter & edit massal',
     ),
