@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -18,6 +19,7 @@ import '../../../../core/widgets/detent_budget_slider.dart';
 import '../../../../core/widgets/mihuu_date_picker.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../categories/presentation/widgets/category_form_sheet.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
@@ -28,14 +30,20 @@ import '../providers/budget_metadata_provider.dart';
 import '../providers/budget_providers.dart';
 
 enum _BudgetPeriodKind {
-  daily('daily', 'Harian'),
-  monthly('monthly', 'Bulanan'),
-  yearly('yearly', 'Tahunan'),
-  customDays('custom_days', 'Custom');
+  daily('daily'),
+  monthly('monthly'),
+  yearly('yearly'),
+  customDays('custom_days');
 
-  const _BudgetPeriodKind(this.key, this.label);
+  const _BudgetPeriodKind(this.key);
   final String key;
-  final String label;
+
+  String labelOf(AppStrings s) => switch (this) {
+        _BudgetPeriodKind.daily => s.budgetPeriodDaily,
+        _BudgetPeriodKind.monthly => s.budgetPeriodMonthly,
+        _BudgetPeriodKind.yearly => s.budgetPeriodYearly,
+        _BudgetPeriodKind.customDays => s.budgetPeriodCustom,
+      };
 
   static _BudgetPeriodKind fromKey(String? key) {
     for (final value in values) {
@@ -76,8 +84,6 @@ class BudgetFormScreen extends ConsumerStatefulWidget {
 class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   static const _quickPresets = [100000, 250000, 500000, 1000000, 2000000];
   static const _kPeriodPrefix = 'mihuu_budget_period_v1_';
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
 
   late final TextEditingController _titleController;
   late final TextEditingController _noteController;
@@ -176,6 +182,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   int _parseAmount() => RupiahInputFormatter.parse(_amountController.text) ?? 0;
 
   Future<void> _openCustomColorPicker() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
     final initial = _selectedColorHex != null
         ? Color(_selectedColorHex!)
         : Theme.of(context).colorScheme.primary;
@@ -185,7 +192,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
-          title: const Text('Pilih Warna Kustom'),
+          title: Text(s.budgetCustomColorTitle),
           content: SingleChildScrollView(
             child: ColorPicker(
               color: picked,
@@ -195,8 +202,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
               borderRadius: 10,
               spacing: 6,
               runSpacing: 6,
-              heading: const Text('Roda Warna & Kode Hex'),
-              subheading: const Text('Geser untuk memilih gradasi'),
+              heading: Text(s.budgetCustomColorHeading),
+              subheading: Text(s.budgetCustomColorSubheading),
               pickersEnabled: const <ColorPickerType, bool>{
                 ColorPickerType.both: false,
                 ColorPickerType.primary: true,
@@ -210,11 +217,11 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Batal'),
+              child: Text(s.cancel),
             ),
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Pakai Warna'),
+              child: Text(s.budgetUseColor),
             ),
           ],
         );
@@ -277,29 +284,30 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   }
 
   Future<void> _save() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
     final title = _titleController.text.trim();
     if (title.isEmpty) {
-      setState(() => _errorText = 'Judul budget wajib diisi ya.');
+      setState(() => _errorText = s.budgetErrorTitleEmpty);
       return;
     }
     if (_selectedCategoryIds.isEmpty) {
-      setState(() => _errorText = 'Pilih minimal 1 kategori dulu ya.');
+      setState(() => _errorText = s.budgetErrorNoCategory);
       return;
     }
     final inputAmount = _parseAmount();
     if (inputAmount <= 0) {
-      setState(() => _errorText = 'Nominal budget harus lebih dari 0.');
+      setState(() => _errorText = s.budgetErrorInvalidAmount);
       return;
     }
     if (_periodKind == _BudgetPeriodKind.customDays && !_useCustomRange) {
       final days = int.tryParse(_customDaysController.text.trim()) ?? 0;
       if (days <= 0) {
-        setState(() => _errorText = 'Jumlah hari custom minimal 1.');
+        setState(() => _errorText = s.budgetErrorInvalidDays);
         return;
       }
     }
     if (_useCustomRange && (_rangeStart == null || _rangeEnd == null)) {
-      setState(() => _errorText = 'Pilih tanggal mulai dan selesai dulu ya.');
+      setState(() => _errorText = s.budgetErrorInvalidRange);
       return;
     }
 
@@ -356,14 +364,14 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       if (!mounted) return;
       showMihuuToast(
         context,
-        _isEditing ? 'Budget diperbarui!' : 'Budget baru disimpan!',
+        _isEditing ? s.budgetUpdatedToast : s.budgetCreatedToast,
       );
       context.pop(true);
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _errorText = 'Maaf, budget belum bisa disimpan. Coba lagi ya.';
+        _errorText = s.budgetSaveFailed;
       });
     }
   }
@@ -372,6 +380,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final monthFormat = DateFormat('MMMM yyyy', language.localeCode);
+    final dateFormat = DateFormat('d MMM yyyy', language.localeCode);
     final categoriesAsync = ref.watch(
       categoriesByTypeProvider(TransactionKind.expense),
     );
@@ -386,10 +398,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       body: Column(
         children: [
           MihuuHeader(
-            title: _isEditing ? 'Edit Budget' : 'Tambah Budget',
-            subtitle: _monthFormat.format(DateTime(widget.year, widget.month)),
+            title: _isEditing ? s.editBudget : s.budgetAdd,
+            subtitle: monthFormat.format(DateTime(widget.year, widget.month)),
             leading: IconButton(
-              tooltip: 'Kembali',
+              tooltip: s.back,
               onPressed: () => context.pop(),
               icon: const Icon(LucideIcons.arrowLeft),
             ),
@@ -421,20 +433,20 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Judul Budget *',
+                        s.budgetTitleLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
                       TextField(
                         controller: _titleController,
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          hintText: 'Contoh: Makan & Jajan Bulanan',
+                        decoration: InputDecoration(
+                          hintText: s.budgetTitleHint,
                         ),
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Catatan (opsional)',
+                        s.budgetNoteLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
@@ -443,8 +455,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         minLines: 2,
                         maxLines: 3,
                         textCapitalization: TextCapitalization.sentences,
-                        decoration: const InputDecoration(
-                          hintText: 'Tulis pengingat atau target kecil...',
+                        decoration: InputDecoration(
+                          hintText: s.budgetNoteHint,
                         ),
                       ),
                     ],
@@ -473,7 +485,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            'Ikon Budget',
+                            s.budgetIconLabel,
                             style: theme.textTheme.labelLarge,
                           ),
                         ],
@@ -525,7 +537,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Warna Budget',
+                        s.budgetColorLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 10),
@@ -590,7 +602,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
-                                    'Kustom',
+                                    s.budgetColorCustom,
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: isCustomColor
                                           ? Colors.white
@@ -614,22 +626,22 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Pilih Kategori * (bisa lebih dari satu)',
+                        s.budgetPickCategoriesLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 10),
                       categoriesAsync.when(
                         loading: () => const Center(child: MihuuLoader()),
-                        error: (_, _) => const Text(
-                          'Kategori belum bisa dimuat.',
+                        error: (_, _) => Text(
+                          s.budgetCategoriesLoadError,
                         ),
                         data: (categories) {
                           final expenses = categories
                               .where((c) => c.type == TransactionKind.expense)
                               .toList();
                           if (expenses.isEmpty) {
-                            return const Text(
-                              'Belum ada kategori pengeluaran.',
+                            return Text(
+                              s.budgetNoExpenseCategories,
                             );
                           }
                           return Wrap(
@@ -667,7 +679,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Batas Nominal (Rp) *',
+                        s.budgetLimitAmountLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 8),
@@ -726,7 +738,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Periode Budget',
+                        s.budgetPeriodLabel,
                         style: theme.textTheme.labelLarge,
                       ),
                       const SizedBox(height: 10),
@@ -736,7 +748,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         children: [
                           for (final kind in _BudgetPeriodKind.values)
                             ChoiceChip(
-                              label: Text(kind.label),
+                              label: Text(kind.labelOf(s)),
                               selected: !_useCustomRange && _periodKind == kind,
                               onSelected: (_) => setState(() {
                                 _periodKind = kind;
@@ -745,7 +757,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                               }),
                             ),
                           ChoiceChip(
-                            label: const Text('Rentang Tanggal'),
+                            label: Text(s.budgetDateRangeLabel),
                             selected: _useCustomRange,
                             onSelected: (_) => setState(() {
                               _useCustomRange = true;
@@ -763,8 +775,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                           inputFormatters: [
                             FilteringTextInputFormatter.digitsOnly,
                           ],
-                          decoration: const InputDecoration(
-                            labelText: 'Jumlah Hari',
+                          decoration: InputDecoration(
+                            labelText: s.budgetCustomDaysLabel,
                             hintText: '7',
                           ),
                         ),
@@ -779,8 +791,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                 icon: const Icon(LucideIcons.calendar, size: 16),
                                 label: Text(
                                   _rangeStart != null
-                                      ? _dateFormat.format(_rangeStart!)
-                                      : 'Mulai',
+                                      ? dateFormat.format(_rangeStart!)
+                                      : s.budgetStartLabel,
                                 ),
                               ),
                             ),
@@ -791,8 +803,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                 icon: const Icon(LucideIcons.calendar, size: 16),
                                 label: Text(
                                   _rangeEnd != null
-                                      ? _dateFormat.format(_rangeEnd!)
-                                      : 'Selesai',
+                                      ? dateFormat.format(_rangeEnd!)
+                                      : s.budgetEndLabel,
                                 ),
                               ),
                             ),
@@ -805,8 +817,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                 const SizedBox(height: 20),
                 MihuuButton(
                   label: _saving
-                      ? 'Menyimpan...'
-                      : (_isEditing ? 'Simpan Perubahan' : 'Simpan Budget'),
+                      ? s.saving
+                      : (_isEditing ? s.budgetSaveChanges : s.saveBudget),
                   icon: LucideIcons.check,
                   expand: true,
                   onPressed: _saving ? null : _save,

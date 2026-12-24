@@ -1,12 +1,15 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/budget_entity.dart';
 
-class BudgetSummaryCard extends StatelessWidget {
+class BudgetSummaryCard extends ConsumerWidget {
   const BudgetSummaryCard({
     super.key,
     required this.monthLabel,
@@ -17,9 +20,12 @@ class BudgetSummaryCard extends StatelessWidget {
   final BudgetSummary summary;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final s = AppStrings.of(
+      ref.watch(userProfileProvider.select((p) => p.language)),
+    );
     final isOver = summary.isOverBudget;
     final progressColor = isOver
         ? ds.expenseColor
@@ -36,7 +42,7 @@ class BudgetSummaryCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                isOver ? 'Budget Terlewati' : 'Sisa Budget',
+                isOver ? s.budgetExceededTitle : s.budgetRemainingTitle,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -96,7 +102,10 @@ class BudgetSummaryCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Terpakai ${CurrencyFormatter.format(summary.totalSpent)} dari ${CurrencyFormatter.format(summary.totalLimit)}',
+                  s.budgetUsedOf(
+                    CurrencyFormatter.format(summary.totalSpent),
+                    CurrencyFormatter.format(summary.totalLimit),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall?.copyWith(
@@ -134,7 +143,7 @@ class BudgetSummaryCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    '${summary.overBudgetCount} kategori melebihi batas bulan ini',
+                    s.budgetOverCountNotice(summary.overBudgetCount),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: ds.expenseColor,
                       fontWeight: FontWeight.w700,

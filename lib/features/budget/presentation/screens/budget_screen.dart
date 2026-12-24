@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/month_year_grid_picker.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../providers/budget_providers.dart';
 import '../screens/budget_form_screen.dart';
@@ -18,10 +20,13 @@ import '../widgets/budget_summary_card.dart';
 class BudgetScreen extends ConsumerWidget {
   const BudgetScreen({super.key});
 
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(
+      userProfileProvider.select((s) => s.language),
+    );
+    final strings = AppStrings.of(language);
+    final monthFormat = DateFormat('MMMM yyyy', language.localeCode);
     final selectedMonth = ref.watch(selectedMonthProvider);
     final summaryAsync = ref.watch(
       monthlyBudgetSummaryProvider(
@@ -37,7 +42,7 @@ class BudgetScreen extends ConsumerWidget {
         padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Atur Budget',
+          tooltip: strings.budgetAdd,
           onPressed: () => context.push(
             '/budget-form',
             extra: BudgetFormRouteArgs(
@@ -49,12 +54,14 @@ class BudgetScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Budget',
-            subtitle: 'Jaga pengeluaran tiap kategori tetap aman',
+          MihuuHeader(
+            title: strings.budgetTitle,
+            subtitle: strings.budgetSubtitle,
           ),
           _BudgetMonthBar(
-            label: _monthFormat.format(selectedMonth),
+            label: monthFormat.format(selectedMonth),
+            previousTooltip: language.isEnglish ? 'Previous month' : 'Bulan sebelumnya',
+            nextTooltip: language.isEnglish ? 'Next month' : 'Bulan berikutnya',
             onTapLabel: () async {
               final picked = await showMonthYearGridPicker(
                 context,
@@ -72,11 +79,13 @@ class BudgetScreen extends ConsumerWidget {
           Expanded(
             child: summaryAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
+              error: (_, _) => Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Maaf, data budget belum bisa dimuat. Coba lagi nanti ya.',
+                    language.isEnglish
+                        ? 'Sorry, budget data could not be loaded. Please try again.'
+                        : 'Maaf, data budget belum bisa dimuat. Coba lagi nanti ya.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -84,6 +93,9 @@ class BudgetScreen extends ConsumerWidget {
               data: (summary) {
                 if (summary.items.isEmpty) {
                   return _BudgetEmptyState(
+                    title: strings.budgetEmptyTitle,
+                    subtitle: strings.budgetEmptySubtitle,
+                    buttonLabel: strings.budgetAdd,
                     onAdd: () => context.push(
                       '/budget-form',
                       extra: BudgetFormRouteArgs(
@@ -101,7 +113,7 @@ class BudgetScreen extends ConsumerWidget {
                       return Padding(
                         padding: const EdgeInsets.only(bottom: 12),
                         child: BudgetSummaryCard(
-                          monthLabel: _monthFormat.format(selectedMonth),
+                          monthLabel: monthFormat.format(selectedMonth),
                           summary: summary,
                         ),
                       );
@@ -129,12 +141,16 @@ class BudgetScreen extends ConsumerWidget {
 class _BudgetMonthBar extends StatelessWidget {
   const _BudgetMonthBar({
     required this.label,
+    required this.previousTooltip,
+    required this.nextTooltip,
     required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
   });
 
   final String label;
+  final String previousTooltip;
+  final String nextTooltip;
   final VoidCallback onTapLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -159,7 +175,7 @@ class _BudgetMonthBar extends StatelessWidget {
         child: Row(
           children: [
             MihuuIconButton(
-              tooltip: 'Bulan sebelumnya',
+              tooltip: previousTooltip,
               icon: LucideIcons.chevronLeft,
               size: 34,
               iconSize: 20,
@@ -185,7 +201,7 @@ class _BudgetMonthBar extends StatelessWidget {
               ),
             ),
             MihuuIconButton(
-              tooltip: 'Bulan berikutnya',
+              tooltip: nextTooltip,
               icon: LucideIcons.chevronRight,
               size: 34,
               iconSize: 20,
@@ -201,8 +217,16 @@ class _BudgetMonthBar extends StatelessWidget {
 }
 
 class _BudgetEmptyState extends StatelessWidget {
-  const _BudgetEmptyState({required this.onAdd});
+  const _BudgetEmptyState({
+    required this.title,
+    required this.subtitle,
+    required this.buttonLabel,
+    required this.onAdd,
+  });
 
+  final String title;
+  final String subtitle;
+  final String buttonLabel;
   final VoidCallback onAdd;
 
   @override
@@ -230,7 +254,7 @@ class _BudgetEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Belum ada budget bulan ini',
+              title,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w700,
@@ -238,7 +262,7 @@ class _BudgetEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              'Atur batas pengeluaran tiap kategori biar keuangan makin terkendali.',
+              subtitle,
               textAlign: TextAlign.center,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -246,7 +270,7 @@ class _BudgetEmptyState extends StatelessWidget {
             ),
             const SizedBox(height: 20),
             MihuuButton(
-              label: 'Atur Budget Pertama',
+              label: buttonLabel,
               icon: LucideIcons.plus,
               variant: MihuuButtonVariant.soft,
               height: 44,

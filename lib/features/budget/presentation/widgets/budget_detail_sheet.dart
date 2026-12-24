@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
@@ -47,16 +48,15 @@ class _BudgetDetailSheet extends ConsumerWidget {
   final int year;
   final int month;
 
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
-  static final _dateFormat = DateFormat('d MMM', 'id_ID');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    final outdoorMode = ref.watch(
-      userProfileProvider.select((s) => s.outdoorContrastMode),
-    );
+    final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
+    final dateFormat = DateFormat('d MMM', profile.language.localeCode);
+    final outdoorMode = profile.outdoorContrastMode;
     final transactionsAsync = ref.watch(
       monthlyTransactionsProvider(year: year, month: month),
     );
@@ -73,7 +73,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
             ? ds.expenseColor.withValues(alpha: 0.78)
             : categoryColor);
     final factor = (item.usagePercent.clamp(0, 100)) / 100.0;
-    final monthLabel = _monthFormat.format(DateTime(year, month));
+    final monthLabel = monthFormat.format(DateTime(year, month));
 
     return Container(
       constraints: BoxConstraints(
@@ -144,7 +144,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                 ),
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Tutup',
+                  tooltip: s.close,
                   size: 36,
                   iconSize: 18,
                   onPressed: () => Navigator.of(context).pop(),
@@ -169,7 +169,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Text(
-                        'Pemakaian Budget',
+                        s.budgetUsage,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                           fontWeight: FontWeight.w600,
@@ -227,14 +227,14 @@ class _BudgetDetailSheet extends ConsumerWidget {
                     children: [
                       Expanded(
                         child: _StatColumn(
-                          label: 'Terpakai',
+                          label: s.budgetSpent,
                           value: CurrencyFormatter.format(item.spentAmount),
                           valueColor: isOver ? ds.expenseColor : null,
                         ),
                       ),
                       Expanded(
                         child: _StatColumn(
-                          label: 'Batas',
+                          label: s.budgetLimitLabel,
                           value: CurrencyFormatter.format(
                             item.budget.limitAmount,
                           ),
@@ -242,7 +242,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                       ),
                       Expanded(
                         child: _StatColumn(
-                          label: isOver ? 'Lewat' : 'Sisa',
+                          label: isOver ? s.budgetOverLabel : s.budgetLeftLabel,
                           value: CurrencyFormatter.format(
                             item.remainingAmount.abs(),
                           ),
@@ -264,7 +264,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
               error: (_, _) => Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: Text(
-                  'Riwayat transaksi kategori belum bisa dimuat.',
+                  s.budgetTxLoadError,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: ds.expenseColor,
                   ),
@@ -289,14 +289,14 @@ class _BudgetDetailSheet extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _MiniMetricTile(
-                            label: 'Jumlah Transaksi',
+                            label: s.budgetTxCount,
                             value: '${categoryTx.length}x',
                           ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: _MiniMetricTile(
-                            label: 'Rata-rata',
+                            label: s.budgetTxAverage,
                             value: CurrencyFormatter.format(avgAmount),
                           ),
                         ),
@@ -304,7 +304,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      'Transaksi Bulan Ini',
+                      s.budgetTxThisMonth,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -315,7 +315,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                         child: Text(
-                          'Belum ada pengeluaran di kategori ini bulan ini.',
+                          s.budgetTxEmpty,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -326,7 +326,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
                       ...categoryTx.take(5).map(
                             (tx) => _TransactionRow(
                               tx: tx,
-                              dateLabel: _dateFormat.format(tx.occurredAt),
+                              dateLabel: dateFormat.format(tx.occurredAt),
                             ),
                           ),
                   ],
@@ -335,7 +335,7 @@ class _BudgetDetailSheet extends ConsumerWidget {
             ),
             const SizedBox(height: 22),
             MihuuButton(
-              label: 'Edit Budget',
+              label: s.editBudget,
               icon: LucideIcons.pencil,
               expand: true,
               onPressed: () {

@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
@@ -15,6 +16,7 @@ import '../../../../core/widgets/detent_budget_slider.dart';
 import '../../../../core/widgets/mihuu_date_picker.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../categories/presentation/widgets/category_form_sheet.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/budget_entity.dart';
@@ -23,14 +25,20 @@ import '../providers/budget_color_provider.dart';
 import '../providers/budget_providers.dart';
 
 enum _BudgetPeriodKind {
-  daily('daily', 'Harian'),
-  monthly('monthly', 'Bulanan'),
-  yearly('yearly', 'Tahunan'),
-  customDays('custom_days', 'Custom');
+  daily('daily'),
+  monthly('monthly'),
+  yearly('yearly'),
+  customDays('custom_days');
 
-  const _BudgetPeriodKind(this.key, this.label);
+  const _BudgetPeriodKind(this.key);
   final String key;
-  final String label;
+
+  String labelOf(AppStrings s) => switch (this) {
+        _BudgetPeriodKind.daily => s.budgetPeriodDaily,
+        _BudgetPeriodKind.monthly => s.budgetPeriodMonthly,
+        _BudgetPeriodKind.yearly => s.budgetPeriodYearly,
+        _BudgetPeriodKind.customDays => s.budgetPeriodCustom,
+      };
 
   static _BudgetPeriodKind fromKey(String? key) {
     for (final value in values) {
@@ -77,8 +85,6 @@ class _BudgetFormSheet extends ConsumerStatefulWidget {
 class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
   static const _quickPresets = [100000, 250000, 500000, 1000000, 2000000];
   static const _kPeriodPrefix = 'mihuu_budget_period_v1_';
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
 
   late final TextEditingController _amountController;
   late final TextEditingController _customDaysController;
@@ -165,17 +171,22 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
     };
   }
 
-  String get _amountFieldLabel => switch (_periodKind) {
-        _BudgetPeriodKind.daily => 'Batas Harian (Rp)',
-        _BudgetPeriodKind.monthly => 'Batas Bulanan (Rp)',
-        _BudgetPeriodKind.yearly => 'Batas Tahunan (Rp)',
-        _BudgetPeriodKind.customDays => 'Batas per ${_parseCustomDays()} Hari (Rp)',
+  String _amountFieldLabel(AppStrings s) => switch (_periodKind) {
+        _BudgetPeriodKind.daily => s.budgetDailyLimitLabel,
+        _BudgetPeriodKind.monthly => s.budgetMonthlyLimitLabel,
+        _BudgetPeriodKind.yearly => s.budgetYearlyLimitLabel,
+        _BudgetPeriodKind.customDays =>
+          s.budgetCustomDaysLimitLabel(_parseCustomDays()),
       };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final dateFormat = DateFormat('d MMM yyyy', language.localeCode);
+    final monthFormat = DateFormat('MMMM yyyy', language.localeCode);
     final categoriesAsync = ref.watch(
       categoriesByTypeProvider(TransactionKind.expense),
     );
@@ -216,7 +227,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 children: [
                   Expanded(
                     child: Text(
-                      isEditing ? 'Ubah Budget' : 'Atur Budget Baru',
+                      isEditing ? s.updateBudget : s.newBudget,
                       style: theme.textTheme.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
                         letterSpacing: -0.4,
@@ -225,7 +236,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                   ),
                   MihuuIconButton(
                     icon: LucideIcons.x,
-                    tooltip: 'Tutup',
+                    tooltip: s.close,
                     size: 36,
                     iconSize: 18,
                     onPressed: () => Navigator.of(context).pop(),
@@ -234,7 +245,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Kategori Pengeluaran',
+                s.budgetExpenseCategoriesLabel,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -247,7 +258,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                   child: Center(child: MihuuLoader(size: 20)),
                 ),
                 error: (_, _) => Text(
-                  'Kategori belum bisa dimuat.',
+                  s.budgetCategoriesLoadError,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: ds.expenseColor,
                   ),
@@ -279,7 +290,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                         ),
                       if (!isEditing)
                         MihuuChip(
-                          label: 'Tambah kategori',
+                          label: s.budgetAddCategory,
                           icon: LucideIcons.plus,
                           selected: false,
                           onTap: () => context.push('/kategori'),
@@ -290,7 +301,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Warna Budget',
+                s.budgetColorLabel,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -334,7 +345,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ),
               const SizedBox(height: 18),
               Text(
-                'Periode Budget',
+                s.budgetPeriodLabel,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -347,7 +358,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 children: [
                   for (final kind in _BudgetPeriodKind.values)
                     MihuuChip(
-                      label: kind.label,
+                      label: kind.labelOf(s),
                       selected: _periodKind == kind,
                       onTap: () => setState(() {
                         _periodKind = kind;
@@ -360,8 +371,8 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 const SizedBox(height: 10),
                 MihuuTextField(
                   controller: _customDaysController,
-                  label: 'Ulang setiap berapa hari?',
-                  hint: 'Mis. 7 atau 14',
+                  label: s.budgetRepeatDaysLabel,
+                  hint: s.budgetRepeatDaysHint,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   onChanged: (_) => setState(() {}),
@@ -369,7 +380,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ],
               const SizedBox(height: 18),
               Text(
-                'Masa Aktif (opsional)',
+                s.budgetActivePeriodLabel,
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -381,8 +392,9 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                 runSpacing: 8,
                 children: [
                   MihuuChip(
-                    label:
-                        'Bulan ${_monthFormat.format(DateTime(widget.year, widget.month))}',
+                    label: s.budgetMonthOf(
+                      monthFormat.format(DateTime(widget.year, widget.month)),
+                    ),
                     selected: !_useCustomRange,
                     onTap: () => setState(() {
                       _useCustomRange = false;
@@ -390,7 +402,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                     }),
                   ),
                   MihuuChip(
-                    label: 'Atur rentang',
+                    label: s.budgetSetRange,
                     selected: _useCustomRange,
                     onTap: () => setState(() {
                       _useCustomRange = true;
@@ -408,8 +420,8 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                     Expanded(
                       child: MihuuButton(
                         label: _rangeStart != null
-                            ? _dateFormat.format(_rangeStart!)
-                            : 'Mulai',
+                            ? dateFormat.format(_rangeStart!)
+                            : s.budgetStartLabel,
                         icon: LucideIcons.calendar,
                         variant: MihuuButtonVariant.secondary,
                         height: 44,
@@ -421,7 +433,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                                 DateTime(widget.year, widget.month, 1),
                             firstDate: DateTime(2020),
                             lastDate: DateTime(DateTime.now().year + 5),
-                            title: 'Tanggal mulai',
+                            title: s.budgetStartDateTitle,
                           );
                           if (picked != null && mounted) {
                             setState(() {
@@ -439,8 +451,8 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                     Expanded(
                       child: MihuuButton(
                         label: _rangeEnd != null
-                            ? _dateFormat.format(_rangeEnd!)
-                            : 'Selesai',
+                            ? dateFormat.format(_rangeEnd!)
+                            : s.budgetEndLabel,
                         icon: LucideIcons.calendar,
                         variant: MihuuButtonVariant.secondary,
                         height: 44,
@@ -452,7 +464,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                                 DateTime(widget.year, widget.month + 1, 0),
                             firstDate: _rangeStart ?? DateTime(2020),
                             lastDate: DateTime(DateTime.now().year + 5),
-                            title: 'Tanggal selesai',
+                            title: s.budgetEndDateTitle,
                           );
                           if (picked != null && mounted) {
                             setState(() => _rangeEnd = picked);
@@ -465,7 +477,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ],
               const SizedBox(height: 18),
               Text(
-                _amountFieldLabel,
+                _amountFieldLabel(s),
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w600,
@@ -525,7 +537,9 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                   currentAmount > 0) ...[
                 const SizedBox(height: 6),
                 Text(
-                  'Setara ${CurrencyFormatter.format(monthlyEquivalent)} / bulan',
+                  s.budgetMonthlyEquivalent(
+                    CurrencyFormatter.format(monthlyEquivalent),
+                  ),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -573,7 +587,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
               ],
               const SizedBox(height: 22),
               MihuuButton(
-                label: _saving ? 'Menyimpan...' : 'Simpan Budget',
+                label: _saving ? s.saving : s.saveBudget,
                 icon: LucideIcons.check,
                 expand: true,
                 onPressed: _saving ? null : _submit,
@@ -586,15 +600,16 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
   }
 
   Future<void> _submit() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
     final categoryId = _selectedCategoryId;
     final rawAmount = _parseAmount();
 
     if (categoryId == null) {
-      setState(() => _errorText = 'Pilih kategori dulu ya.');
+      setState(() => _errorText = s.budgetErrorNoSingleCategory);
       return;
     }
     if (rawAmount <= 0) {
-      setState(() => _errorText = 'Masukkan nominal budget lebih dari Rp0.');
+      setState(() => _errorText = s.budgetErrorInvalidAmountRp);
       return;
     }
 
@@ -628,7 +643,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
           .setColor(categoryId, _selectedColorHex);
       if (!mounted) return;
       Navigator.of(context).pop();
-      showMihuuToast(context, 'Budget ${_periodKind.label.toLowerCase()} tersimpan.');
+      showMihuuToast(context, s.budgetPeriodSavedToast(_periodKind.labelOf(s)));
     } on BudgetFailure catch (e) {
       if (!mounted) return;
       setState(() {

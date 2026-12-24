@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -25,6 +26,9 @@ class BudgetCategoryCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final s = AppStrings.of(
+      ref.watch(userProfileProvider.select((p) => p.language)),
+    );
     final outdoorMode = ref.watch(
       userProfileProvider.select((s) => s.outdoorContrastMode),
     );
@@ -79,8 +83,12 @@ class BudgetCategoryCard extends ConsumerWidget {
                       const SizedBox(height: 2),
                       Text(
                         isOver
-                            ? 'Lewat ${CurrencyFormatter.format(item.remainingAmount.abs())}'
-                            : 'Sisa ${CurrencyFormatter.format(item.remainingAmount)}',
+                            ? s.budgetOverBy(
+                                CurrencyFormatter.format(item.remainingAmount.abs()),
+                              )
+                            : s.budgetLeft(
+                                CurrencyFormatter.format(item.remainingAmount),
+                              ),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: isOver
                               ? ds.expenseColor
@@ -143,7 +151,7 @@ class BudgetCategoryCard extends ConsumerWidget {
                   ),
                 ),
                 Text(
-                  'Batas ${CurrencyFormatter.format(item.budget.limitAmount)}',
+                  s.budgetLimit(CurrencyFormatter.format(item.budget.limitAmount)),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontFeatures: const [FontFeature.tabularFigures()],
