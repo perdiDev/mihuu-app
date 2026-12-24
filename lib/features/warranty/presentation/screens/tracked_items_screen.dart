@@ -5,19 +5,32 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/tracked_item_entity.dart';
 import '../providers/tracked_items_providers.dart';
 
 class TrackedItemsScreen extends ConsumerWidget {
   const TrackedItemsScreen({super.key});
 
+  String _kindLabel(TrackedItemKind kind, bool isEn) {
+    if (!isEn) return kind.label;
+    return switch (kind) {
+      TrackedItemKind.warranty => 'Warranty',
+      TrackedItemKind.restock => 'Lifespan / Restock',
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final itemsAsync = ref.watch(trackedItemsProvider);
     final theme = Theme.of(context);
 
@@ -29,22 +42,28 @@ class TrackedItemsScreen extends ConsumerWidget {
         ),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          label: 'Catat Barang',
-          onPressed: () => _showAddSheet(context, ref),
+          label: isEn ? 'Add Item' : 'Catat Barang',
+          onPressed: () => _showAddSheet(context, ref, isEn),
         ),
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Garansi & Masa Pakai',
-            subtitle: 'Pantau struk barang penting & jadwal restock',
+          MihuuHeader(
+            title: isEn ? 'Warranty & Lifespan' : 'Garansi & Masa Pakai',
+            subtitle: isEn
+                ? 'Track key receipts & restock schedules'
+                : 'Pantau struk barang penting & jadwal restock',
             showBack: true,
           ),
           Expanded(
             child: itemsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Daftar barang belum bisa dimuat.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load tracked items.'
+                      : 'Daftar barang belum bisa dimuat.',
+                ),
               ),
               data: (items) {
                 if (items.isEmpty) {
@@ -70,13 +89,17 @@ class TrackedItemsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Belum ada barang yang dilacak',
+                            isEn
+                                ? 'No tracked items yet'
+                                : 'Belum ada barang yang dilacak',
                             style: theme.textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Simpan garansi elektronik atau jadwal restock skincare & parfum biar nggak kelewat!',
+                            isEn
+                                ? 'Save electronics warranties or skincare/perfume restock dates so you never miss them!'
+                                : 'Simpan garansi elektronik atau jadwal restock skincare & parfum biar nggak kelewat!',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -84,9 +107,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 20),
                           MihuuButton(
-                            label: 'Tambah Pelacak',
+                            label: isEn ? 'Add Tracker' : 'Tambah Pelacak',
                             icon: LucideIcons.plus,
-                            onPressed: () => _showAddSheet(context, ref),
+                            onPressed: () => _showAddSheet(context, ref, isEn),
                           ),
                         ],
                       ),
@@ -102,7 +125,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                   children: [
                     if (active.isNotEmpty) ...[
                       Text(
-                        'Aktif (${active.length})',
+                        isEn
+                            ? 'Active (${active.length})'
+                            : 'Aktif (${active.length})',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -112,10 +137,11 @@ class TrackedItemsScreen extends ConsumerWidget {
                       for (final item in active) ...[
                         _TrackedItemCard(
                           item: item,
+                          isEn: isEn,
                           onToggleArchive: () => ref
                               .read(trackedItemsRepositoryProvider)
                               .setArchived(item.id, archived: true),
-                          onDelete: () => _delete(context, ref, item),
+                          onDelete: () => _delete(context, ref, item, isEn),
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -123,7 +149,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                     if (archived.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Text(
-                        'Arsip (${archived.length})',
+                        isEn
+                            ? 'Archived (${archived.length})'
+                            : 'Arsip (${archived.length})',
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -133,10 +161,11 @@ class TrackedItemsScreen extends ConsumerWidget {
                       for (final item in archived) ...[
                         _TrackedItemCard(
                           item: item,
+                          isEn: isEn,
                           onToggleArchive: () => ref
                               .read(trackedItemsRepositoryProvider)
                               .setArchived(item.id, archived: false),
-                          onDelete: () => _delete(context, ref, item),
+                          onDelete: () => _delete(context, ref, item, isEn),
                         ),
                         const SizedBox(height: 10),
                       ],
@@ -155,26 +184,36 @@ class TrackedItemsScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     TrackedItemEntity item,
+    bool isEn,
   ) async {
     final ok = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus pelacak?',
-      message: '"${item.name}" akan dihapus dari daftar.',
+      title: isEn ? 'Delete tracker?' : 'Hapus pelacak?',
+      message: isEn
+          ? '"${item.name}" will be removed from the list.'
+          : '"${item.name}" akan dihapus dari daftar.',
     );
     if (!ok || !context.mounted) return;
     await ref.read(notificationServiceProvider).cancelItemReminder(item.id);
     await ref.read(trackedItemsRepositoryProvider).deleteItem(item.id);
     if (context.mounted) {
-      showMihuuToast(context, '"${item.name}" dihapus.');
+      showMihuuToast(
+        context,
+        isEn ? '"${item.name}" deleted.' : '"${item.name}" dihapus.',
+      );
     }
   }
 
-  Future<void> _showAddSheet(BuildContext context, WidgetRef ref) {
+  Future<void> _showAddSheet(
+    BuildContext context,
+    WidgetRef ref,
+    bool isEn,
+  ) {
     final nameCtrl = TextEditingController();
     final noteCtrl = TextEditingController();
     var kind = TrackedItemKind.warranty;
     var expiryDate = DateTime.now().add(const Duration(days: 365));
-    final dateFmt = DateFormat('d MMM yyyy', 'id_ID');
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
 
     return showModalBottomSheet<void>(
       context: context,
@@ -200,15 +239,19 @@ class TrackedItemsScreen extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Catat Garansi / Masa Pakai',
+                      isEn
+                          ? 'Add Warranty / Lifespan'
+                          : 'Catat Garansi / Masa Pakai',
                       style: theme.textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 12),
                     MihuuTextField(
                       controller: nameCtrl,
-                      label: 'Nama Barang',
-                      hint: 'Mis. Earphone, Serum Wajah, Parfum',
+                      label: isEn ? 'Item Name' : 'Nama Barang',
+                      hint: isEn
+                          ? 'e.g. Earphones, Serum, Perfume'
+                          : 'Mis. Earphone, Serum Wajah, Parfum',
                     ),
                     const SizedBox(height: 12),
                     Wrap(
@@ -216,7 +259,7 @@ class TrackedItemsScreen extends ConsumerWidget {
                       runSpacing: 8,
                       children: TrackedItemKind.values.map((k) {
                         return MihuuChip(
-                          label: k.label,
+                          label: _kindLabel(k, isEn),
                           icon: k == TrackedItemKind.warranty
                               ? LucideIcons.shieldCheck
                               : LucideIcons.refreshCw,
@@ -232,7 +275,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Batas Garansi / Perkiraan Habis',
+                      isEn
+                          ? 'Warranty End / Expected Run-out'
+                          : 'Batas Garansi / Perkiraan Habis',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -260,12 +305,19 @@ class TrackedItemsScreen extends ConsumerWidget {
                             }
                           },
                         ),
-                        for (final preset in const [
-                          (label: '30 hr', days: 30),
-                          (label: '90 hr', days: 90),
-                          (label: '6 bln', days: 180),
-                          (label: '1 thn', days: 365),
-                        ])
+                        for (final preset in isEn
+                            ? const [
+                                (label: '30 d', days: 30),
+                                (label: '90 d', days: 90),
+                                (label: '6 mo', days: 180),
+                                (label: '1 yr', days: 365),
+                              ]
+                            : const [
+                                (label: '30 hr', days: 30),
+                                (label: '90 hr', days: 90),
+                                (label: '6 bln', days: 180),
+                                (label: '1 thn', days: 365),
+                              ])
                           MihuuChip(
                             label: preset.label,
                             selected: false,
@@ -279,12 +331,16 @@ class TrackedItemsScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     MihuuTextField(
                       controller: noteCtrl,
-                      label: 'Catatan (opsional)',
-                      hint: 'Mis. Toko pembelian / no. seri',
+                      label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
+                      hint: isEn
+                          ? 'e.g. Store / serial number'
+                          : 'Mis. Toko pembelian / no. seri',
                     ),
                     const SizedBox(height: 18),
                     MihuuButton(
-                      label: 'Simpan & Pasang Pengingat',
+                      label: isEn
+                          ? 'Save & Set Reminder'
+                          : 'Simpan & Pasang Pengingat',
                       icon: LucideIcons.bellRing,
                       expand: true,
                       onPressed: () async {
@@ -292,7 +348,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                         if (name.isEmpty) {
                           showMihuuToast(
                             sheetContext,
-                            'Nama barang wajib diisi ya.',
+                            isEn
+                                ? 'Item name is required.'
+                                : 'Nama barang wajib diisi ya.',
                           );
                           return;
                         }
@@ -317,7 +375,9 @@ class TrackedItemsScreen extends ConsumerWidget {
                           Navigator.of(sheetContext).pop();
                           showMihuuToast(
                             context,
-                            'Pelacak & pengingat "$name" disimpan.',
+                            isEn
+                                ? 'Tracker & reminder for "$name" saved.'
+                                : 'Pelacak & pengingat "$name" disimpan.',
                           );
                         }
                       },
@@ -336,18 +396,19 @@ class TrackedItemsScreen extends ConsumerWidget {
 class _TrackedItemCard extends StatelessWidget {
   const _TrackedItemCard({
     required this.item,
+    required this.isEn,
     required this.onToggleArchive,
     required this.onDelete,
   });
 
   final TrackedItemEntity item;
+  final bool isEn;
   final VoidCallback onToggleArchive;
   final VoidCallback onDelete;
 
-  static final _dateFmt = DateFormat('d MMM yyyy', 'id_ID');
-
   @override
   Widget build(BuildContext context) {
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final days = item.daysLeft();
@@ -359,11 +420,20 @@ class _TrackedItemCard extends StatelessWidget {
         : isSoon
             ? const Color(0xFFD9822B)
             : ds.incomeColor;
-    final statusText = isExpired
-        ? (isWarranty ? 'Garansi berakhir' : 'Waktunya restock!')
-        : days == 0
-            ? (isWarranty ? 'Berakhir hari ini' : 'Habis hari ini')
-            : '$days hari lagi';
+    final statusText = isEn
+        ? (isExpired
+            ? (isWarranty ? 'Warranty ended' : 'Time to restock!')
+            : days == 0
+                ? (isWarranty ? 'Ends today' : 'Runs out today')
+                : '$days days left')
+        : (isExpired
+            ? (isWarranty ? 'Garansi berakhir' : 'Waktunya restock!')
+            : days == 0
+                ? (isWarranty ? 'Berakhir hari ini' : 'Habis hari ini')
+                : '$days hari lagi');
+    final kindLabel = isEn
+        ? (isWarranty ? 'Warranty' : 'Lifespan')
+        : item.kind.label;
 
     return MihuuSurfaceCard(
       padding: const EdgeInsets.all(14),
@@ -400,7 +470,9 @@ class _TrackedItemCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${item.kind.label} • s/d ${_dateFmt.format(item.expiryDate.toLocal())}',
+                      isEn
+                          ? '$kindLabel • until ${dateFmt.format(item.expiryDate.toLocal())}'
+                          : '${item.kind.label} • s/d ${dateFmt.format(item.expiryDate.toLocal())}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
