@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/repositories/category_repository.dart';
@@ -86,10 +88,10 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save(AppStrings s) async {
     final name = _nameController.text.trim();
     if (name.isEmpty) {
-      showMihuuToast(context, 'Isi nama kategori dulu ya.');
+      showMihuuToast(context, s.categoryFormNameRequired);
       return;
     }
 
@@ -118,7 +120,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
       Navigator.of(context).pop();
       showMihuuToast(
         context,
-        _isEditing ? 'Kategori diperbarui.' : 'Kategori baru ditambahkan!',
+        _isEditing ? s.categoryFormUpdatedToast : s.categoryFormAddedToast,
       );
     } on CategoryFailure catch (e) {
       if (mounted) {
@@ -132,6 +134,8 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
     final viewInsets = MediaQuery.viewInsetsOf(context).bottom;
     final viewPadding = MediaQuery.viewPaddingOf(context).bottom;
 
@@ -170,13 +174,15 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _isEditing ? 'Ubah Kategori' : 'Tambah Kategori',
+                        _isEditing
+                            ? s.categoryFormEditTitle
+                            : s.categoryFormAddTitle,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       Text(
-                        'Atur nama, deskripsi, ikon, dan warna kategori.',
+                        s.categoryFormSubtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -188,7 +194,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
                   icon: LucideIcons.x,
                   size: 34,
                   iconSize: 16,
-                  tooltip: 'Tutup',
+                  tooltip: s.categoryFormCloseTooltip,
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -198,14 +204,14 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
               Row(
                 children: [
                   MihuuChip(
-                    label: 'Pengeluaran',
+                    label: s.categoriesExpenseTab,
                     selected: _type == TransactionKind.expense,
                     onTap: () =>
                         setState(() => _type = TransactionKind.expense),
                   ),
                   const SizedBox(width: 8),
                   MihuuChip(
-                    label: 'Pemasukan',
+                    label: s.categoriesIncomeTab,
                     selected: _type == TransactionKind.income,
                     onTap: () => setState(() => _type = TransactionKind.income),
                   ),
@@ -215,23 +221,23 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             ],
             MihuuTextField(
               controller: _nameController,
-              label: 'Nama Kategori',
-              hint: 'Contoh: Skincare, Kopi, Hewan Peliharaan',
+              label: s.categoryFormNameLabel,
+              hint: s.categoryFormNameHint,
               prefixIcon: LucideIcons.tag,
               textInputAction: TextInputAction.next,
             ),
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _descriptionController,
-              label: 'Deskripsi (Opsional)',
-              hint: 'Contoh: Pengeluaran untuk perawatan kulit & tubuh',
+              label: s.categoryFormDescLabel,
+              hint: s.categoryFormDescHint,
               prefixIcon: LucideIcons.fileText,
               maxLines: 2,
               textInputAction: TextInputAction.done,
             ),
             const SizedBox(height: 16),
             Text(
-              'Pilih Ikon',
+              s.categoryFormPickIcon,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -274,7 +280,7 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Pilih Warna',
+              s.categoryFormPickColor,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -317,11 +323,13 @@ class _CategoryFormSheetState extends ConsumerState<_CategoryFormSheet> {
             const SizedBox(height: 20),
             MihuuButton(
               label: _saving
-                  ? 'Menyimpan...'
-                  : (_isEditing ? 'Simpan Perubahan' : 'Simpan Kategori'),
+                  ? s.categoryFormSaving
+                  : (_isEditing
+                      ? s.categoryFormSaveEdit
+                      : s.categoryFormSaveNew),
               icon: LucideIcons.check,
               expand: true,
-              onPressed: _saving ? null : _save,
+              onPressed: _saving ? null : () => _save(s),
             ),
           ],
         ),

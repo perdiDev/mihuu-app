@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/repositories/category_repository.dart';
@@ -21,20 +23,19 @@ class CategoriesScreen extends ConsumerStatefulWidget {
 class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   TransactionKind _selectedType = TransactionKind.expense;
 
-  Future<void> _confirmDelete(CategoryEntity category) async {
+  Future<void> _confirmDelete(CategoryEntity category, AppStrings s) async {
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus "${category.name}"?',
-      message:
-          'Kategori kustom ini akan dihapus jika belum dipakai di transaksi, budget, atau template.',
-      confirmLabel: 'Hapus',
+      title: s.categoriesDeleteTitle(category.name),
+      message: s.categoriesDeleteMessage,
+      confirmLabel: s.categoriesDeleteConfirm,
     );
     if (!confirmed || !mounted) return;
 
     try {
       await ref.read(categoryRepositoryProvider).deleteCategory(category.id);
       if (!mounted) return;
-      showMihuuToast(context, 'Kategori "${category.name}" dihapus.');
+      showMihuuToast(context, s.categoriesDeletedToast(category.name));
     } on CategoryFailure catch (e) {
       if (!mounted) return;
       showMihuuToast(context, e.message);
@@ -44,6 +45,8 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
     final categoriesAsync =
         ref.watch(managedCategoriesByTypeProvider(_selectedType));
 
@@ -51,12 +54,12 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Kelola Kategori',
-            subtitle: 'Tambah, ubah ikon, warna, dan deskripsi kategori',
+            title: s.categoriesScreenTitle,
+            subtitle: s.categoriesScreenSubtitle,
             showBack: true,
             trailing: MihuuIconButton(
               icon: LucideIcons.plus,
-              tooltip: 'Tambah kategori',
+              tooltip: s.categoriesAddTooltip,
               onPressed: () => showCategoryFormSheet(
                 context,
                 initialType: _selectedType,
@@ -68,14 +71,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
             child: Row(
               children: [
                 MihuuChip(
-                  label: 'Pengeluaran',
+                  label: s.categoriesExpenseTab,
                   selected: _selectedType == TransactionKind.expense,
                   onTap: () =>
                       setState(() => _selectedType = TransactionKind.expense),
                 ),
                 const SizedBox(width: 8),
                 MihuuChip(
-                  label: 'Pemasukan',
+                  label: s.categoriesIncomeTab,
                   selected: _selectedType == TransactionKind.income,
                   onTap: () =>
                       setState(() => _selectedType = TransactionKind.income),
@@ -90,7 +93,7 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Gagal memuat daftar kategori. Coba buka ulang ya.',
+                    s.categoriesLoadError,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -107,14 +110,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Belum ada kategori di tab ini.',
+                            s.categoriesEmpty,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 12),
                           MihuuButton(
-                            label: 'Tambah Kategori',
+                            label: s.categoriesAddButton,
                             icon: LucideIcons.plus,
                             onPressed: () => showCategoryFormSheet(
                               context,
@@ -140,13 +143,14 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
                     final category = categories[index];
                     return _CategoryTile(
                       category: category,
+                      strings: s,
                       onEdit: () => showCategoryFormSheet(
                         context,
                         existing: category,
                       ),
                       onDelete: category.isDefault
                           ? null
-                          : () => _confirmDelete(category),
+                          : () => _confirmDelete(category, s),
                     );
                   },
                 );
@@ -162,11 +166,13 @@ class _CategoriesScreenState extends ConsumerState<CategoriesScreen> {
 class _CategoryTile extends StatelessWidget {
   const _CategoryTile({
     required this.category,
+    required this.strings,
     required this.onEdit,
     this.onDelete,
   });
 
   final CategoryEntity category;
+  final AppStrings strings;
   final VoidCallback onEdit;
   final VoidCallback? onDelete;
 
@@ -230,7 +236,7 @@ class _CategoryTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
-                            'Bawaan',
+                            strings.categoriesDefaultBadge,
                             style: theme.textTheme.labelSmall?.copyWith(
                               fontSize: 10,
                               fontWeight: FontWeight.w700,
@@ -245,7 +251,7 @@ class _CategoryTile extends StatelessWidget {
                   Text(
                     hasDescription
                         ? category.description!
-                        : 'Ketuk untuk menambahkan deskripsi',
+                        : strings.categoriesTapToAddDesc,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -261,7 +267,7 @@ class _CategoryTile extends StatelessWidget {
                 icon: LucideIcons.trash2,
                 size: 34,
                 iconSize: 16,
-                tooltip: 'Hapus kategori',
+                tooltip: strings.categoriesDeleteTooltip,
                 onPressed: onDelete,
               )
             else
