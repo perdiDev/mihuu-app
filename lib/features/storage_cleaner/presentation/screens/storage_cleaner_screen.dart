@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../data/storage_cleaner_service.dart';
 
 class StorageCleanerScreen extends ConsumerStatefulWidget {
@@ -44,17 +46,24 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
   }
 
   Future<void> _cleanOldPhotos() async {
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final stats = _stats;
     if (stats == null || stats.oldPhotoCount == 0) {
-      showMihuuToast(context, 'Tidak ada foto struk di atas 6 bulan.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'No receipt photos older than 6 months.'
+            : 'Tidak ada foto struk di atas 6 bulan.',
+      );
       return;
     }
 
     final ok = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus foto struk lama?',
-      message:
-          '${stats.oldPhotoCount} foto struk (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}) di atas 6 bulan akan dihapus. Semua data transaksi tetap aman.',
+      title: isEn ? 'Delete old receipt photos?' : 'Hapus foto struk lama?',
+      message: isEn
+          ? '${stats.oldPhotoCount} receipt photos (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}) older than 6 months will be deleted. All transaction records stay safe.'
+          : '${stats.oldPhotoCount} foto struk (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}) di atas 6 bulan akan dihapus. Semua data transaksi tetap aman.',
     );
     if (!ok || !mounted) return;
 
@@ -66,7 +75,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     setState(() => _cleaning = false);
     showMihuuToast(
       context,
-      '${res.deletedFiles} foto dihapus, hemat ${StorageCleanerService.formatBytes(res.freedBytes)}.',
+      isEn
+          ? '${res.deletedFiles} photos deleted, freed ${StorageCleanerService.formatBytes(res.freedBytes)}.'
+          : '${res.deletedFiles} foto dihapus, hemat ${StorageCleanerService.formatBytes(res.freedBytes)}.',
     );
     await _refresh();
   }
@@ -75,14 +86,17 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final stats = _stats;
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Penyimpanan Lokal',
-            subtitle: 'Jaga memori HP tetap lega tanpa hapus catatan',
+          MihuuHeader(
+            title: isEn ? 'Local Storage' : 'Penyimpanan Lokal',
+            subtitle: isEn
+                ? 'Keep device storage light without deleting records'
+                : 'Jaga memori HP tetap lega tanpa hapus catatan',
             showBack: true,
           ),
           Expanded(
@@ -97,7 +111,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Total Penyimpanan Mihuu',
+                              isEn ? 'Total Mihuu Storage' : 'Total Penyimpanan Mihuu',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -117,7 +131,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                             const SizedBox(height: 16),
                             _StorageRow(
                               icon: LucideIcons.database,
-                              label: 'Database Lokal (Drift)',
+                              label: isEn
+                                  ? 'Local Database (Drift)'
+                                  : 'Database Lokal (Drift)',
                               value: StorageCleanerService.formatBytes(
                                 stats?.databaseBytes ?? 0,
                               ),
@@ -126,8 +142,9 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                             const SizedBox(height: 10),
                             _StorageRow(
                               icon: LucideIcons.image,
-                              label:
-                                  'Lampiran Foto Struk (${stats?.receiptPhotoCount ?? 0} foto)',
+                              label: isEn
+                                  ? 'Receipt Photo Attachments (${stats?.receiptPhotoCount ?? 0} photos)'
+                                  : 'Lampiran Foto Struk (${stats?.receiptPhotoCount ?? 0} foto)',
                               value: StorageCleanerService.formatBytes(
                                 stats?.receiptPhotosBytes ?? 0,
                               ),
@@ -143,7 +160,7 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Pembersihan Aman',
+                              isEn ? 'Safe Cleanup' : 'Pembersihan Aman',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -151,8 +168,12 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                             const SizedBox(height: 4),
                             Text(
                               (stats?.oldPhotoCount ?? 0) > 0
-                                  ? 'Ditemukan ${stats!.oldPhotoCount} foto struk berusia di atas 6 bulan (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}).'
-                                  : 'Semua rapi! Tidak ada foto struk berusia di atas 6 bulan.',
+                                  ? (isEn
+                                      ? 'Found ${stats!.oldPhotoCount} receipt photos older than 6 months (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}).'
+                                      : 'Ditemukan ${stats!.oldPhotoCount} foto struk berusia di atas 6 bulan (${StorageCleanerService.formatBytes(stats.oldPhotosBytes)}).')
+                                  : (isEn
+                                      ? 'All tidy! No receipt photos older than 6 months.'
+                                      : 'Semua rapi! Tidak ada foto struk berusia di atas 6 bulan.'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -160,8 +181,10 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
                             const SizedBox(height: 14),
                             MihuuButton(
                               label: _cleaning
-                                  ? 'Membersihkan...'
-                                  : 'Hapus foto struk > 6 bulan',
+                                  ? (isEn ? 'Cleaning...' : 'Membersihkan...')
+                                  : (isEn
+                                      ? 'Delete receipt photos > 6 months'
+                                      : 'Hapus foto struk > 6 bulan'),
                               icon: LucideIcons.sparkles,
                               expand: true,
                               onPressed:
