@@ -1,8 +1,8 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
@@ -70,7 +70,8 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
 
   Future<void> _save() async {
     final rawBalance = _balanceController.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final initialBalance = rawBalance.isEmpty ? 0 : int.tryParse(rawBalance);
+    final initialBalance =
+        rawBalance.isEmpty ? 0 : RupiahInputFormatter.parse(rawBalance);
     if (initialBalance == null || initialBalance < 0) {
       setState(() => _errorMessage = 'Saldo awal tidak valid ya.');
       return;
@@ -184,7 +185,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                     child: TextField(
                       controller: _balanceController,
                       keyboardType: TextInputType.number,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      inputFormatters: const [RupiahInputFormatter()],
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
