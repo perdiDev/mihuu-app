@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,11 +8,11 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/month_year_grid_picker.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
-import '../../domain/entities/budget_entity.dart';
 import '../providers/budget_providers.dart';
+import '../screens/budget_form_screen.dart';
 import '../widgets/budget_category_card.dart';
-import '../widgets/budget_form_sheet.dart';
 import '../widgets/budget_summary_card.dart';
 
 class BudgetScreen extends ConsumerWidget {
@@ -37,10 +38,12 @@ class BudgetScreen extends ConsumerWidget {
         child: MihuuFab(
           icon: LucideIcons.plus,
           tooltip: 'Atur Budget',
-          onPressed: () => showBudgetFormSheet(
-            context,
-            year: selectedMonth.year,
-            month: selectedMonth.month,
+          onPressed: () => context.push(
+            '/budget-form',
+            extra: BudgetFormRouteArgs(
+              year: selectedMonth.year,
+              month: selectedMonth.month,
+            ),
           ),
         ),
       ),
@@ -52,6 +55,16 @@ class BudgetScreen extends ConsumerWidget {
           ),
           _BudgetMonthBar(
             label: _monthFormat.format(selectedMonth),
+            onTapLabel: () async {
+              final picked = await showMonthYearGridPicker(
+                context,
+                initialMonth: selectedMonth,
+                monthsWithData: const <String>{},
+              );
+              if (picked != null) {
+                ref.read(selectedMonthProvider.notifier).setMonth(picked);
+              }
+            },
             onPrevious: () =>
                 ref.read(selectedMonthProvider.notifier).previousMonth(),
             onNext: () => ref.read(selectedMonthProvider.notifier).nextMonth(),
@@ -71,10 +84,12 @@ class BudgetScreen extends ConsumerWidget {
               data: (summary) {
                 if (summary.items.isEmpty) {
                   return _BudgetEmptyState(
-                    onAdd: () => showBudgetFormSheet(
-                      context,
-                      year: selectedMonth.year,
-                      month: selectedMonth.month,
+                    onAdd: () => context.push(
+                      '/budget-form',
+                      extra: BudgetFormRouteArgs(
+                        year: selectedMonth.year,
+                        month: selectedMonth.month,
+                      ),
                     ),
                   );
                 }
@@ -94,13 +109,11 @@ class BudgetScreen extends ConsumerWidget {
                     final item = summary.items[index - 1];
                     return BudgetCategoryCard(
                       item: item,
-                      onTap: () => showBudgetFormSheet(
-                        context,
-                        year: selectedMonth.year,
-                        month: selectedMonth.month,
-                        existing: item.budget,
+                      onTap: () => context.push(
+                        '/budget-detail?categoryId=${item.budget.category.id}'
+                        '&year=${selectedMonth.year}'
+                        '&month=${selectedMonth.month}',
                       ),
-                      onDelete: () => _confirmDelete(context, ref, item.budget),
                     );
                   },
                 );
@@ -111,35 +124,18 @@ class BudgetScreen extends ConsumerWidget {
       ),
     );
   }
-
-  Future<void> _confirmDelete(
-    BuildContext context,
-    WidgetRef ref,
-    BudgetEntity budget,
-  ) async {
-    final confirmed = await showMihuuConfirmDialog(
-      context,
-      title: 'Hapus budget?',
-      message: 'Batas budget untuk "${budget.category.name}" akan dihapus.',
-    );
-    if (!confirmed || !context.mounted) return;
-
-    final repo = ref.read(budgetRepositoryProvider);
-    await repo.deleteBudget(budget.id);
-
-    if (!context.mounted) return;
-    showMihuuToast(context, 'Budget "${budget.category.name}" dihapus.');
-  }
 }
 
 class _BudgetMonthBar extends StatelessWidget {
   const _BudgetMonthBar({
     required this.label,
+    required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
   });
 
   final String label;
+  final VoidCallback onTapLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
 
@@ -149,49 +145,55 @@ class _BudgetMonthBar extends StatelessWidget {
     final ds = MihuuDesignSystem.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: ds.cardBorder.withValues(alpha: 0.72),
-              width: ds.borderWidth,
-            ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: ds.cardBackground,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: ds.cardBorder.withValues(alpha: 0.72),
+            width: ds.borderWidth,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MihuuIconButton(
-                tooltip: 'Bulan sebelumnya',
-                icon: LucideIcons.chevronLeft,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onPrevious,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text(
-                  label,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w700,
+        ),
+        child: Row(
+          children: [
+            MihuuIconButton(
+              tooltip: 'Bulan sebelumnya',
+              icon: LucideIcons.chevronLeft,
+              size: 34,
+              iconSize: 20,
+              bordered: false,
+              backgroundColor: Colors.transparent,
+              onPressed: onPrevious,
+            ),
+            Expanded(
+              child: MihuuPressable(
+                onTap: onTapLabel,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
-              MihuuIconButton(
-                tooltip: 'Bulan berikutnya',
-                icon: LucideIcons.chevronRight,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onNext,
-              ),
-            ],
-          ),
+            ),
+            MihuuIconButton(
+              tooltip: 'Bulan berikutnya',
+              icon: LucideIcons.chevronRight,
+              size: 34,
+              iconSize: 20,
+              bordered: false,
+              backgroundColor: Colors.transparent,
+              onPressed: onNext,
+            ),
+          ],
         ),
       ),
     );

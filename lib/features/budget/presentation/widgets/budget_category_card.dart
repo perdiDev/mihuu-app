@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/currency_formatter.dart';
@@ -10,18 +9,17 @@ import '../../../../core/widgets/patterned_bar.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/entities/budget_entity.dart';
+import '../providers/budget_color_provider.dart';
 
 class BudgetCategoryCard extends ConsumerWidget {
   const BudgetCategoryCard({
     super.key,
     required this.item,
     required this.onTap,
-    required this.onDelete,
   });
 
   final BudgetProgressItem item;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +29,10 @@ class BudgetCategoryCard extends ConsumerWidget {
       userProfileProvider.select((s) => s.outdoorContrastMode),
     );
     final category = item.budget.category;
-    final categoryColor = Color(category.colorHex);
+    final colorOverride = ref.watch(
+      budgetColorProvider.select((m) => m[category.id]),
+    );
+    final categoryColor = Color(colorOverride ?? category.colorHex);
     final isOver = item.isOverBudget;
     final barColor = isOver
         ? ds.expenseColor
@@ -43,7 +44,7 @@ class BudgetCategoryCard extends ConsumerWidget {
       pressedScale: 0.985,
       child: MihuuSurfaceCard(
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -105,17 +106,6 @@ class BudgetCategoryCard extends ConsumerWidget {
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                MihuuIconButton(
-                  icon: LucideIcons.trash2,
-                  tooltip: 'Hapus budget',
-                  size: 32,
-                  iconSize: 17,
-                  bordered: false,
-                  backgroundColor: Colors.transparent,
-                  color: theme.colorScheme.onSurfaceVariant,
-                  onPressed: onDelete,
                 ),
               ],
             ),

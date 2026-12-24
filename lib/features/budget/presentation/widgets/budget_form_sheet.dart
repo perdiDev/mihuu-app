@@ -14,10 +14,12 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/detent_budget_slider.dart';
 import '../../../../core/widgets/mihuu_date_picker.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../categories/presentation/widgets/category_form_sheet.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/budget_entity.dart';
 import '../../domain/repositories/budget_repository.dart';
+import '../providers/budget_color_provider.dart';
 import '../providers/budget_providers.dart';
 
 enum _BudgetPeriodKind {
@@ -81,6 +83,7 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
   late final TextEditingController _amountController;
   late final TextEditingController _customDaysController;
   int? _selectedCategoryId;
+  int? _selectedColorHex;
   _BudgetPeriodKind _periodKind = _BudgetPeriodKind.monthly;
   bool _useCustomRange = false;
   DateTime? _rangeStart;
@@ -92,6 +95,10 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
   void initState() {
     super.initState();
     _selectedCategoryId = widget.existing?.categoryId;
+    if (widget.existing != null) {
+      _selectedColorHex =
+          ref.read(budgetColorProvider)[widget.existing!.categoryId];
+    }
     var initialAmount = widget.existing?.limitAmount;
     var initialCustomDays = 7;
 
@@ -280,6 +287,50 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
                     ],
                   );
                 },
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Warna Budget',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final colorHex in kCategoryColorOptions)
+                    GestureDetector(
+                      onTap: () => setState(() {
+                        _selectedColorHex =
+                            _selectedColorHex == colorHex ? null : colorHex;
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        width: 30,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: Color(colorHex),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: _selectedColorHex == colorHex
+                                ? theme.colorScheme.onSurface
+                                : Colors.transparent,
+                            width: 2.2,
+                          ),
+                        ),
+                        child: _selectedColorHex == colorHex
+                            ? Icon(
+                                LucideIcons.check,
+                                size: 15,
+                                color: theme.colorScheme.onSurface,
+                              )
+                            : null,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 18),
               Text(
@@ -572,6 +623,9 @@ class _BudgetFormSheetState extends ConsumerState<_BudgetFormSheet> {
           'endDate': _useCustomRange ? _rangeEnd?.toIso8601String() : null,
         }),
       );
+      await ref
+          .read(budgetColorProvider.notifier)
+          .setColor(categoryId, _selectedColorHex);
       if (!mounted) return;
       Navigator.of(context).pop();
       showMihuuToast(context, 'Budget ${_periodKind.label.toLowerCase()} tersimpan.');
