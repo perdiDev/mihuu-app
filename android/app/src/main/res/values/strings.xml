@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_add_short">Catat Cepat</string>
+    <string name="shortcut_add_long">Catat Pengeluaran</string>
+    <string name="shortcut_scan_short">Scan Struk</string>
+    <string name="shortcut_scan_long">Scan Struk Belanja</string>
+</resources>
