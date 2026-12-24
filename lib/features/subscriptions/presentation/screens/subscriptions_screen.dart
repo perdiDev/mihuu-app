@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/subscription_entity.dart';
 import '../providers/subscriptions_providers.dart';
 
@@ -16,10 +18,21 @@ class SubscriptionsScreen extends ConsumerWidget {
 
   final bool isShellTab;
 
-  static final _dateFmt = DateFormat('d MMM yyyy', 'id_ID');
+  String _cycleLabel(SubscriptionCycle cycle, bool isEn) {
+    if (!isEn) return cycle.label;
+    return switch (cycle) {
+      SubscriptionCycle.weekly => 'Weekly',
+      SubscriptionCycle.monthly => 'Monthly',
+      SubscriptionCycle.yearly => 'Yearly',
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
     final subsAsync = ref.watch(subscriptionsProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -34,7 +47,7 @@ class SubscriptionsScreen extends ConsumerWidget {
         padding: EdgeInsets.only(right: 4, bottom: fabBottom),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Langganan',
+          tooltip: isEn ? 'Add Subscription' : 'Tambah Langganan',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -47,15 +60,21 @@ class SubscriptionsScreen extends ConsumerWidget {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Radar Langganan',
-            subtitle: 'Pantau free trial H-2 & total biaya per tahun',
+            title: isEn ? 'Subscription Radar' : 'Radar Langganan',
+            subtitle: isEn
+                ? 'Track D-2 free trials & annual costs'
+                : 'Pantau free trial H-2 & total biaya per tahun',
             showBack: !isShellTab,
           ),
           Expanded(
             child: subsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat daftar langganan.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load subscriptions.'
+                      : 'Gagal memuat daftar langganan.',
+                ),
               ),
               data: (items) {
                 final totalAnnual =
@@ -77,7 +96,9 @@ class SubscriptionsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Total Biaya Langganan / Tahun',
+                            isEn
+                                ? 'Total Subscription Cost / Year'
+                                : 'Total Biaya Langganan / Tahun',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -93,7 +114,9 @@ class SubscriptionsScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Setara ${CurrencyFormatter.format((totalAnnual + 6) ~/ 12)} per bulan',
+                            isEn
+                                ? 'Equals ${CurrencyFormatter.format((totalAnnual + 6) ~/ 12)} per month'
+                                : 'Setara ${CurrencyFormatter.format((totalAnnual + 6) ~/ 12)} per bulan',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -118,7 +141,9 @@ class SubscriptionsScreen extends ConsumerWidget {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                '${trialsSoon.length} free trial hampir habis dalam ≤ 2 hari! Cek sebelum otomatis memotong saldo.',
+                                isEn
+                                    ? '${trialsSoon.length} free trial(s) ending in ≤ 2 days! Check before auto-charging.'
+                                    : '${trialsSoon.length} free trial hampir habis dalam ≤ 2 hari! Cek sebelum otomatis memotong saldo.',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
@@ -133,7 +158,9 @@ class SubscriptionsScreen extends ConsumerWidget {
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 40),
                         child: Text(
-                          'Belum ada langganan dicatat. Tambahkan Spotify, Canva, iCloud, atau free trial lainnya.',
+                          isEn
+                              ? 'No subscriptions logged yet. Add Spotify, Canva, iCloud, or any free trials.'
+                              : 'Belum ada langganan dicatat. Tambahkan Spotify, Canva, iCloud, atau free trial lainnya.',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -167,7 +194,9 @@ class SubscriptionsScreen extends ConsumerWidget {
                                       ),
                                       const SizedBox(height: 2),
                                       Text(
-                                        '${CurrencyFormatter.format(sub.amount)} / ${sub.billingCycle.label} • ${CurrencyFormatter.format(sub.annualCost)}/thn',
+                                        isEn
+                                            ? '${CurrencyFormatter.format(sub.amount)} / ${_cycleLabel(sub.billingCycle, true)} • ${CurrencyFormatter.format(sub.annualCost)}/yr'
+                                            : '${CurrencyFormatter.format(sub.amount)} / ${sub.billingCycle.label} • ${CurrencyFormatter.format(sub.annualCost)}/thn',
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                           color: theme
@@ -178,9 +207,13 @@ class SubscriptionsScreen extends ConsumerWidget {
                                           sub.trialEndsAt != null) ...[
                                         const SizedBox(height: 4),
                                         Text(
-                                          daysLeft != null && daysLeft >= 0
-                                              ? 'Free Trial berakhir ${daysLeft == 0 ? 'hari ini' : '$daysLeft hari lagi'} (${_dateFmt.format(sub.trialEndsAt!.toLocal())})'
-                                              : 'Free Trial selesai (${_dateFmt.format(sub.trialEndsAt!.toLocal())})',
+                                          isEn
+                                              ? (daysLeft != null && daysLeft >= 0
+                                                  ? 'Free Trial ends ${daysLeft == 0 ? 'today' : 'in $daysLeft days'} (${dateFmt.format(sub.trialEndsAt!.toLocal())})'
+                                                  : 'Free Trial ended (${dateFmt.format(sub.trialEndsAt!.toLocal())})')
+                                              : (daysLeft != null && daysLeft >= 0
+                                                  ? 'Free Trial berakhir ${daysLeft == 0 ? 'hari ini' : '$daysLeft hari lagi'} (${dateFmt.format(sub.trialEndsAt!.toLocal())})'
+                                                  : 'Free Trial selesai (${dateFmt.format(sub.trialEndsAt!.toLocal())})'),
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
                                             color: endingSoon
@@ -195,7 +228,7 @@ class SubscriptionsScreen extends ConsumerWidget {
                                 ),
                                 MihuuIconButton(
                                   icon: LucideIcons.trash2,
-                                  tooltip: 'Hapus',
+                                  tooltip: isEn ? 'Delete' : 'Hapus',
                                   size: 36,
                                   iconSize: 17,
                                   bordered: false,
@@ -238,6 +271,15 @@ class _SubscriptionFormSheetState
   bool _isFreeTrial = false;
   DateTime _date = DateTime.now().add(const Duration(days: 7));
 
+  String _cycleLabel(SubscriptionCycle cycle, bool isEn) {
+    if (!isEn) return cycle.label;
+    return switch (cycle) {
+      SubscriptionCycle.weekly => 'Weekly',
+      SubscriptionCycle.monthly => 'Monthly',
+      SubscriptionCycle.yearly => 'Yearly',
+    };
+  }
+
   @override
   void dispose() {
     _nameCtrl.dispose();
@@ -247,6 +289,9 @@ class _SubscriptionFormSheetState
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
@@ -261,7 +306,7 @@ class _SubscriptionFormSheetState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tambah Langganan',
+              isEn ? 'Add Subscription' : 'Tambah Langganan',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -286,13 +331,15 @@ class _SubscriptionFormSheetState
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _nameCtrl,
-              label: 'Nama layanan',
-              hint: 'Mis. Spotify, Canva, iCloud',
+              label: isEn ? 'Service name' : 'Nama layanan',
+              hint: isEn
+                  ? 'e.g. Spotify, Canva, iCloud'
+                  : 'Mis. Spotify, Canva, iCloud',
             ),
             const SizedBox(height: 10),
             MihuuTextField(
               controller: _amountCtrl,
-              label: 'Biaya per tagihan (Rp)',
+              label: isEn ? 'Billing amount (Rp)' : 'Biaya per tagihan (Rp)',
               hint: '54990',
               textCapitalization: TextCapitalization.none,
             ),
@@ -301,7 +348,7 @@ class _SubscriptionFormSheetState
               spacing: 8,
               children: SubscriptionCycle.values.map((c) {
                 return MihuuChip(
-                  label: c.label,
+                  label: _cycleLabel(c, isEn),
                   selected: _cycle == c,
                   onTap: () => setState(() => _cycle = c),
                 );
@@ -311,7 +358,9 @@ class _SubscriptionFormSheetState
             Row(
               children: [
                 MihuuChip(
-                  label: _isFreeTrial ? 'Free Trial: Ya' : 'Free Trial: Tidak',
+                  label: isEn
+                      ? (_isFreeTrial ? 'Free Trial: Yes' : 'Free Trial: No')
+                      : (_isFreeTrial ? 'Free Trial: Ya' : 'Free Trial: Tidak'),
                   selected: _isFreeTrial,
                   onTap: () => setState(() => _isFreeTrial = !_isFreeTrial),
                 ),
@@ -343,7 +392,7 @@ class _SubscriptionFormSheetState
             ),
             const SizedBox(height: 14),
             MihuuButton(
-              label: 'Simpan Langganan',
+              label: isEn ? 'Save Subscription' : 'Simpan Langganan',
               icon: LucideIcons.check,
               expand: true,
               onPressed: () async {
