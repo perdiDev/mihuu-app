@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -141,6 +142,7 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
                   monthLabel: monthLabel,
                   transactions: transactions,
                   nickname: profile.nickname,
+                  isEn: profile.language == AppLanguage.en,
                 );
                 final cards = <Widget>[
                   _WrappedSlideCard(

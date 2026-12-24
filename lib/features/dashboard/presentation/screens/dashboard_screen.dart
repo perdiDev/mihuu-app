@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
@@ -259,6 +260,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final selectedCardId = ref.watch(selectedDashboardCardProvider);
     final computeSummary = ref.watch(computeDashboardSummaryUseCaseProvider);
     final profile = ref.watch(userProfileProvider);
+    final isEn = profile.language == AppLanguage.en;
     final s = AppStrings.of(profile.language);
     final streakAsync = ref.watch(streakBadgeSummaryProvider);
     final endingTrials = ref.watch(endingSoonTrialsProvider);
@@ -304,6 +306,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             initialType: TransactionKind.income,
           ),
           onTransfer: () => context.push('/kartu'),
+          incomeLabel: isEn ? 'Income' : 'Masuk',
+          semanticsLabel: isEn
+              ? 'Tap for expense, hold and swipe for quick actions'
+              : 'Ketuk untuk pengeluaran, tahan dan geser untuk aksi cepat',
         ),
       ),
       body: summaryAsync.when(
@@ -453,7 +459,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   const SizedBox(width: 6),
                                   Expanded(
                                     child: Text(
-                                      '${streak.currentStreak} hari streak',
+                                      isEn
+                                          ? '${streak.currentStreak}-day streak'
+                                          : '${streak.currentStreak} hari streak',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style:
@@ -578,6 +586,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 ),
               DashboardModules.cardPinnedActions => _PinnedQuickActionsBar(
                   actionIds: profile.pinnedQuickActions,
+                  isEn: profile.language == AppLanguage.en,
                   onCustomize: () => context.push('/pengaturan/beranda'),
                 ),
               DashboardModules.cardTemplates => const Padding(
@@ -643,7 +652,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                         const SizedBox(width: 12),
                                         Expanded(
                                           child: Text(
-                                            'Belum ada transaksi di kartu ${activeDeckItem.title} bulan ini.',
+                                            isEn
+                                                ? 'No transactions on ${activeDeckItem.title} this month.'
+                                                : 'Belum ada transaksi di kartu ${activeDeckItem.title} bulan ini.',
                                             style: theme.textTheme.bodySmall
                                                 ?.copyWith(
                                               color: theme.colorScheme
@@ -709,7 +720,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 MihuuHeader(
                   title: profile.greetingFor(now),
                   subtitle: isZen
-                      ? 'Mode Tenang aktif'
+                      ? (isEn ? 'Calm Mode active' : 'Mode Tenang aktif')
                       : profile.subGreetingFor(now),
                   titleFontSize: 18,
                   subtitleFontSize: 11.5,
@@ -720,7 +731,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     children: [
                       MihuuIconButton(
                         icon: LucideIcons.layoutGrid,
-                        tooltip: 'Semua Fitur & Alat',
+                        tooltip: isEn
+                            ? 'All Features & Tools'
+                            : 'Semua Fitur & Alat',
                         size: 38,
                         iconSize: 18,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -730,8 +743,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       MihuuIconButton(
                         icon: LucideIcons.feather,
                         tooltip: isZen
-                            ? 'Matikan Mode Tenang'
-                            : 'Mode Tenang (Zen)',
+                            ? (isEn
+                                  ? 'Turn off Calm Mode'
+                                  : 'Matikan Mode Tenang')
+                            : (isEn ? 'Calm Mode (Zen)' : 'Mode Tenang (Zen)'),
                         size: 38,
                         iconSize: 18,
                         color: isZen
@@ -968,7 +983,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             children: [
                               Text(
                                 activeCardId == null
-                                    ? 'Saldo'
+                                    ? (profile.language == AppLanguage.en
+                                          ? 'Balance'
+                                          : 'Saldo')
                                     : activeDeckItem.title,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
@@ -995,7 +1012,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               ),
                               MihuuIconButton(
                                 icon: LucideIcons.arrowUp,
-                                tooltip: 'Kembali ke atas',
+                                tooltip: profile.language == AppLanguage.en
+                                    ? 'Back to top'
+                                    : 'Kembali ke atas',
                                 size: 32,
                                 iconSize: 15,
                                 onPressed: _scrollToTop,
@@ -1108,10 +1127,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 class _PinnedQuickActionsBar extends StatelessWidget {
   const _PinnedQuickActionsBar({
     required this.actionIds,
+    required this.isEn,
     required this.onCustomize,
   });
 
   final List<String> actionIds;
+  final bool isEn;
   final VoidCallback onCustomize;
 
   IconData _iconFor(String id) => switch (id) {
@@ -1153,7 +1174,7 @@ class _PinnedQuickActionsBar extends StatelessWidget {
             if (index == actions.length) {
               return MihuuIconButton(
                 icon: LucideIcons.slidersHorizontal,
-                tooltip: 'Atur pintasan',
+                tooltip: isEn ? 'Customize shortcuts' : 'Atur pintasan',
                 size: 40,
                 iconSize: 16,
                 onPressed: onCustomize,
@@ -1161,7 +1182,7 @@ class _PinnedQuickActionsBar extends StatelessWidget {
             }
             final action = actions[index];
             return MihuuButton(
-              label: action.label,
+              label: action.localizedLabel(isEn: isEn),
               icon: _iconFor(action.id),
               variant: MihuuButtonVariant.secondary,
               height: 40,

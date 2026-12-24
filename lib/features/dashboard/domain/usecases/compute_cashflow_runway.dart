@@ -41,6 +41,21 @@ class CashflowRunwayCalculator {
     'Desember',
   ];
 
+  static const List<String> _monthsEn = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
   /// Computes how many days [currentBalance] can last based on average daily
   /// expense over the last [windowDays] (typically 14-30 days).
   static CashflowRunwayResult compute({
@@ -48,6 +63,7 @@ class CashflowRunwayCalculator {
     required List<TransactionEntity> recentTransactions,
     required DateTime now,
     int windowDays = 30,
+    bool isEn = false,
   }) {
     final safeWindow = windowDays.clamp(14, 30);
     final todayStart = DateTime(now.year, now.month, now.day);
@@ -74,8 +90,9 @@ class CashflowRunwayCalculator {
         daysRemaining: null,
         estimatedEmptyDate: null,
         hasData: false,
-        message:
-            'Belum ada cukup pengeluaran $safeWindow hari terakhir untuk hitung umur saldo.',
+        message: isEn
+            ? 'Not enough spending in the last $safeWindow days to estimate your balance runway.'
+            : 'Belum ada cukup pengeluaran $safeWindow hari terakhir untuk hitung umur saldo.',
       );
     }
 
@@ -96,8 +113,9 @@ class CashflowRunwayCalculator {
         daysRemaining: 0,
         estimatedEmptyDate: todayStart,
         hasData: true,
-        message:
-            'Saldo sudah habis atau minus nih. Saatnya rem jajan dulu ya.',
+        message: isEn
+            ? 'Your balance is empty or negative. Time to pause spending for a bit.'
+            : 'Saldo sudah habis atau minus nih. Saatnya rem jajan dulu ya.',
       );
     }
 
@@ -110,25 +128,31 @@ class CashflowRunwayCalculator {
         daysRemaining: null,
         estimatedEmptyDate: null,
         hasData: false,
-        message: 'Pengeluaran masih sangat kecil, saldo aman banget!',
+        message: isEn
+            ? 'Spending is still very low — your balance is super safe!'
+            : 'Pengeluaran masih sangat kecil, saldo aman banget!',
       );
     }
 
     final daysLeft = currentBalance ~/ dailyAvg;
     final cappedDateDays = daysLeft.clamp(0, 3650);
     final emptyDate = todayStart.add(Duration(days: cappedDateDays));
-    final dateLabel = '${emptyDate.day} ${_monthsId[emptyDate.month - 1]}';
+    final months = isEn ? _monthsEn : _monthsId;
+    final dateLabel = '${emptyDate.day} ${months[emptyDate.month - 1]}';
 
     final String msg;
     if (daysLeft <= 0) {
-      msg =
-          'Dengan ritme jajan sekarang, saldo kemungkinan habis hari ini.';
+      msg = isEn
+          ? 'At your current spending pace, your balance may run out today.'
+          : 'Dengan ritme jajan sekarang, saldo kemungkinan habis hari ini.';
     } else if (daysLeft > 365) {
-      msg =
-          'Dengan ritme jajan sekarang, saldo cukup untuk lebih dari 1 tahun lagi.';
+      msg = isEn
+          ? 'At your current spending pace, your balance will last over 1 year.'
+          : 'Dengan ritme jajan sekarang, saldo cukup untuk lebih dari 1 tahun lagi.';
     } else {
-      msg =
-          'Dengan ritme jajan sekarang, saldo cukup untuk $daysLeft hari lagi (sampai $dateLabel).';
+      msg = isEn
+          ? 'At your current spending pace, your balance should last $daysLeft more days (until $dateLabel).'
+          : 'Dengan ritme jajan sekarang, saldo cukup untuk $daysLeft hari lagi (sampai $dateLabel).';
     }
 
     return CashflowRunwayResult(

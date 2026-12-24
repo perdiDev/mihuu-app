@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
+import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
@@ -28,6 +30,16 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
     'Mihuu bangga sama kamu! Tetap santai dan hemat secukupnya ya.',
     'Elus lagi dong~ Prrr... Hari ini semoga banyak rezeki!',
     'Ingat: tahan 24 jam dulu kalau lihat diskonan yang bikin goyah.',
+  ];
+
+  static const List<String> _messagesEn = [
+    'Prrr... Thanks for the pets! Your wallet feels calmer today.',
+    'Meow~ Remember to drink water and log small treats.',
+    'You are doing great staying consistent with your finances!',
+    'Prrr... Take it slow, what matters is moving forward.',
+    'Mihuu is proud of you! Stay relaxed and save comfortably.',
+    'Pet me again~ Prrr... Wishing you lots of luck today!',
+    'Remember: wait 24 hours before buying a tempting discount.',
   ];
 
   late final AnimationController _heartController;
@@ -56,7 +68,7 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
 
   Future<void> _triggerPurr({bool showQuote = true}) async {
     _spawnHearts();
-    final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+    final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
 
     if (!_isPurring) {
       _isPurring = true;
@@ -70,8 +82,10 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
       final now = DateTime.now();
       if (now.difference(_lastToastAt).inMilliseconds > 1800 && mounted) {
         _lastToastAt = now;
-        final msg = _messages[
-            (now.day + _random.nextInt(_messages.length)) % _messages.length];
+        final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
+        final list = isEn ? _messagesEn : _messages;
+        final msg =
+            list[(now.day + _random.nextInt(list.length)) % list.length];
         showMihuuToast(context, msg);
       }
     }

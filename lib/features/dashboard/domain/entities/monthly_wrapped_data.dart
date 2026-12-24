@@ -34,6 +34,7 @@ MonthlyWrappedData buildMonthlyWrapped({
   required String monthLabel,
   required List<TransactionEntity> transactions,
   String nickname = '',
+  bool isEn = false,
 }) {
   var totalIncome = 0;
   var totalExpense = 0;
@@ -49,7 +50,7 @@ MonthlyWrappedData buildMonthlyWrapped({
       totalExpense += tx.amount;
       final local = tx.occurredAt.toLocal();
       expenseDays.add('${local.year}-${local.month}-${local.day}');
-      final catName = tx.categoryName ?? 'Lainnya';
+      final catName = tx.categoryName ?? (isEn ? 'Other' : 'Lainnya');
       categoryTotals[catName] = (categoryTotals[catName] ?? 0) + tx.amount;
       if (SpendingMood.fromKey(tx.mood) == SpendingMood.impulsive) {
         impulsiveCount++;
@@ -62,7 +63,7 @@ MonthlyWrappedData buildMonthlyWrapped({
   final elapsedDays = now.day.clamp(1, 31);
   final noSpendDays = (elapsedDays - expenseDays.length).clamp(0, elapsedDays);
 
-  String topCategoryName = 'Belum ada';
+  String topCategoryName = isEn ? 'None yet' : 'Belum ada';
   var topCategoryAmount = 0;
   for (final entry in categoryTotals.entries) {
     if (entry.value > topCategoryAmount) {
@@ -72,21 +73,27 @@ MonthlyWrappedData buildMonthlyWrapped({
   }
 
   final netSaved = totalIncome - totalExpense;
-  final name = nickname.trim().isEmpty ? 'Kamu' : nickname.trim();
+  final name = nickname.trim().isEmpty
+      ? (isEn ? 'You' : 'Kamu')
+      : nickname.trim();
 
   final String appreciation;
   if (transactions.isEmpty) {
-    appreciation =
-        '$name, bulan ini masih kosong. Nggak apa-apa, kapan pun siap kita mulai bareng pelan-pelan ya!';
+    appreciation = isEn
+        ? '$name, this month is still empty. No worries—whenever you are ready, we can start slowly together!'
+        : '$name, bulan ini masih kosong. Nggak apa-apa, kapan pun siap kita mulai bareng pelan-pelan ya!';
   } else if (netSaved > 0 && impulsiveCount <= 2) {
-    appreciation =
-        'Keren banget, $name! Bulan ini berhasil menyisihkan sisa saldo dan tetap kalem dari godaan lapar mata. Bangga sekali sama kamu!';
+    appreciation = isEn
+        ? 'Awesome, $name! You saved money this month and stayed calm against impulse buys. So proud of you!'
+        : 'Keren banget, $name! Bulan ini berhasil menyisihkan sisa saldo dan tetap kalem dari godaan lapar mata. Bangga sekali sama kamu!';
   } else if (netSaved > 0) {
-    appreciation =
-        'Hebat, $name! Meski ada sedikit jajan impulsif, kamu tetap berhasil menjaga saldo bulan ini tetap positif. Teruskan ya!';
+    appreciation = isEn
+        ? 'Great job, $name! Even with a few impulse buys, you still kept your monthly balance positive. Keep it up!'
+        : 'Hebat, $name! Meski ada sedikit jajan impulsif, kamu tetap berhasil menjaga saldo bulan ini tetap positif. Teruskan ya!';
   } else {
-    appreciation =
-        'Terima kasih sudah tetap jujur mencatat sepanjang bulan ini, $name. Nggak ada yang sempurna, bulan depan kita evaluasi pelan-pelan bareng ya!';
+    appreciation = isEn
+        ? 'Thank you for logging honestly all month, $name. Nobody is perfect—we will gently review next month together!'
+        : 'Terima kasih sudah tetap jujur mencatat sepanjang bulan ini, $name. Nggak ada yang sempurna, bulan depan kita evaluasi pelan-pelan bareng ya!';
   }
 
   return MonthlyWrappedData(
