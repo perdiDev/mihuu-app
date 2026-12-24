@@ -513,10 +513,43 @@ class AppStrings {
       : 'Lihat semua catatan ($count transaksi bulan ini)';
 
   // Budget Detail & Form
+  String get budgetDetailTitle => _en ? 'Budget Detail' : 'Detail Budget';
+  String get budgetDetailLoadError => _en
+      ? 'Sorry, budget details could not be loaded. Please try again later.'
+      : 'Maaf, detail budget belum bisa dimuat. Coba lagi nanti ya.';
+  String get budgetDetailNotFound => _en
+      ? 'Budget for this category was not found.'
+      : 'Budget untuk kategori ini tidak ditemukan.';
+  String get budgetCategoryTransactions =>
+      _en ? 'Category Transactions' : 'Transaksi Kategori';
+  String budgetTxCountBadge(int count) => _en
+      ? '$count ${count == 1 ? 'transaction' : 'transactions'}'
+      : '$count transaksi';
+  String get budgetTxNoMatchFilter => _en
+      ? 'No transactions match this filter.'
+      : 'Tidak ada transaksi yang cocok dengan filter.';
+  String get budgetDeleteConfirmTitle =>
+      _en ? 'Delete budget?' : 'Hapus budget?';
+  String budgetDeleteConfirmMessage(String categoryName) => _en
+      ? 'The budget limit for "$categoryName" will be deleted.'
+      : 'Batas budget untuk "$categoryName" akan dihapus.';
+  String budgetDeletedToast(String categoryName) => _en
+      ? 'Budget "$categoryName" deleted.'
+      : 'Budget "$categoryName" dihapus.';
+  String get budgetDeleteTooltip => _en ? 'Delete Budget' : 'Hapus Budget';
+  String get budgetEditShort => _en ? 'Edit' : 'Edit';
   String get budgetUsage => _en ? 'Budget Usage' : 'Pemakaian Budget';
   String get budgetLimitLabel => _en ? 'Limit' : 'Batas';
+  String get budgetLimitFullLabel => _en ? 'Budget Limit' : 'Batas Budget';
   String get budgetOverLabel => _en ? 'Over' : 'Lewat';
+  String get budgetExceededLabel => _en ? 'Exceeded' : 'Melebihi';
   String get budgetLeftLabel => _en ? 'Left' : 'Sisa';
+  String get budgetRemainingLabel => _en ? 'Remaining' : 'Sisa Budget';
+  String get budgetLargest => _en ? 'Highest' : 'Terbesar';
+  String get budgetSmallest => _en ? 'Lowest' : 'Terkecil';
+  String get budgetSortLabel => _en ? 'Sort by' : 'Urutkan';
+  String get budgetSortNewest => _en ? 'Newest' : 'Terbaru';
+  String get budgetSortOldest => _en ? 'Oldest' : 'Terlama';
   String get budgetTxLoadError => _en
       ? 'Category transactions could not be loaded.'
       : 'Riwayat transaksi kategori belum bisa dimuat.';
@@ -1506,4 +1539,147 @@ class AppStrings {
   String featureHubNotFound(String query) => _en
       ? 'Feature "$query" not found.'
       : 'Fitur "$query" belum ketemu.';
+
+  // Security & Privacy Lock
+  String get privacyLockScreenTitle => _en ? 'Privacy Lock' : 'Kunci Privasi';
+  String get privacyLockScreenSubtitle => _en
+      ? 'Protect your balance and notes when someone borrows your phone'
+      : 'Lindungi saldo dan catatanmu saat HP dipinjam';
+  String get privacyPinActiveTitle =>
+      _en ? 'PIN Lock Active' : 'Kunci PIN Aktif';
+  String get privacyPinSetupTitle => _en ? 'Set New PIN' : 'Atur PIN Baru';
+  String get privacyPinChangeLabel =>
+      _en ? 'Change PIN (4 or 6 digits)' : 'Ganti PIN (4 atau 6 digit)';
+  String get privacyPinLabel =>
+      _en ? 'PIN (4 or 6 digits)' : 'PIN (4 atau 6 digit)';
+  String get privacyPinHint => _en ? 'e.g. 1234' : 'Mis. 1234';
+  String get privacyPinInvalidError => _en
+      ? 'PIN must be 4 or 6 digits.'
+      : 'PIN harus 4 atau 6 digit angka ya.';
+  String get privacyPinSavedToast =>
+      _en ? 'PIN lock enabled!' : 'Kunci PIN berhasil diaktifkan!';
+  String get privacyPinSaveNewButton =>
+      _en ? 'Save New PIN' : 'Simpan PIN Baru';
+  String get privacyPinEnableButton =>
+      _en ? 'Enable PIN Lock' : 'Aktifkan Kunci PIN';
+  String get privacyLockDisableButton =>
+      _en ? 'Disable Privacy Lock' : 'Matikan Kunci Privasi';
+  String get privacyLockDisabledToast =>
+      _en ? 'Privacy lock disabled.' : 'Kunci privasi dimatikan.';
+  String get privacyBiometricTitle =>
+      _en ? 'Fingerprint / Biometrics' : 'Sidik Jari / Biometrik';
+  String get privacyBiometricDesc => _en
+      ? 'Unlock Mihuu faster using device biometrics.'
+      : 'Buka Mihuu lebih cepat pakai biometrik perangkat.';
+  String get privacyStatusOn => _en ? 'On' : 'Aktif';
+  String get privacyStatusOff => _en ? 'Off' : 'Mati';
+  String get privacyGracePeriodTitle =>
+      _en ? 'Smart PIN Grace Period' : 'Jeda Kunci PIN Pintar';
+  String get privacyGracePeriodDesc => _en
+      ? 'When to ask for PIN again after briefly switching apps (e.g. copying from mobile banking).'
+      : 'Kapan PIN diminta ulang saat pindah aplikasi sementara (mis. salin dari m-banking).';
+  String get privacyShieldTitle =>
+      _en ? 'Auto-Blur in Recent Apps' : 'Sensor Otomatis di Recent Apps';
+  String get privacyShieldDesc => _en
+      ? 'Hide Mihuu preview when switching apps.'
+      : 'Tutup pratinjau Mihuu saat berpindah aplikasi.';
+  String get privacyAuditLogTitle =>
+      _en ? 'Local PIN Access Log' : 'Log Akses PIN Lokal';
+  String get privacyAuditLogClear => _en ? 'Clear' : 'Bersihkan';
+  String get privacyAuditLogClearedToast =>
+      _en ? 'Access log cleared.' : 'Log akses dibersihkan.';
+  String get privacyAuditLogEmpty => _en
+      ? 'No PIN access history yet. All logs are stored 100% locally on your device.'
+      : 'Belum ada riwayat akses PIN. Semua log disimpan 100% lokal di perangkatmu.';
+  String privacyGracePeriodLabel(String key) => switch (key) {
+        'immediate' => _en ? 'Immediately' : 'Langsung',
+        'sec30' => _en ? '30 seconds' : '30 detik',
+        'min1' => _en ? '1 minute' : '1 menit',
+        'min5' => _en ? '5 minutes' : '5 menit',
+        _ => key,
+      };
+  String privacyAuditEventLabel(String key) => switch (key) {
+        'unlocked_pin' => _en ? 'Unlocked with PIN' : 'Terbuka dengan PIN',
+        'unlocked_biometric' =>
+          _en ? 'Unlocked with Biometrics' : 'Terbuka dengan Biometrik',
+        'failed_pin' => _en ? 'Failed PIN attempt' : 'Percobaan PIN gagal',
+        'app_locked' => _en ? 'App locked' : 'Aplikasi dikunci',
+        _ => key,
+      };
+  String get appLockTitle => _en ? 'Mihuu Locked' : 'Mihuu Terkunci';
+  String get appLockSubtitle => _en
+      ? 'Enter your PIN to view your notes'
+      : 'Masukkan PIN untuk melihat catatanmu';
+  String get appLockWrongPin =>
+      _en ? 'Wrong PIN, please try again.' : 'PIN salah, coba lagi ya.';
+  String get appLockShieldSubtitle => _en
+      ? 'Your notes are safe & stored locally'
+      : 'Catatanmu aman & tersimpan lokal';
+  String get appLockBiometricReason => _en
+      ? 'Unlock Mihuu to view your financial notes'
+      : 'Buka kunci Mihuu untuk melihat catatan keuanganmu';
+
+  // Categories
+  String get categoriesScreenTitle =>
+      _en ? 'Manage Categories' : 'Kelola Kategori';
+  String get categoriesScreenSubtitle => _en
+      ? 'Add, edit icons, colors, and category descriptions'
+      : 'Tambah, ubah ikon, warna, dan deskripsi kategori';
+  String get categoriesAddTooltip =>
+      _en ? 'Add category' : 'Tambah kategori';
+  String get categoriesDeleteTooltip =>
+      _en ? 'Delete category' : 'Hapus kategori';
+  String categoriesDeleteTitle(String name) =>
+      _en ? 'Delete "$name"?' : 'Hapus "$name"?';
+  String get categoriesDeleteMessage => _en
+      ? 'This custom category will be deleted if not used in any transaction, budget, or template.'
+      : 'Kategori kustom ini akan dihapus jika belum dipakai di transaksi, budget, atau template.';
+  String get categoriesDeleteConfirm => _en ? 'Delete' : 'Hapus';
+  String categoriesDeletedToast(String name) =>
+      _en ? 'Category "$name" deleted.' : 'Kategori "$name" dihapus.';
+  String get categoriesExpenseTab => _en ? 'Expense' : 'Pengeluaran';
+  String get categoriesIncomeTab => _en ? 'Income' : 'Pemasukan';
+  String get categoriesLoadError => _en
+      ? 'Failed to load categories. Please try reopening.'
+      : 'Gagal memuat daftar kategori. Coba buka ulang ya.';
+  String get categoriesEmpty => _en
+      ? 'No categories in this tab yet.'
+      : 'Belum ada kategori di tab ini.';
+  String get categoriesAddButton =>
+      _en ? 'Add Category' : 'Tambah Kategori';
+  String get categoriesDefaultBadge => _en ? 'Default' : 'Bawaan';
+  String get categoriesTapToAddDesc => _en
+      ? 'Tap to add a description'
+      : 'Ketuk untuk menambahkan deskripsi';
+  String get categoryFormEditTitle =>
+      _en ? 'Edit Category' : 'Ubah Kategori';
+  String get categoryFormAddTitle =>
+      _en ? 'Add Category' : 'Tambah Kategori';
+  String get categoryFormSubtitle => _en
+      ? 'Set the name, description, icon, and color.'
+      : 'Atur nama, deskripsi, ikon, dan warna kategori.';
+  String get categoryFormCloseTooltip => _en ? 'Close' : 'Tutup';
+  String get categoryFormNameRequired =>
+      _en ? 'Please enter a category name first.' : 'Isi nama kategori dulu ya.';
+  String get categoryFormNameLabel =>
+      _en ? 'Category Name' : 'Nama Kategori';
+  String get categoryFormNameHint => _en
+      ? 'e.g. Skincare, Coffee, Pets'
+      : 'Contoh: Skincare, Kopi, Hewan Peliharaan';
+  String get categoryFormDescLabel =>
+      _en ? 'Description (Optional)' : 'Deskripsi (Opsional)';
+  String get categoryFormDescHint => _en
+      ? 'e.g. Spending for skin & body care'
+      : 'Contoh: Pengeluaran untuk perawatan kulit & tubuh';
+  String get categoryFormPickIcon => _en ? 'Choose Icon' : 'Pilih Ikon';
+  String get categoryFormPickColor => _en ? 'Choose Color' : 'Pilih Warna';
+  String get categoryFormSaving => _en ? 'Saving...' : 'Menyimpan...';
+  String get categoryFormSaveEdit =>
+      _en ? 'Save Changes' : 'Simpan Perubahan';
+  String get categoryFormSaveNew =>
+      _en ? 'Save Category' : 'Simpan Kategori';
+  String get categoryFormUpdatedToast =>
+      _en ? 'Category updated.' : 'Kategori diperbarui.';
+  String get categoryFormAddedToast =>
+      _en ? 'New category added!' : 'Kategori baru ditambahkan!';
 }
