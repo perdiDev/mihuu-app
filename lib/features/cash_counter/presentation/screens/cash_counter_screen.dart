@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -10,6 +11,7 @@ import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/domain/entities/card_entity.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/cash_denomination.dart';
 
 class CashCounterScreen extends ConsumerStatefulWidget {
@@ -43,7 +45,10 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     setState(_counts.clear);
   }
 
-  Future<void> _syncToWallet(List<CardBalanceSummary> summaries) async {
+  Future<void> _syncToWallet(
+    List<CardBalanceSummary> summaries,
+    bool isEn,
+  ) async {
     if (_syncing || summaries.isEmpty) return;
     final target = summaries.firstWhere(
       (s) => s.card.id == _selectedCardId,
@@ -56,9 +61,12 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
     final diff = _total - target.currentBalance;
     final ok = await showMihuuConfirmDialog(
       context,
-      title: 'Sinkronkan ke "${target.card.name}"?',
-      message:
-          'Saldo "${target.card.name}" akan disesuaikan dari ${CurrencyFormatter.format(target.currentBalance)} menjadi ${CurrencyFormatter.format(_total)} (${diff >= 0 ? '+' : ''}${CurrencyFormatter.format(diff)}).',
+      title: isEn
+          ? 'Sync to "${target.card.name}"?'
+          : 'Sinkronkan ke "${target.card.name}"?',
+      message: isEn
+          ? '"${target.card.name}" balance will be adjusted from ${CurrencyFormatter.format(target.currentBalance)} to ${CurrencyFormatter.format(_total)} (${diff >= 0 ? '+' : ''}${CurrencyFormatter.format(diff)}).'
+          : 'Saldo "${target.card.name}" akan disesuaikan dari ${CurrencyFormatter.format(target.currentBalance)} menjadi ${CurrencyFormatter.format(_total)} (${diff >= 0 ? '+' : ''}${CurrencyFormatter.format(diff)}).',
     );
     if (!ok || !mounted) return;
 
@@ -77,12 +85,19 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       if (mounted) {
         showMihuuToast(
           context,
-          'Dompet "${target.card.name}" disinkronkan ke ${CurrencyFormatter.format(_total)}!',
+          isEn
+              ? 'Wallet "${target.card.name}" synced to ${CurrencyFormatter.format(_total)}!'
+              : 'Dompet "${target.card.name}" disinkronkan ke ${CurrencyFormatter.format(_total)}!',
         );
       }
     } on Exception catch (_) {
       if (mounted) {
-        showMihuuToast(context, 'Gagal menyinkronkan saldo dompet.');
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to sync wallet balance.'
+              : 'Gagal menyinkronkan saldo dompet.',
+        );
       }
     } finally {
       if (mounted) setState(() => _syncing = false);
@@ -91,6 +106,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final summariesAsync = ref.watch(cardBalanceSummariesProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -99,13 +117,15 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Hitung Uang Fisik',
-            subtitle: 'Ketuk jumlah lembar & koin di dompetmu',
+            title: isEn ? 'Physical Cash Counter' : 'Hitung Uang Fisik',
+            subtitle: isEn
+                ? 'Tap bills & coins inside your wallet'
+                : 'Ketuk jumlah lembar & koin di dompetmu',
             showBack: true,
             trailing: _pieceCount > 0
                 ? MihuuIconButton(
                     icon: LucideIcons.rotateCcw,
-                    tooltip: 'Reset',
+                    tooltip: isEn ? 'Reset' : 'Reset',
                     size: 38,
                     iconSize: 18,
                     onPressed: _resetAll,
@@ -121,14 +141,16 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                 Row(
                   children: [
                     Text(
-                      'Total Uang Fisik',
+                      isEn ? 'Total Physical Cash' : 'Total Uang Fisik',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
                     const Spacer(),
                     Text(
-                      '$_pieceCount lembar/koin',
+                      isEn
+                          ? '$_pieceCount bills/coins'
+                          : '$_pieceCount lembar/koin',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -212,7 +234,9 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                             Text(
                               qty > 0
                                   ? CurrencyFormatter.format(subtotal)
-                                  : (denom.isCoin ? 'Koin' : 'Uang kertas'),
+                                  : (isEn
+                                      ? (denom.isCoin ? 'Coin' : 'Banknote')
+                                      : (denom.isCoin ? 'Koin' : 'Uang kertas')),
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: qty > 0
                                     ? ds.incomeColor
@@ -227,7 +251,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                       ),
                       MihuuIconButton(
                         icon: LucideIcons.minus,
-                        tooltip: 'Kurangi',
+                        tooltip: isEn ? 'Decrease' : 'Kurangi',
                         size: 34,
                         iconSize: 16,
                         onPressed:
@@ -246,7 +270,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                       ),
                       MihuuIconButton(
                         icon: LucideIcons.plus,
-                        tooltip: 'Tambah',
+                        tooltip: isEn ? 'Increase' : 'Tambah',
                         size: 34,
                         iconSize: 16,
                         color: theme.colorScheme.primary,
@@ -301,12 +325,13 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                       const SizedBox(height: 10),
                       MihuuButton(
                         label: _syncing
-                            ? 'Menyinkronkan...'
-                            : 'Sinkronkan ke Dompet',
+                            ? (isEn ? 'Syncing...' : 'Menyinkronkan...')
+                            : (isEn ? 'Sync to Wallet' : 'Sinkronkan ke Dompet'),
                         icon: LucideIcons.refreshCw,
                         expand: true,
-                        onPressed:
-                            _syncing ? null : () => _syncToWallet(summaries),
+                        onPressed: _syncing
+                            ? null
+                            : () => _syncToWallet(summaries, isEn),
                       ),
                     ],
                   ),
