@@ -1,0 +1,927 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/services/sound_effects_service.dart';
+import '../../../../core/theme/currency_formatter.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/detent_budget_slider.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/pastel_confetti_overlay.dart';
+import '../../../../core/widgets/safe_currency_text.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
+import '../../domain/entities/savings_goal_entity.dart';
+import '../../domain/repositories/savings_repository.dart';
+import '../providers/savings_providers.dart';
+import '../widgets/savings_icon_helper.dart';
+
+class SavingsScreen extends ConsumerStatefulWidget {
+  const SavingsScreen({super.key, this.isShellTab = false});
+
+  final bool isShellTab;
+
+  @override
+  ConsumerState<SavingsScreen> createState() => _SavingsScreenState();
+}
+
+class _SavingsScreenState extends ConsumerState<SavingsScreen> {
+  int _confettiCount = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+      ref.read(soundEffectsServiceProvider).playSoftMeow(enabled: soundEnabled);
+    });
+  }
+
+  void _celebrate() {
+    if (!mounted) return;
+    setState(() => _confettiCount++);
+    final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+    ref
+        .read(soundEffectsServiceProvider)
+        .playGoalCelebration(enabled: soundEnabled);
+    showMihuuToast(context, 'Yeay! Target tabungan tercapai!');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final goalsAsync = ref.watch(savingsGoalsProvider);
+    final theme = Theme.of(context);
+
+    final fabBottom = widget.isShellTab
+        ? MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4
+        : 12.0;
+
+    return PastelConfettiOverlay(
+      triggerCount: _confettiCount,
+      child: MihuuThemedScaffold(
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(right: 4, bottom: fabBottom),
+        child: MihuuFab(
+          icon: LucideIcons.plus,
+          tooltip: 'Tambah Celengan',
+          onPressed: () => _showGoalForm(context, ref),
+        ),
+      ),
+      body: Column(
+        children: [
+          MihuuHeader(
+            title: 'Celengan Target',
+            subtitle: 'Sisihkan pelan-pelan biar impian cepat tercapai',
+            showBack: !widget.isShellTab,
+            trailing: MihuuIconButton(
+              icon: LucideIcons.heart,
+              tooltip: 'Tabungan Kencan',
+              size: 40,
+              iconSize: 18,
+              color: const Color(0xFFD96C8C),
+              onPressed: () => context.push('/date-jar'),
+            ),
+          ),
+          Expanded(
+            child: goalsAsync.when(
+              loading: () => const Center(child: MihuuLoader()),
+              error: (_, _) => const Center(
+                child: Text('Celengan belum bisa dimuat. Coba lagi nanti ya.'),
+              ),
+              data: (goals) {
+                if (goals.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 64,
+                            height: 64,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Icon(
+                              LucideIcons.piggyBank,
+                              size: 30,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Belum ada celengan',
+                            style: theme.textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Yuk buat target pertama seperti Liburan, Skincare, atau Konser!',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 20),
+                          MihuuButton(
+                            label: 'Buat Celengan',
+                            icon: LucideIcons.plus,
+                            onPressed: () => _showGoalForm(context, ref),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }
+
+                final totalSaved =
+                    goals.fold<int>(0, (sum, g) => sum + g.currentAmount);
+                final totalTarget =
+                    goals.fold<int>(0, (sum, g) => sum + g.targetAmount);
+                final overallPct = totalTarget <= 0
+                    ? 0
+                    : ((totalSaved * 100 + totalTarget ~/ 2) ~/ totalTarget)
+                        .clamp(0, 100);
+
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    widget.isShellTab ? fabBottom + 76 : 96,
+                  ),
+                  children: [
+                    MihuuSurfaceCard(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Total terkumpul',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Expanded(
+                                child: SafeCurrencyText(
+                                  CurrencyFormatter.format(totalSaved),
+                                  style:
+                                      theme.textTheme.headlineSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                '$overallPct%',
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  color: theme.colorScheme.primary,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'dari target ${CurrencyFormatter.format(totalTarget)}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    ...goals.map(
+                      (goal) => Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _SavingsGoalCard(
+                          goal: goal,
+                          onDeposit: () =>
+                              _showAdjustSheet(context, ref, goal, isAdd: true),
+                          onWithdraw: () => _showAdjustSheet(
+                            context,
+                            ref,
+                            goal,
+                            isAdd: false,
+                          ),
+                          onEdit: () => _showGoalForm(context, ref, existing: goal),
+                          onDelete: () => _confirmDelete(context, ref, goal),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    ),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    SavingsGoalEntity goal,
+  ) async {
+    final ok = await showMihuuConfirmDialog(
+      context,
+      title: 'Hapus celengan?',
+      message: 'Target "${goal.name}" akan dihapus permanen.',
+    );
+    if (!ok || !context.mounted) return;
+    await ref.read(savingsRepositoryProvider).deleteGoal(goal.id);
+    if (context.mounted) {
+      showMihuuToast(context, 'Celengan "${goal.name}" dihapus.');
+    }
+  }
+
+  Future<void> _showGoalForm(
+    BuildContext context,
+    WidgetRef ref, {
+    SavingsGoalEntity? existing,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SavingsGoalFormSheet(existing: existing),
+    );
+  }
+
+  Future<void> _showAdjustSheet(
+    BuildContext context,
+    WidgetRef ref,
+    SavingsGoalEntity goal, {
+    required bool isAdd,
+  }) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AdjustSavingsSheet(
+        goal: goal,
+        isAdd: isAdd,
+        onCompleted: _celebrate,
+      ),
+    );
+  }
+}
+
+class _SavingsGoalCard extends StatelessWidget {
+  const _SavingsGoalCard({
+    required this.goal,
+    required this.onDeposit,
+    required this.onWithdraw,
+    required this.onEdit,
+    required this.onDelete,
+  });
+
+  final SavingsGoalEntity goal;
+  final VoidCallback onDeposit;
+  final VoidCallback onWithdraw;
+  final VoidCallback onEdit;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final color = Color(goal.colorHex);
+    final pct = goal.progressPercent;
+
+    return MihuuSurfaceCard(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  savingsIconFromKey(goal.iconKey),
+                  color: color,
+                  size: 21,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            goal.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        if (goal.isCompleted) ...[
+                          const SizedBox(width: 6),
+                          Icon(
+                            LucideIcons.circleCheck,
+                            size: 16,
+                            color: ds.incomeColor,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${CurrencyFormatter.format(goal.currentAmount)} / ${CurrencyFormatter.format(goal.targetAmount)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                '$pct%',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: SizedBox(
+              height: 8,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(color: color.withValues(alpha: 0.14)),
+                  FractionallySizedBox(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: pct / 100.0,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (goal.targetDate != null && !goal.isCompleted) ...[
+            Builder(
+              builder: (context) {
+                final days = goal.daysRemaining();
+                final daily = goal.dailyTargetAmount();
+                final weekly = goal.weeklyTargetAmount();
+                if (days == null) return const SizedBox.shrink();
+                final countdownText = days < 0
+                    ? 'Jatuh tempo lewat ${days.abs()} hari'
+                    : days == 0
+                        ? 'Jatuh tempo hari ini'
+                        : '$days hari lagi';
+                final suggestion = daily != null && weekly != null
+                    ? ' • ${CurrencyFormatter.format(daily)}/hr atau ${CurrencyFormatter.format(weekly)}/mgg'
+                    : '';
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: color.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.calendarClock,
+                          size: 14,
+                          color: color,
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            '$countdownText$suggestion',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  goal.isCompleted
+                      ? 'Yeay, target tercapai!'
+                      : 'Kurang ${CurrencyFormatter.format(goal.remainingAmount)}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: goal.isCompleted
+                        ? ds.incomeColor
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              MihuuIconButton(
+                icon: LucideIcons.pencil,
+                size: 34,
+                iconSize: 15,
+                tooltip: 'Edit',
+                onPressed: onEdit,
+              ),
+              const SizedBox(width: 6),
+              MihuuIconButton(
+                icon: LucideIcons.trash2,
+                size: 34,
+                iconSize: 15,
+                color: ds.expenseColor,
+                tooltip: 'Hapus',
+                onPressed: onDelete,
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: MihuuButton(
+                  label: 'Sisihkan',
+                  icon: LucideIcons.plus,
+                  height: 40,
+                  onPressed: onDeposit,
+                ),
+              ),
+              if (goal.currentAmount > 0) ...[
+                const SizedBox(width: 8),
+                MihuuButton(
+                  label: 'Tarik',
+                  variant: MihuuButtonVariant.secondary,
+                  height: 40,
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  onPressed: onWithdraw,
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SavingsGoalFormSheet extends ConsumerStatefulWidget {
+  const _SavingsGoalFormSheet({this.existing});
+  final SavingsGoalEntity? existing;
+
+  @override
+  ConsumerState<_SavingsGoalFormSheet> createState() =>
+      _SavingsGoalFormSheetState();
+}
+
+class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
+  final _nameCtrl = TextEditingController();
+  final _targetCtrl = TextEditingController();
+  final _initialCtrl = TextEditingController();
+  late String _iconKey;
+  late int _colorHex;
+  DateTime? _targetDate;
+  String? _error;
+  bool _saving = false;
+
+  static final _dateFmt = DateFormat('d MMM yyyy', 'id_ID');
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    _nameCtrl.text = e?.name ?? '';
+    _targetCtrl.text = e?.targetAmount.toString() ?? '';
+    _initialCtrl.text = e?.currentAmount.toString() ?? '0';
+    _iconKey = e?.iconKey ?? 'piggy_bank';
+    _colorHex = e?.colorHex ?? savingsColorChoices.first;
+    _targetDate = e?.targetDate;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _targetCtrl.dispose();
+    _initialCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final target = int.tryParse(_targetCtrl.text.replaceAll(RegExp(r'\D'), ''));
+    final initial =
+        int.tryParse(_initialCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+    if (target == null || target <= 0) {
+      setState(() => _error = 'Target nominal harus lebih dari Rp0 ya.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(savingsRepositoryProvider).saveGoal(
+            id: widget.existing?.id,
+            name: _nameCtrl.text,
+            targetAmount: target,
+            currentAmount: initial,
+            iconKey: _iconKey,
+            colorHex: _colorHex,
+            targetDate: _targetDate,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } on SavingsFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.existing == null
+                        ? 'Buat Celengan'
+                        : 'Edit Celengan',
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                MihuuIconButton(
+                  icon: LucideIcons.x,
+                  size: 34,
+                  iconSize: 16,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            MihuuTextField(
+              controller: _nameCtrl,
+              label: 'Nama target',
+              hint: 'Mis. Liburan ke Bali, Konser',
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _targetCtrl,
+              label: 'Target nominal (Rp)',
+              hint: 'Mis. 2000000',
+              textCapitalization: TextCapitalization.none,
+            ),
+            const SizedBox(height: 6),
+            DetentBudgetSlider(
+              value: int.tryParse(
+                    _targetCtrl.text.replaceAll(RegExp(r'\D'), ''),
+                  ) ??
+                  1000000,
+              min: 100000,
+              max: 10000000,
+              step: 100000,
+              onChanged: (snapped) => setState(() {
+                _targetCtrl.text = snapped.toString();
+                _error = null;
+              }),
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _initialCtrl,
+              label: 'Saldo awal (Rp)',
+              hint: '0',
+              textCapitalization: TextCapitalization.none,
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Jatuh Tempo Sinking Fund (opsional)',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                MihuuChip(
+                  label: _targetDate == null
+                      ? 'Pilih tanggal'
+                      : _dateFmt.format(_targetDate!),
+                  icon: LucideIcons.calendar,
+                  selected: _targetDate != null,
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _targetDate ?? now.add(const Duration(days: 90)),
+                      firstDate: now,
+                      lastDate: DateTime(now.year + 10),
+                      helpText: 'Pilih target tanggal',
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _targetDate = picked);
+                    }
+                  },
+                ),
+                MihuuChip(
+                  label: '+1 bln',
+                  selected: false,
+                  onTap: () => setState(
+                    () => _targetDate = DateTime.now().add(const Duration(days: 30)),
+                  ),
+                ),
+                MihuuChip(
+                  label: '+3 bln',
+                  selected: false,
+                  onTap: () => setState(
+                    () => _targetDate = DateTime.now().add(const Duration(days: 90)),
+                  ),
+                ),
+                MihuuChip(
+                  label: '+6 bln',
+                  selected: false,
+                  onTap: () => setState(
+                    () => _targetDate = DateTime.now().add(const Duration(days: 180)),
+                  ),
+                ),
+                if (_targetDate != null)
+                  MihuuChip(
+                    label: 'Hapus',
+                    icon: LucideIcons.x,
+                    selected: false,
+                    onTap: () => setState(() => _targetDate = null),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Ikon',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: savingsIconChoices.map((choice) {
+                return MihuuChip(
+                  label: choice.label,
+                  icon: savingsIconFromKey(choice.key),
+                  selected: _iconKey == choice.key,
+                  onTap: () => setState(() => _iconKey = choice.key),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Warna',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: savingsColorChoices.map((hex) {
+                final selected = hex == _colorHex;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: GestureDetector(
+                    onTap: () => setState(() => _colorHex = hex),
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: Color(hex),
+                        shape: BoxShape.circle,
+                        border: selected
+                            ? Border.all(
+                                color: theme.colorScheme.onSurface,
+                                width: 2.5,
+                              )
+                            : null,
+                      ),
+                      child: selected
+                          ? const Icon(
+                              LucideIcons.check,
+                              color: Colors.white,
+                              size: 16,
+                            )
+                          : null,
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 18),
+            MihuuButton(
+              label: 'Simpan Celengan',
+              icon: LucideIcons.check,
+              expand: true,
+              onPressed: _saving ? null : _save,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdjustSavingsSheet extends ConsumerStatefulWidget {
+  const _AdjustSavingsSheet({
+    required this.goal,
+    required this.isAdd,
+    this.onCompleted,
+  });
+  final SavingsGoalEntity goal;
+  final bool isAdd;
+  final VoidCallback? onCompleted;
+
+  @override
+  ConsumerState<_AdjustSavingsSheet> createState() =>
+      _AdjustSavingsSheetState();
+}
+
+class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
+  final _amountCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
+    if (amount == null || amount <= 0) {
+      setState(() => _error = 'Masukkan nominal lebih dari Rp0 ya.');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final wasCompleted = widget.goal.isCompleted;
+      await ref.read(savingsRepositoryProvider).adjustAmount(
+            id: widget.goal.id,
+            deltaAmount: widget.isAdd ? amount : -amount,
+          );
+      final nowCompleted =
+          widget.isAdd && (widget.goal.currentAmount + amount >= widget.goal.targetAmount);
+      HapticFeedback.lightImpact();
+      if (mounted) {
+        Navigator.of(context).pop();
+        if (!wasCompleted && nowCompleted) {
+          widget.onCompleted?.call();
+        }
+      }
+    } on SavingsFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _saving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    const quickAmounts = [20000, 50000, 100000, 250000];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.isAdd
+                ? 'Sisihkan ke "${widget.goal.name}"'
+                : 'Tarik dari "${widget.goal.name}"',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          MihuuTextField(
+            controller: _amountCtrl,
+            label: 'Nominal (Rp)',
+            hint: 'Mis. 50000',
+            textCapitalization: TextCapitalization.none,
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: quickAmounts.map((val) {
+              return MihuuChip(
+                label: CurrencyFormatter.format(val),
+                selected: _amountCtrl.text == val.toString(),
+                onTap: () => setState(() => _amountCtrl.text = val.toString()),
+              );
+            }).toList(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.error),
+            ),
+          ],
+          const SizedBox(height: 16),
+          MihuuButton(
+            label: widget.isAdd ? 'Simpan Tabungan' : 'Tarik Dana',
+            expand: true,
+            onPressed: _saving ? null : _submit,
+          ),
+        ],
+      ),
+    );
+  }
+}
