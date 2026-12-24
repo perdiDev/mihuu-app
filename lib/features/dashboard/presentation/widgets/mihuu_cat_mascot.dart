@@ -1,0 +1,177 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/services/sound_effects_service.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
+
+class MihuuCatMascotButton extends ConsumerStatefulWidget {
+  const MihuuCatMascotButton({super.key});
+
+  @override
+  ConsumerState<MihuuCatMascotButton> createState() =>
+      _MihuuCatMascotButtonState();
+}
+
+class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
+    with SingleTickerProviderStateMixin {
+  static const List<String> _messages = [
+    'Prrr... Makasih sudah dielus! Dompetmu ikut tenang hari ini.',
+    'Meong~ Jangan lupa minum air putih & catat jajan kecil ya.',
+    'Kamu hebat banget sudah konsisten merawat keuanganmu!',
+    'Prrr... Pelan-pelan saja, yang penting arahnya ke depan.',
+    'Mihuu bangga sama kamu! Tetap santai dan hemat secukupnya ya.',
+    'Elus lagi dong~ Prrr... Hari ini semoga banyak rezeki!',
+    'Ingat: tahan 24 jam dulu kalau lihat diskonan yang bikin goyah.',
+  ];
+
+  late final AnimationController _heartController;
+  final List<_HeartParticle> _hearts = [];
+  final Random _random = Random();
+  bool _isPurring = false;
+  DateTime _lastToastAt = DateTime.fromMillisecondsSinceEpoch(0);
+  DateTime _lastStrokeHapticAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _heartController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 950),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
+  }
+
+  @override
+  void dispose() {
+    _heartController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _triggerPurr({bool showQuote = true}) async {
+    _spawnHearts();
+    final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+
+    if (!_isPurring) {
+      _isPurring = true;
+      unawaited(
+        ref.read(soundEffectsServiceProvider).playSoftMeow(enabled: soundEnabled),
+      );
+      unawaited(_playPurrHapticPattern());
+    }
+
+    if (showQuote) {
+      final now = DateTime.now();
+      if (now.difference(_lastToastAt).inMilliseconds > 1800 && mounted) {
+        _lastToastAt = now;
+        final msg = _messages[
+            (now.day + _random.nextInt(_messages.length)) % _messages.length];
+        showMihuuToast(context, msg);
+      }
+    }
+  }
+
+  Future<void> _playPurrHapticPattern() async {
+    // Soft purring rhythm mimicking a cat's low-frequency purr.
+    const delays = [0, 70, 55, 85, 55, 70, 110, 60, 60];
+    for (final d in delays) {
+      if (d > 0) await Future<void>.delayed(Duration(milliseconds: d));
+      if (!mounted) break;
+      await HapticFeedback.selectionClick();
+    }
+    _isPurring = false;
+  }
+
+  void _spawnHearts() {
+    _hearts
+      ..clear()
+      ..addAll(
+        List.generate(
+          5,
+          (i) => _HeartParticle(
+            dx: (_random.nextDouble() - 0.5) * 34,
+            speed: 0.7 + _random.nextDouble() * 0.6,
+            size: 10.0 + _random.nextDouble() * 6.0,
+          ),
+        ),
+      );
+    _heartController.forward(from: 0);
+  }
+
+  void _onStrokeUpdate(DragUpdateDetails details) {
+    final now = DateTime.now();
+    if (now.difference(_lastStrokeHapticAt).inMilliseconds > 140) {
+      _lastStrokeHapticAt = now;
+      HapticFeedback.selectionClick();
+      _triggerPurr(showQuote: false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final t = _heartController.value;
+
+    return GestureDetector(
+      onTap: () => _triggerPurr(showQuote: true),
+      onHorizontalDragUpdate: _onStrokeUpdate,
+      onHorizontalDragEnd: (_) => _triggerPurr(showQuote: true),
+      onVerticalDragUpdate: _onStrokeUpdate,
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          AnimatedScale(
+            scale: t > 0 && t < 0.25 ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 140),
+            child: Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(13),
+              ),
+              child: Icon(
+                LucideIcons.cat,
+                size: 21,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+          if (t > 0 && t < 1)
+            for (final heart in _hearts)
+              Positioned(
+                top: 4 - (t * 46 * heart.speed),
+                left: 14 + heart.dx * t,
+                child: Opacity(
+                  opacity: (1 - t).clamp(0.0, 1.0),
+                  child: Icon(
+                    LucideIcons.heart,
+                    size: heart.size,
+                    color: const Color(0xFFE86A8D),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeartParticle {
+  const _HeartParticle({
+    required this.dx,
+    required this.speed,
+    required this.size,
+  });
+
+  final double dx;
+  final double speed;
+  final double size;
+}

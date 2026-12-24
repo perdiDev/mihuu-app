@@ -1,0 +1,558 @@
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/currency_formatter.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/entities/transaction_entity.dart';
+import '../../../transactions/presentation/widgets/category_icon_helper.dart';
+import '../../domain/entities/dashboard_analytics.dart';
+
+class CategoryBreakdownCard extends StatefulWidget {
+  const CategoryBreakdownCard({
+    super.key,
+    required this.breakdown,
+    this.transactions = const [],
+    this.hideAmount = false,
+  });
+
+  final List<CategoryExpenseBreakdown> breakdown;
+  final List<TransactionEntity> transactions;
+  final bool hideAmount;
+
+  @override
+  State<CategoryBreakdownCard> createState() => _CategoryBreakdownCardState();
+}
+
+class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
+  static final _dateFmt = DateFormat('d MMM', 'id_ID');
+  int? _selectedCategoryId;
+
+  void _toggleCategory(int categoryId) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _selectedCategoryId =
+          _selectedCategoryId == categoryId ? null : categoryId;
+    });
+  }
+
+  void _handleDonutTap(Offset localPos, double size) {
+    if (widget.breakdown.isEmpty) return;
+    final center = Offset(size / 2, size / 2);
+    final dx = localPos.dx - center.dx;
+    final dy = localPos.dy - center.dy;
+    final dist = math.sqrt(dx * dx + dy * dy);
+    final outerRadius = size / 2;
+    final innerRadius = outerRadius * 0.56;
+    if (dist < innerRadius || dist > outerRadius) {
+      if (_selectedCategoryId != null) {
+        HapticFeedback.selectionClick();
+        setState(() => _selectedCategoryId = null);
+      }
+      return;
+    }
+
+    var angle = math.atan2(dy, dx) + math.pi / 2;
+    if (angle < 0) angle += math.pi * 2;
+
+    final total = widget.breakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
+    if (total <= 0) return;
+
+    var cursor = 0.0;
+    for (final item in widget.breakdown) {
+      final sweep = (item.totalAmount / total) * math.pi * 2;
+      if (angle >= cursor && angle <= cursor + sweep) {
+        _toggleCategory(item.categoryId);
+        return;
+      }
+      cursor += sweep;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final selectedItem = _selectedCategoryId == null
+        ? null
+        : widget.breakdown
+            .where((e) => e.categoryId == _selectedCategoryId)
+            .firstOrNull;
+    final filteredTx = selectedItem == null
+        ? const <TransactionEntity>[]
+        : widget.transactions
+            .where(
+              (tx) =>
+                  tx.type == TransactionKind.expense &&
+                  tx.categoryId == selectedItem.categoryId,
+            )
+            .toList(growable: false);
+    final totalExpense =
+        widget.breakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
+
+    return MihuuSurfaceCard(
+      margin: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Pengeluaran per Kategori',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              if (selectedItem != null)
+                MihuuChip(
+                  label: 'Semua ×',
+                  selected: true,
+                  onTap: () => setState(() => _selectedCategoryId = null),
+                ),
+            ],
+          ),
+          if (widget.breakdown.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Ketuk irisan grafik atau kategori untuk menyaring transaksi.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 14),
+            Center(
+              child: GestureDetector(
+                onTapUp: (details) =>
+                    _handleDonutTap(details.localPosition, 168),
+                child: SizedBox(
+                  width: 168,
+                  height: 168,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CustomPaint(
+                        size: const Size(168, 168),
+                        painter: _DonutChartPainter(
+                          breakdown: widget.breakdown,
+                          total: totalExpense,
+                          selectedCategoryId: _selectedCategoryId,
+                          fallbackColor: theme.colorScheme.primary,
+                          gapColor: ds.cardBackground,
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              selectedItem != null
+                                  ? selectedItem.categoryName
+                                  : 'Total',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              widget.hideAmount
+                                  ? '•••'
+                                  : CurrencyFormatter.formatWithStyle(
+                                      selectedItem?.totalAmount ?? totalExpense,
+                                      AmountDisplayStyle.compact,
+                                    ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                            if (selectedItem != null)
+                              Text(
+                                '${selectedItem.sharePercent}%',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+          ] else
+            const SizedBox(height: 14),
+          if (widget.breakdown.isEmpty)
+            Text(
+              'Belum ada pengeluaran di bulan ini.',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            )
+          else
+            for (var i = 0; i < widget.breakdown.length; i++) ...[
+              _BreakdownRow(
+                item: widget.breakdown[i],
+                selected:
+                    widget.breakdown[i].categoryId == _selectedCategoryId,
+                dimmed: _selectedCategoryId != null &&
+                    widget.breakdown[i].categoryId != _selectedCategoryId,
+                hideAmount: widget.hideAmount,
+                onTap: () => _toggleCategory(widget.breakdown[i].categoryId),
+              ),
+              if (i < widget.breakdown.length - 1)
+                Divider(
+                  height: 18,
+                  thickness: 1,
+                  color: ds.cardBorder.withValues(alpha: 0.4),
+                ),
+            ],
+          if (selectedItem != null) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        LucideIcons.filter,
+                        size: 14,
+                        color: theme.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${selectedItem.categoryName} • ${selectedItem.sharePercent}% (${filteredTx.length} catatan)',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        widget.hideAmount
+                            ? '- ••••'
+                            : CurrencyFormatter.formatSigned(
+                                selectedItem.totalAmount,
+                                isIncome: false,
+                              ),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: ds.expenseColor,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (filteredTx.isEmpty)
+                    Text(
+                      'Tidak ada detail transaksi untuk kategori ini.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < filteredTx.length; i++) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 5),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    filteredTx[i].title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    _dateFmt.format(filteredTx[i].occurredAt),
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              LucideIcons.arrowUpRight,
+                              size: 12,
+                              color: ds.expenseColor,
+                            ),
+                            const SizedBox(width: 2),
+                            Text(
+                              widget.hideAmount
+                                  ? '- ••••'
+                                  : CurrencyFormatter.formatSigned(
+                                      filteredTx[i].amount,
+                                      isIncome: false,
+                                    ),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: ds.expenseColor,
+                                fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (i < filteredTx.length - 1)
+                        Divider(
+                          height: 1,
+                          thickness: 0.8,
+                          color: ds.cardBorder.withValues(alpha: 0.35),
+                        ),
+                    ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DonutChartPainter extends CustomPainter {
+  _DonutChartPainter({
+    required this.breakdown,
+    required this.total,
+    required this.selectedCategoryId,
+    required this.fallbackColor,
+    required this.gapColor,
+  });
+
+  final List<CategoryExpenseBreakdown> breakdown;
+  final int total;
+  final int? selectedCategoryId;
+  final Color fallbackColor;
+  final Color gapColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height / 2);
+    final baseRadius = size.width / 2 - 12;
+
+    if (total <= 0 || breakdown.isEmpty) {
+      final paint = Paint()
+        ..color = fallbackColor.withValues(alpha: 0.16)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 22;
+      canvas.drawCircle(center, baseRadius, paint);
+      return;
+    }
+
+    var startAngle = -math.pi / 2;
+    for (final item in breakdown) {
+      final sweep = (item.totalAmount / total) * math.pi * 2;
+      final isSelected = item.categoryId == selectedCategoryId;
+      final isDimmed = selectedCategoryId != null && !isSelected;
+      final rawColor = item.categoryColorHex != null
+          ? Color(item.categoryColorHex!)
+          : fallbackColor;
+
+      final paint = Paint()
+        ..color = isDimmed ? rawColor.withValues(alpha: 0.28) : rawColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = isSelected ? 26 : 20
+        ..strokeCap = StrokeCap.butt;
+
+      final rect = Rect.fromCircle(
+        center: center,
+        radius: isSelected ? baseRadius + 2 : baseRadius,
+      );
+      canvas.drawArc(
+        rect,
+        startAngle,
+        math.max(0.02, sweep - 0.03),
+        false,
+        paint,
+      );
+      startAngle += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
+    return oldDelegate.selectedCategoryId != selectedCategoryId ||
+        oldDelegate.total != total ||
+        oldDelegate.breakdown != breakdown;
+  }
+}
+
+class _BreakdownRow extends StatelessWidget {
+  const _BreakdownRow({
+    required this.item,
+    required this.selected,
+    required this.dimmed,
+    required this.hideAmount,
+    required this.onTap,
+  });
+
+  final CategoryExpenseBreakdown item;
+  final bool selected;
+  final bool dimmed;
+  final bool hideAmount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final categoryColor = item.categoryColorHex != null
+        ? Color(item.categoryColorHex!)
+        : theme.colorScheme.primary;
+    final factor = (item.sharePercent.clamp(0, 100)) / 100.0;
+
+    return AnimatedOpacity(
+      opacity: dimmed ? 0.48 : 1.0,
+      duration: const Duration(milliseconds: 180),
+      child: MihuuPressable(
+        onTap: onTap,
+        pressedScale: 0.985,
+        child: Container(
+          padding: selected
+              ? const EdgeInsets.symmetric(horizontal: 8, vertical: 6)
+              : EdgeInsets.zero,
+          decoration: selected
+              ? BoxDecoration(
+                  color: categoryColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                )
+              : null,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: categoryColor.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      categoryIconFromKey(item.categoryIconKey),
+                      size: 18,
+                      color: theme.colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          item.categoryName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          '${item.transactionCount} transaksi',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            LucideIcons.arrowUpRight,
+                            size: 12,
+                            color: ds.expenseColor,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            hideAmount
+                                ? '- ••••'
+                                : CurrencyFormatter.formatSigned(
+                                    item.totalAmount,
+                                    isIncome: false,
+                                  ),
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        '${item.sharePercent}%',
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  height: 6,
+                  width: double.infinity,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+                  alignment: Alignment.centerLeft,
+                  child: FractionallySizedBox(
+                    widthFactor: factor,
+                    child: ColoredBox(
+                      color: categoryColor,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

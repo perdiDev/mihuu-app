@@ -1,22 +1,61 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/router/bottom_nav_config.dart';
+import '../../../../core/router/bottom_nav_visibility_provider.dart';
+import '../../../../core/router/shell_retap_provider.dart';
+import '../../../../core/services/home_widget_service.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/gentle_coach_mark.dart';
+import '../../../../core/widgets/mihuu_container_transform.dart';
+import '../../../../core/widgets/mihuu_error_state.dart';
+import '../../../../core/widgets/mihuu_step_progress_dialog.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/radial_swipe_fab.dart';
+import '../../../backup/data/backup_repository.dart';
+import '../../../cards/presentation/widgets/dashboard_cards_strip.dart';
+import '../../../gamification/presentation/providers/gamification_providers.dart';
+import '../../../post_purchase/presentation/widgets/post_purchase_checkin_card.dart';
+import '../../../quick_inbox/presentation/providers/quick_inbox_provider.dart';
 import '../../../receipt_scanner/domain/repositories/receipt_scanner_repository.dart';
 import '../../../receipt_scanner/presentation/providers/receipt_scanner_providers.dart';
+import '../../../recurring/presentation/providers/recurring_providers.dart';
+import '../../../settings/presentation/providers/demo_mode_provider.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
+import '../../../settings/presentation/widgets/whats_new_card.dart';
+import '../../../special_dates/presentation/widgets/special_date_banner.dart';
+import '../../../subscriptions/presentation/providers/subscriptions_providers.dart';
+import '../../../templates/presentation/widgets/dashboard_templates_strip.dart';
+import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../../transactions/presentation/screens/transactions_history_screen.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
+import '../../../weekly_report/domain/weekly_report_calculator.dart';
+import '../../domain/entities/dashboard_module_config.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/balance_summary_card.dart';
+import '../widgets/cashflow_runway_card.dart';
+import '../widgets/command_palette_sheet.dart';
+import '../widgets/daily_quest_card.dart';
 import '../widgets/dashboard_empty_state.dart';
-import '../widgets/quick_action_row.dart';
+import '../widgets/low_balance_encouragement_card.dart';
+import '../widgets/mihuu_cat_mascot.dart';
 import '../widgets/recent_transactions_section.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen>
+    with WidgetsBindingObserver {
   static const _indonesianMonths = [
     'Januari',
     'Februari',
@@ -32,82 +71,591 @@ class DashboardScreen extends ConsumerWidget {
     'Desember',
   ];
 
+  static const _homeWidgetService = HomeWidgetService();
+  final ScrollController _scrollController = ScrollController();
+  bool _commandPaletteOpening = false;
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final summaryAsync = ref.watch(currentMonthDashboardSummaryProvider);
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final profile = ref.read(userProfileProvider);
+      if (!profile.onboardingCompleted && mounted) {
+        context.go('/welcome-story');
+        return;
+      }
+      _processDueRecurring();
+      _handleWidgetLaunchAction();
+      _runMaintenanceTasks();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _handleWidgetLaunchAction();
+    }
+  }
+
+  Future<void> _handleWidgetLaunchAction() async {
+    final action = await _homeWidgetService.consumeLaunchAction();
+    if (!mounted || action == null) return;
+    if (action == 'add_transaction') {
+      await showTransactionFormSheet(context);
+    } else if (action == 'scan_receipt') {
+      await _scanReceipt(context, ref);
+    }
+  }
+
+  Future<void> _processDueRecurring() async {
+    try {
+      final count =
+          await ref.read(recurringRepositoryProvider).processDueItems();
+      if (count > 0 && mounted) {
+        showMihuuToast(
+          context,
+          '$count transaksi berulang jatuh tempo berhasil dicatat.',
+        );
+      }
+    } on Exception catch (_) {
+      // Ignore quietly during initial render.
+    }
+  }
+
+  Future<void> _runMaintenanceTasks() async {
+    try {
+      await ref.read(transactionRepositoryProvider).purgeExpiredTrash();
+      final profile = ref.read(userProfileProvider);
+      if (!profile.autoBackupEnabled) return;
+      final last = profile.lastAutoBackupAt;
+      final now = DateTime.now().toUtc();
+      final isDue = last == null ||
+          now.difference(last).inDays >= profile.autoBackupIntervalDays;
+      if (isDue) {
+        final res = await ref
+            .read(backupRepositoryProvider)
+            .performLocalAutoBackup(
+              customDirectory: profile.autoBackupDirectory,
+            );
+        if (res.success && mounted) {
+          await ref
+              .read(userProfileProvider.notifier)
+              .recordLastAutoBackup(now);
+        }
+      }
+    } on Exception catch (_) {
+      // Keep startup resilient if storage is temporarily unavailable.
+    }
+  }
+
+  Future<void> _openCommandPalette() async {
+    if (_commandPaletteOpening || !mounted) return;
+    _commandPaletteOpening = true;
+    await showCommandPaletteSheet(context);
+    _commandPaletteOpening = false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(shellTabRetapProvider, (_, next) {
+      if (next.tabId == BottomNavTabId.beranda) {
+        _scrollToTop();
+      }
+    });
+
+    final demoMode = ref.watch(demoModeProvider);
+    final realSummaryAsync = ref.watch(currentMonthDashboardSummaryProvider);
+    final profile = ref.watch(userProfileProvider);
+    final streakAsync = ref.watch(streakBadgeSummaryProvider);
+    final endingTrials = ref.watch(endingSoonTrialsProvider);
+    final quickDrafts = ref.watch(quickInboxProvider);
     final now = DateTime.now();
+    final summaryAsync = demoMode
+        ? AsyncValue.data(DemoSampleData.buildSummary(now))
+        : realSummaryAsync;
     final monthLabel = '${_indonesianMonths[now.month - 1]} ${now.year}';
+    final theme = Theme.of(context);
+    final isZen = profile.zenModeEnabled;
+
+    final fabBottomOffset =
+        MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4;
 
     return MihuuThemedScaffold(
-      appBar: AppBar(title: const Text('Mihuu')),
-      body: summaryAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'Maaf, ringkasan bulan ini belum bisa dimuat. Coba lagi nanti ya.',
-              textAlign: TextAlign.center,
-            ),
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
+        child: RadialSwipeFab(
+          onTapExpense: () => showTransactionFormSheet(
+            context,
+            initialType: TransactionKind.expense,
           ),
+          onScanReceipt: () => _scanReceipt(context, ref),
+          onAddIncome: () => showTransactionFormSheet(
+            context,
+            initialType: TransactionKind.income,
+          ),
+          onTransfer: () => context.push('/kartu'),
         ),
-        data: (summary) => ListView(
-          padding: const EdgeInsets.only(top: 8, bottom: 24),
-          children: [
-            BalanceSummaryCard(
-              monthLabel: monthLabel,
+      ),
+      body: summaryAsync.when(
+        loading: () => const Center(child: MihuuLoader()),
+        error: (error, stackTrace) => MihuuErrorState(
+          message:
+              'Maaf, ringkasan bulan ini belum bisa dimuat. Coba lagi nanti ya.',
+          error: error,
+          stackTrace: stackTrace,
+          contextLabel: 'while loading dashboard summary',
+          onRetry: () {
+            ref.invalidate(
+              monthlyTransactionsProvider(year: now.year, month: now.month),
+            );
+          },
+        ),
+        data: (summary) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _homeWidgetService.updateBalanceWidget(
               balance: summary.balance,
-              totalIncome: summary.totalIncome,
-              totalExpense: summary.totalExpense,
-            ),
-            const SizedBox(height: 16),
-            QuickActionRow(
-              onManualEntry: () => showTransactionFormSheet(context),
-              onScanReceipt: () => _scanReceipt(context, ref),
-            ),
-            const SizedBox(height: 20),
-            if (summary.recentTransactions.isEmpty)
-              DashboardEmptyState(
-                onAddFirst: () => showTransactionFormSheet(context),
-              )
-            else
-              RecentTransactionsSection(
-                transactions: summary.recentTransactions,
-                onSeeAll: () => context.go('/riwayat'),
-                onTapTransaction: (tx) =>
-                    showTransactionFormSheet(context, existing: tx),
-                onDeleteTransaction: (tx) => _confirmDelete(context, ref, tx),
+              hidden: profile.balanceHidden,
+            );
+          });
+
+          Widget? buildModule(String id) {
+            final meta = DashboardModules.findCard(id);
+            if (meta == null) return null;
+            if (profile.hiddenDashboardCards.contains(id)) return null;
+            if (isZen && !meta.isZenEssential) return null;
+
+            return switch (id) {
+              DashboardModules.cardQuickInbox => quickDrafts.isEmpty
+                  ? null
+                  : Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                      child: MihuuPressable(
+                        onTap: () => context.push('/antrean'),
+                        child: MihuuSurfaceCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                LucideIcons.inbox,
+                                size: 18,
+                                color: theme.colorScheme.primary,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  '${quickDrafts.length} draf cepat menunggu dirapikan',
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                LucideIcons.chevronRight,
+                                size: 16,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+              DashboardModules.cardStreakBar => streakAsync.when(
+                  loading: () => null,
+                  error: (_, _) => null,
+                  data: (streak) => Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: MihuuPressable(
+                            onTap: () => context.push('/lencana'),
+                            child: MihuuSurfaceCard(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 9,
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    LucideIcons.flame,
+                                    size: 17,
+                                    color: Color(0xFFD9822B),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Expanded(
+                                    child: Text(
+                                      '${streak.currentStreak} hari streak',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${streak.unlockedCount}/${streak.badges.length}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        MihuuIconButton(
+                          icon: LucideIcons.piggyBank,
+                          tooltip: 'Celengan Target',
+                          size: 38,
+                          iconSize: 18,
+                          color: theme.colorScheme.primary,
+                          onPressed: () => context.push('/tabungan'),
+                        ),
+                        const SizedBox(width: 8),
+                        MihuuIconButton(
+                          icon: LucideIcons.repeat,
+                          tooltip: 'Transaksi Berulang',
+                          size: 38,
+                          iconSize: 18,
+                          color: theme.colorScheme.primary,
+                          onPressed: () => context.push('/berulang'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              DashboardModules.cardBalance => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Builder(
+                    builder: (cardCtx) => MihuuPressable(
+                      pressedScale: 0.985,
+                      onTap: () => pushMihuuContainerTransform<void>(
+                        cardCtx,
+                        builder: (_) => const TransactionsHistoryScreen(),
+                      ),
+                      child: BalanceSummaryCard(
+                        monthLabel: monthLabel,
+                        balance: summary.balance,
+                        totalIncome: summary.totalIncome,
+                        totalExpense: summary.totalExpense,
+                      ),
+                    ),
+                  ),
+                ),
+              DashboardModules.cardLowBalance => LowBalanceEncouragementCard(
+                  balance: summary.balance,
+                  threshold: profile.lowBalanceThreshold,
+                  paydayDay: profile.paydayDay,
+                  enabled: profile.lowBalanceEncouragementEnabled,
+                ),
+              DashboardModules.cardPostPurchase =>
+                const PostPurchaseCheckInCard(),
+              DashboardModules.cardRunway => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: CashflowRunwayCard(currentBalance: summary.balance),
+                ),
+              DashboardModules.cardDailyQuest => const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: DailyQuestCard(),
+                ),
+              DashboardModules.cardPinnedActions => _PinnedQuickActionsBar(
+                  actionIds: profile.pinnedQuickActions,
+                  onCustomize: () => context.push('/pengaturan/beranda'),
+                ),
+              DashboardModules.cardTemplates => const Padding(
+                  padding: EdgeInsets.only(bottom: 20),
+                  child: DashboardTemplatesStrip(),
+                ),
+              DashboardModules.cardCardsStrip => const Padding(
+                  padding: EdgeInsets.only(bottom: 24),
+                  child: DashboardCardsStrip(),
+                ),
+              DashboardModules.cardRecentTx => summary
+                      .recentTransactions.isEmpty
+                  ? DashboardEmptyState(
+                      onAddFirst: () => showTransactionFormSheet(context),
+                    )
+                  : RecentTransactionsSection(
+                      transactions: summary.recentTransactions,
+                      compact: profile.compactDensity,
+                      hideAmount: profile.balanceHidden,
+                      onSeeAll: () => context.push('/riwayat'),
+                      onTapTransaction: (tx) =>
+                          showTransactionFormSheet(context, existing: tx),
+                      onDeleteTransaction: (tx) =>
+                          _confirmDelete(context, ref, tx),
+                    ),
+              _ => null,
+            };
+          }
+
+          return MihuuHideOnScrollListener(
+            child: NotificationListener<OverscrollNotification>(
+            onNotification: (notification) {
+              if (notification.overscroll < -18 && notification.metrics.pixels <= 0) {
+                _openCommandPalette();
+              }
+              return false;
+            },
+            child: ListView(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(
+                parent: BouncingScrollPhysics(),
               ),
-          ],
-        ),
+              padding: const EdgeInsets.only(bottom: 220),
+              children: [
+                MihuuHeader(
+                  title: profile.greetingFor(now),
+                  subtitle: isZen
+                      ? 'Mode Tenang aktif • Fokus pada saldo & catatan'
+                      : profile.subGreetingFor(now),
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
+                  leading: const MihuuCatMascotButton(),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      MihuuIconButton(
+                        icon: LucideIcons.search,
+                        tooltip: 'Pencarian Universal',
+                        size: 38,
+                        iconSize: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        onPressed: _openCommandPalette,
+                      ),
+                      const SizedBox(width: 6),
+                      MihuuIconButton(
+                        icon: LucideIcons.feather,
+                        tooltip: isZen
+                            ? 'Matikan Mode Tenang'
+                            : 'Mode Tenang (Zen)',
+                        size: 38,
+                        iconSize: 18,
+                        color: isZen
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant,
+                        onPressed: () {
+                          HapticFeedback.selectionClick();
+                          ref
+                              .read(userProfileProvider.notifier)
+                              .setZenModeEnabled(!isZen);
+                        },
+                      ),
+                      const SizedBox(width: 6),
+                      MihuuIconButton(
+                        icon: LucideIcons.receipt,
+                        tooltip: 'Riwayat Transaksi',
+                        size: 38,
+                        iconSize: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        onPressed: () => context.push('/riwayat'),
+                      ),
+                    ],
+                  ),
+                ),
+                const GentleCoachMark(
+                  markKey: 'dashboard_hidden_gestures',
+                  icon: LucideIcons.sparkles,
+                  message:
+                      'Tip: Goyang HP untuk sensor saldo, tarik ke bawah atau ketuk ikon cari untuk Command Palette, dan elus kucing Mihuu!',
+                ),
+                const WhatsNewCard(),
+                if (demoMode)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: MihuuPressable(
+                      onTap: () {
+                        ref.read(demoModeProvider.notifier).setEnabled(false);
+                        showMihuuToast(
+                          context,
+                          'Kembali ke data catatan aslimu.',
+                        );
+                      },
+                      child: MihuuSurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.flaskConical,
+                              size: 16,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Mode Pamer aktif — menampilkan data contoh. Ketuk untuk kembali.',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              LucideIcons.x,
+                              size: 15,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!isZen) const SpecialDateBanner(),
+                if (!isZen && WeeklyReportCalculator.isSundayEvening(now))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: MihuuPressable(
+                      onTap: () => context.push('/rapor-mingguan'),
+                      child: MihuuSurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.award,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Rapor Mingguan sudah siap! Lihat stempel kucing Mihuu minggu ini.',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              LucideIcons.chevronRight,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!isZen && endingTrials.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: MihuuPressable(
+                      onTap: () => context.push('/langganan'),
+                      child: MihuuSurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.triangleAlert,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                '${endingTrials.length} free trial berakhir dalam ≤ 2 hari. Ketuk untuk cek.',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              LucideIcons.chevronRight,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                for (final moduleId in profile.dashboardCardOrder)
+                  ?buildModule(moduleId),
+              ],
+            ),
+            ),
+          );
+        },
       ),
     );
   }
 
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
-    final messenger = ScaffoldMessenger.of(context);
+    final stepNotifier = ValueNotifier<int>(0);
+    var dialogShown = false;
     try {
-      final parsed = await ref.read(receiptScannerRepositoryProvider).scanReceipt();
+      showMihuuStepProgressDialog(
+        context,
+        title: 'Memindai struk...',
+        steps: const [
+          'Membaca gambar struk',
+          'Mengenali harga & barang',
+          'Memeriksa total belanja',
+        ],
+        stepNotifier: stepNotifier,
+      );
+      dialogShown = true;
+      await Future<void>.delayed(const Duration(milliseconds: 180));
+      stepNotifier.value = 1;
+      final parsed =
+          await ref.read(receiptScannerRepositoryProvider).scanReceipt();
+      stepNotifier.value = 2;
+      if (parsed != null) {
+        await Future<void>.delayed(const Duration(milliseconds: 180));
+      }
+      if (dialogShown && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        dialogShown = false;
+      }
       if (parsed == null || !context.mounted) return;
 
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(parsed.confidenceNote)));
+      showMihuuToast(context, parsed.confidenceNote);
 
       await showTransactionFormSheet(
         context,
         initialTitle: parsed.merchantName,
         initialAmount: parsed.totalAmount,
         initialOccurredAt: parsed.occurredAt,
-        initialNote: parsed.items.isEmpty
-            ? null
-            : parsed.items.take(3).join('\n'),
+        initialNote:
+            parsed.items.isEmpty ? null : parsed.items.take(3).join('\n'),
       );
     } on ReceiptScanFailure catch (e) {
+      if (dialogShown && context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+      }
       if (!context.mounted) return;
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(e.message)));
+      showMihuuToast(context, e.message);
+    } finally {
+      stepNotifier.dispose();
     }
   }
 
@@ -116,47 +664,94 @@ class DashboardScreen extends ConsumerWidget {
     WidgetRef ref,
     TransactionEntity transaction,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus transaksi?'),
-        content: Text('Transaksi "${transaction.title}" akan dihapus.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showMihuuConfirmDialog(
+      context,
+      title: 'Pindahkan ke Tong Sampah?',
+      message:
+          'Transaksi "${transaction.title}" akan disimpan di Baru Dihapus selama 30 hari agar bisa dipulihkan.',
     );
 
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
     final repository = ref.read(transactionRepositoryProvider);
     await repository.deleteTransaction(transaction.id);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Transaksi "${transaction.title}" dihapus.'),
-          action: SnackBarAction(
-            label: 'Urungkan',
-            onPressed: () => repository.saveTransaction(
-              title: transaction.title,
-              amount: transaction.amount,
-              type: transaction.type,
-              categoryId: transaction.categoryId,
-              occurredAt: transaction.occurredAt,
-              note: transaction.note,
-            ),
-          ),
+    showMihuuToast(
+      context,
+      'Transaksi "${transaction.title}" dipindahkan ke Tong Sampah.',
+      actionLabel: 'Batalkan',
+      onAction: () => repository.restoreTransaction(transaction.id),
+    );
+  }
+}
+
+class _PinnedQuickActionsBar extends StatelessWidget {
+  const _PinnedQuickActionsBar({
+    required this.actionIds,
+    required this.onCustomize,
+  });
+
+  final List<String> actionIds;
+  final VoidCallback onCustomize;
+
+  IconData _iconFor(String id) => switch (id) {
+        'top_merchant' => LucideIcons.store,
+        'tips' => LucideIcons.lightbulb,
+        'weekly_report' => LucideIcons.award,
+        'promo' => LucideIcons.calculator,
+        'cash_counter' => LucideIcons.banknote,
+        'date_jar' => LucideIcons.heart,
+        'shopping' => LucideIcons.shoppingCart,
+        'vault' => LucideIcons.vault,
+        'capsule' => LucideIcons.lock,
+        'quick_inbox' => LucideIcons.inbox,
+        'arisan' => LucideIcons.users,
+        'savings' => LucideIcons.piggyBank,
+        'reconcile' => LucideIcons.scale,
+        'price_book' => LucideIcons.tag,
+        _ => LucideIcons.zap,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = actionIds
+        .map(DashboardModules.findAction)
+        .whereType<QuickActionMeta>()
+        .toList(growable: false);
+    if (actions.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: SizedBox(
+        height: 42,
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          itemCount: actions.length + 1,
+          separatorBuilder: (_, _) => const SizedBox(width: 8),
+          itemBuilder: (context, index) {
+            if (index == actions.length) {
+              return MihuuIconButton(
+                icon: LucideIcons.slidersHorizontal,
+                tooltip: 'Atur pintasan',
+                size: 40,
+                iconSize: 16,
+                onPressed: onCustomize,
+              );
+            }
+            final action = actions[index];
+            return MihuuButton(
+              label: action.label,
+              icon: _iconFor(action.id),
+              variant: MihuuButtonVariant.secondary,
+              height: 40,
+              padding: const EdgeInsets.symmetric(horizontal: 13),
+              onPressed: () => context.push(action.route),
+            );
+          },
         ),
-      );
+      ),
+    );
   }
 }

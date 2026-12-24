@@ -1,6 +1,8 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
 
 class DashboardEmptyState extends StatelessWidget {
   const DashboardEmptyState({super.key, required this.onAddFirst});
@@ -13,20 +15,26 @@ class DashboardEmptyState extends StatelessWidget {
 
     return MihuuSurfaceCard(
       margin: const EdgeInsets.symmetric(horizontal: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 36),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircleAvatar(
-            radius: 34,
-            backgroundColor: theme.colorScheme.secondaryContainer,
-            child: Icon(
-              Icons.savings_outlined,
-              size: 32,
-              color: theme.colorScheme.primary,
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: theme.colorScheme.primary.withValues(alpha: 0.11),
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: Icon(
+                LucideIcons.piggyBank,
+                size: 32,
+                color: theme.colorScheme.primary,
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 18),
           Text(
             'Bulan ini masih kosong nih~',
             textAlign: TextAlign.center,
@@ -34,19 +42,23 @@ class DashboardEmptyState extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
-            'Yuk mulai catat pemasukan atau pengeluaran pertamamu biar dompet makin terpantau.',
+            'Catat pemasukan atau pengeluaran pertamamu biar dompet makin terpantau.',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 18),
-          FilledButton.tonalIcon(
+          const SizedBox(height: 22),
+          MihuuButton(
+            label: 'Catat Sekarang',
+            icon: LucideIcons.pencil,
+            variant: MihuuButtonVariant.soft,
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             onPressed: onAddFirst,
-            icon: const Icon(Icons.edit_note_rounded),
-            label: const Text('Catat Sekarang'),
           ),
         ],
       ),

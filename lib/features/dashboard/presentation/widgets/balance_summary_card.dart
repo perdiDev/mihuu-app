@@ -1,10 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/rolling_currency_text.dart';
+import '../../../../core/widgets/safe_currency_text.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 
-class BalanceSummaryCard extends StatelessWidget {
+class BalanceSummaryCard extends ConsumerWidget {
   const BalanceSummaryCard({
     super.key,
     required this.monthLabel,
@@ -19,50 +25,132 @@ class BalanceSummaryCard extends StatelessWidget {
   final int totalExpense;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isHidden = ref.watch(
+      userProfileProvider.select((state) => state.balanceHidden),
+    );
+    final amountFontScale = ref.watch(
+      userProfileProvider.select((state) => state.amountFontScale),
+    );
+    final reduceMotion = ref.watch(
+      userProfileProvider.select((state) => state.reduceMotion),
+    );
+    final totalFlow = totalIncome + totalExpense;
+    final incomeRatio = totalFlow > 0 ? totalIncome / totalFlow : 0.0;
 
     return MihuuBalanceFrame(
+      padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Total Saldo • $monthLabel',
-            style: theme.textTheme.labelLarge?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+          Row(
+            children: [
+              Text(
+                'Saldo Bulan Ini',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  monthLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            CurrencyFormatter.format(balance),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: theme.colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 10),
           Row(
             children: [
               Expanded(
-                child: _MetricPill(
-                  label: 'Pemasukan',
-                  amount: totalIncome,
-                  accentColor: ds.incomeColor,
-                  backgroundColor: ds.incomeSurface,
-                  icon: Icons.south_west_rounded,
-                  radius: (ds.cardRadius * 0.68).clamp(6.0, 20.0),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: MediaQuery(
+                    data: MediaQuery.of(context).copyWith(
+                      textScaler: MediaQuery.textScalerOf(context)
+                          .clamp(minScaleFactor: 0.85, maxScaleFactor: 1.25),
+                    ),
+                    child: RollingBalanceRichText(
+                      balance: balance,
+                      hidden: isHidden,
+                      amountFontScale: amountFontScale,
+                      reduceMotion: reduceMotion,
+                    ),
+                  ),
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
+              MihuuIconButton(
+                icon: isHidden ? LucideIcons.eyeOff : LucideIcons.eye,
+                tooltip: isHidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                size: 36,
+                iconSize: 18,
+                bordered: false,
+                backgroundColor:
+                    theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                color: theme.colorScheme.onSurfaceVariant,
+                onPressed: () => ref
+                    .read(userProfileProvider.notifier)
+                    .toggleBalanceHidden(),
+              ),
+            ],
+          ),
+          if (totalFlow > 0) ...[
+            const SizedBox(height: 18),
+            _CashflowRatioBar(
+              incomeRatio: incomeRatio,
+              incomeColor: ds.incomeColor,
+              expenseColor: ds.expenseColor,
+            ),
+          ],
+          const SizedBox(height: 16),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
               Expanded(
-                child: _MetricPill(
+                child: _FlowStat(
+                  label: 'Pemasukan',
+                  amount: totalIncome,
+                  isIncome: true,
+                  hidden: isHidden,
+                  reduceMotion: reduceMotion,
+                  accentColor: ds.incomeColor,
+                  icon: LucideIcons.arrowDownLeft,
+                ),
+              ),
+              Container(
+                width: 1,
+                height: 36,
+                margin: const EdgeInsets.symmetric(horizontal: 12),
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
+              ),
+              Expanded(
+                child: _FlowStat(
                   label: 'Pengeluaran',
                   amount: totalExpense,
+                  isIncome: false,
+                  hidden: isHidden,
+                  reduceMotion: reduceMotion,
                   accentColor: ds.expenseColor,
-                  backgroundColor: ds.expenseSurface,
-                  icon: Icons.north_east_rounded,
-                  radius: (ds.cardRadius * 0.68).clamp(6.0, 20.0),
+                  icon: LucideIcons.arrowUpRight,
                 ),
               ),
             ],
@@ -73,64 +161,120 @@ class BalanceSummaryCard extends StatelessWidget {
   }
 }
 
-class _MetricPill extends StatelessWidget {
-  const _MetricPill({
+class _CashflowRatioBar extends StatelessWidget {
+  const _CashflowRatioBar({
+    required this.incomeRatio,
+    required this.incomeColor,
+    required this.expenseColor,
+  });
+
+  final double incomeRatio;
+  final Color incomeColor;
+  final Color expenseColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final incomeFlex = (incomeRatio * 100).round().clamp(0, 100);
+    final expenseFlex = 100 - incomeFlex;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: SizedBox(
+        height: 6,
+        child: Row(
+          children: [
+            if (incomeFlex > 0)
+              Expanded(
+                flex: incomeFlex,
+                child: ColoredBox(color: incomeColor),
+              ),
+            if (incomeFlex > 0 && expenseFlex > 0)
+              const SizedBox(width: 3),
+            if (expenseFlex > 0)
+              Expanded(
+                flex: expenseFlex,
+                child: ColoredBox(color: expenseColor.withValues(alpha: 0.85)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FlowStat extends StatelessWidget {
+  const _FlowStat({
     required this.label,
     required this.amount,
+    required this.isIncome,
+    required this.hidden,
+    required this.reduceMotion,
     required this.accentColor,
-    required this.backgroundColor,
     required this.icon,
-    required this.radius,
   });
 
   final String label;
   final int amount;
+  final bool isIncome;
+  final bool hidden;
+  final bool reduceMotion;
   final Color accentColor;
-  final Color backgroundColor;
   final IconData icon;
-  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final sign = isIncome ? '+' : '-';
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: backgroundColor,
-        borderRadius: BorderRadius.circular(radius),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: accentColor),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  CurrencyFormatter.format(amount),
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: accentColor,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-            ),
+    return Row(
+      children: [
+        Container(
+          width: 28,
+          height: 28,
+          decoration: BoxDecoration(
+            color: accentColor.withValues(alpha: 0.14),
+            shape: BoxShape.circle,
           ),
-        ],
-      ),
+          child: Icon(icon, size: 15, color: accentColor),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w500,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              hidden
+                  ? Text(
+                      '$sign ••••',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                      ),
+                    )
+                  : SafeCurrencyText(
+                      CurrencyFormatter.formatSigned(
+                        amount,
+                        isIncome: isIncome,
+                      ),
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: accentColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

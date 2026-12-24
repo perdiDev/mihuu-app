@@ -1,7 +1,12 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/widgets/transaction_list_tile.dart';
+import '../../../transactions/presentation/widgets/transaction_peek_dialog.dart';
 
 class RecentTransactionsSection extends StatelessWidget {
   const RecentTransactionsSection({
@@ -10,24 +15,28 @@ class RecentTransactionsSection extends StatelessWidget {
     required this.onSeeAll,
     required this.onTapTransaction,
     required this.onDeleteTransaction,
+    this.compact = false,
+    this.hideAmount = false,
   });
 
   final List<TransactionEntity> transactions;
   final VoidCallback onSeeAll;
   final ValueChanged<TransactionEntity> onTapTransaction;
   final ValueChanged<TransactionEntity> onDeleteTransaction;
+  final bool compact;
+  final bool hideAmount;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(20, 0, 14, 0),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Transaksi Terakhir',
@@ -35,20 +44,72 @@ class RecentTransactionsSection extends StatelessWidget {
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              TextButton(
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '${transactions.length}',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              MihuuButton(
+                label: 'Lihat Semua',
+                trailingIcon: LucideIcons.chevronRight,
+                variant: MihuuButtonVariant.ghost,
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
                 onPressed: onSeeAll,
-                child: const Text('Lihat Semua'),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        for (final transaction in transactions)
-          TransactionListTile(
-            transaction: transaction,
-            onTap: () => onTapTransaction(transaction),
-            onDelete: () => onDeleteTransaction(transaction),
+        const SizedBox(height: 6),
+        MihuuSurfaceCard(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              for (var i = 0; i < transactions.length; i++) ...[
+                TransactionListTile(
+                  transaction: transactions[i],
+                  onTap: () => onTapTransaction(transactions[i]),
+                  onDelete: () => onDeleteTransaction(transactions[i]),
+                  onLongPress: () => showTransactionPeekDialog(
+                    context,
+                    transaction: transactions[i],
+                    hideAmount: hideAmount,
+                    onEdit: () => onTapTransaction(transactions[i]),
+                  ),
+                  onPreview: () => showTransactionPeekDialog(
+                    context,
+                    transaction: transactions[i],
+                    hideAmount: hideAmount,
+                    onEdit: () => onTapTransaction(transactions[i]),
+                  ),
+                  embedded: true,
+                  compact: compact,
+                  hideAmount: hideAmount,
+                ),
+                if (i < transactions.length - 1)
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    indent: 68,
+                    endIndent: 16,
+                    color: ds.cardBorder.withValues(alpha: 0.48),
+                  ),
+              ],
+            ],
           ),
+        ),
       ],
     );
   }
