@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -20,6 +21,10 @@ class WeeklyReportScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final activeDateFmt = isEn ? DateFormat('d MMM', 'en_US') : _dateFmt;
     final now = DateTime.now();
     final weekStartsOnMonday = ref.watch(
       userProfileProvider.select((s) => s.weekStartsOnMonday),
@@ -42,19 +47,23 @@ class WeeklyReportScreen extends ConsumerWidget {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Rapor Mingguan',
-            subtitle: 'Evaluasi 7 hari terakhir + stempel kucing Mihuu',
+          MihuuHeader(
+            title: isEn ? 'Weekly Report' : 'Rapor Mingguan',
+            subtitle: isEn
+                ? 'Last 7 days review + Mihuu cat stamp'
+                : 'Evaluasi 7 hari terakhir + stempel kucing Mihuu',
             showBack: true,
           ),
           Expanded(
             child: currentMonthAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
+              error: (_, _) => Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Maaf, rapor mingguan belum bisa dimuat.',
+                    isEn
+                        ? 'Sorry, weekly report could not be loaded.'
+                        : 'Maaf, rapor mingguan belum bisa dimuat.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -80,7 +89,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                       child: Column(
                         children: [
                           Text(
-                            '${_dateFmt.format(report.startDate)} – ${_dateFmt.format(report.endDate)}',
+                            '${activeDateFmt.format(report.startDate)} – ${activeDateFmt.format(report.endDate)}',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w700,
@@ -139,7 +148,8 @@ class WeeklyReportScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _StatCard(
-                            label: 'Pengeluaran 7 Hari',
+                            label:
+                                isEn ? '7-Day Expense' : 'Pengeluaran 7 Hari',
                             value: CurrencyFormatter.format(report.totalExpense),
                             color: ds.expenseColor,
                           ),
@@ -147,7 +157,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _StatCard(
-                            label: 'Pemasukan 7 Hari',
+                            label: isEn ? '7-Day Income' : 'Pemasukan 7 Hari',
                             value: CurrencyFormatter.format(report.totalIncome),
                             color: ds.incomeColor,
                           ),
@@ -159,7 +169,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                       children: [
                         Expanded(
                           child: _StatCard(
-                            label: 'Rata-rata / Hari',
+                            label: isEn ? 'Daily Average' : 'Rata-rata / Hari',
                             value: CurrencyFormatter.format(
                               report.dailyAverageExpense,
                             ),
@@ -169,7 +179,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: _StatCard(
-                            label: 'Kategori Terbesar',
+                            label: isEn ? 'Top Category' : 'Kategori Terbesar',
                             value: report.topCategoryName,
                             color: theme.colorScheme.primary,
                           ),
@@ -189,7 +199,9 @@ class WeeklyReportScreen extends ConsumerWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: Text(
-                              '${report.transactionCount} transaksi tercatat · ${report.smallExpenseCount} jajan kecil (≤ Rp50rb).',
+                              isEn
+                                  ? '${report.transactionCount} transactions logged · ${report.smallExpenseCount} small treats (≤ Rp50k).'
+                                  : '${report.transactionCount} transaksi tercatat · ${report.smallExpenseCount} jajan kecil (≤ Rp50rb).',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                               ),
@@ -219,7 +231,9 @@ class WeeklyReportScreen extends ConsumerWidget {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'Tips 1 Menit · ${tip.category}',
+                                    isEn
+                                        ? '1-Min Tip · ${tip.category}'
+                                        : 'Tips 1 Menit · ${tip.category}',
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: theme.colorScheme.primary,
                                       fontWeight: FontWeight.w700,
