@@ -27,15 +27,47 @@ void main() {
         .toList();
 
     expect(allCategories.every((c) => c.isDefault), isTrue);
-    expect(expenses, [
-      'Makan & Minum',
-      'Jajan',
-      'Transport',
-      'Belanja',
-      'Tagihan',
-      'Lainnya',
-    ]);
-    expect(incomes, ['Gaji', 'Bonus', 'Hadiah', 'Lainnya']);
+    expect(
+      allCategories.every((c) => (c.description ?? '').isNotEmpty),
+      isTrue,
+    );
+    expect(expenses.length, 17);
+    expect(incomes.length, 8);
+    expect(
+      expenses,
+      containsAll([
+        'Makan & Minum',
+        'Jajan',
+        'Kopi & Nongkrong',
+        'Transport',
+        'Bensin & Parkir',
+        'Belanja',
+        'Groceries',
+        'Tagihan',
+        'Internet & Pulsa',
+        'Tempat Tinggal',
+        'Kesehatan',
+        'Perawatan Diri',
+        'Hiburan',
+        'Pendidikan',
+        'Hadiah & Donasi',
+        'Liburan & Travel',
+        'Lainnya',
+      ]),
+    );
+    expect(
+      incomes,
+      containsAll([
+        'Gaji',
+        'Bonus',
+        'Freelance',
+        'Usaha & Jualan',
+        'Investasi & Dividen',
+        'Cashback & Refund',
+        'Hadiah',
+        'Lainnya',
+      ]),
+    );
   });
 
   test('seeds 2 default cards (Cash and Tabungan) on first creation',
