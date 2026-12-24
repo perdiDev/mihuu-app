@@ -4,7 +4,9 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:local_auth/local_auth.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 
 enum PrivacyAuditEvent {
   unlockedPin('unlocked_pin', 'Terbuka dengan PIN'),
@@ -244,8 +246,9 @@ class AppLockNotifier extends Notifier<AppLockState> {
       final supported = await _localAuth.isDeviceSupported();
       final canCheck = await _localAuth.canCheckBiometrics;
       if (!supported && !canCheck) return false;
+      final s = AppStrings.of(ref.read(userProfileProvider).language);
       final ok = await _localAuth.authenticate(
-        localizedReason: 'Buka kunci Mihuu untuk melihat catatan keuanganmu',
+        localizedReason: s.appLockBiometricReason,
         biometricOnly: false,
         persistAcrossBackgrounding: true,
       );

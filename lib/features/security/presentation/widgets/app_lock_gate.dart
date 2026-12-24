@@ -5,8 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/app_lock_provider.dart';
 
 class AppLockGate extends ConsumerStatefulWidget {
@@ -84,11 +86,12 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
           _error = null;
         });
       } else if (_pin.length == 6) {
+        final s = AppStrings.of(ref.read(userProfileProvider).language);
         HapticFeedback.heavyImpact();
         ref.read(appLockProvider.notifier).recordFailedPinAttempt();
         setState(() {
           _pin = '';
-          _error = 'PIN salah, coba lagi ya.';
+          _error = s.appLockWrongPin;
         });
       }
     }
@@ -105,6 +108,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   @override
   Widget build(BuildContext context) {
     final lockState = ref.watch(appLockProvider);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
 
     if (lockState.isLocked) {
       if (lockState.biometricEnabled && !_triedBiometric) {
@@ -117,6 +122,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
         pinLength: _pin.length,
         error: _error,
         biometricEnabled: lockState.biometricEnabled,
+        strings: s,
         onDigit: _onDigit,
         onBackspace: _onBackspace,
         onBiometric: () =>
@@ -128,7 +134,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       return Stack(
         children: [
           widget.child,
-          const Positioned.fill(child: _AppSwitcherPrivacyShield()),
+          Positioned.fill(child: _AppSwitcherPrivacyShield(strings: s)),
         ],
       );
     }
@@ -138,7 +144,8 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
 }
 
 class _AppSwitcherPrivacyShield extends StatelessWidget {
-  const _AppSwitcherPrivacyShield();
+  const _AppSwitcherPrivacyShield({required this.strings});
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -176,7 +183,7 @@ class _AppSwitcherPrivacyShield extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Catatanmu aman & tersimpan lokal',
+                  strings.appLockShieldSubtitle,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w500,
@@ -196,6 +203,7 @@ class _PinLockScreen extends StatelessWidget {
     required this.pinLength,
     required this.error,
     required this.biometricEnabled,
+    required this.strings,
     required this.onDigit,
     required this.onBackspace,
     required this.onBiometric,
@@ -204,6 +212,7 @@ class _PinLockScreen extends StatelessWidget {
   final int pinLength;
   final String? error;
   final bool biometricEnabled;
+  final AppStrings strings;
   final ValueChanged<String> onDigit;
   final VoidCallback onBackspace;
   final VoidCallback onBiometric;
@@ -238,14 +247,14 @@ class _PinLockScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Mihuu Terkunci',
+                  strings.appLockTitle,
                   style: theme.textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Masukkan PIN untuk melihat catatanmu',
+                  strings.appLockSubtitle,
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

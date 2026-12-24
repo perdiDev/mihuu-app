@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/app_lock_provider.dart';
 
 class PrivacyLockScreen extends ConsumerStatefulWidget {
@@ -17,7 +19,6 @@ class PrivacyLockScreen extends ConsumerStatefulWidget {
 }
 
 class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
-  static final _timeFormat = DateFormat('d MMM yyyy • HH:mm', 'id_ID');
   final _pinCtrl = TextEditingController();
   String? _error;
 
@@ -28,31 +29,36 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
   }
 
   Future<void> _savePin() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
     final pin = _pinCtrl.text.trim();
     if (!RegExp(r'^\d{4}(\d{2})?$').hasMatch(pin)) {
-      setState(() => _error = 'PIN harus 4 atau 6 digit angka ya.');
+      setState(() => _error = s.privacyPinInvalidError);
       return;
     }
     setState(() => _error = null);
     await ref.read(appLockProvider.notifier).setPin(pin);
     _pinCtrl.clear();
     if (mounted) {
-      showMihuuToast(context, 'Kunci PIN berhasil diaktifkan!');
+      showMihuuToast(context, s.privacyPinSavedToast);
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final lockState = ref.watch(appLockProvider);
+    final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final timeFormat =
+        DateFormat('d MMM yyyy • HH:mm', profile.language.localeCode);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Kunci Privasi',
-            subtitle: 'Lindungi saldo dan catatanmu saat HP dipinjam',
+          MihuuHeader(
+            title: s.privacyLockScreenTitle,
+            subtitle: s.privacyLockScreenSubtitle,
             showBack: true,
           ),
           Expanded(
@@ -76,8 +82,8 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                           const SizedBox(width: 8),
                           Text(
                             lockState.isEnabled
-                                ? 'Kunci PIN Aktif'
-                                : 'Atur PIN Baru',
+                                ? s.privacyPinActiveTitle
+                                : s.privacyPinSetupTitle,
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
@@ -88,9 +94,9 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                       MihuuTextField(
                         controller: _pinCtrl,
                         label: lockState.isEnabled
-                            ? 'Ganti PIN (4 atau 6 digit)'
-                            : 'PIN (4 atau 6 digit)',
-                        hint: 'Mis. 1234',
+                            ? s.privacyPinChangeLabel
+                            : s.privacyPinLabel,
+                        hint: s.privacyPinHint,
                         textCapitalization: TextCapitalization.none,
                       ),
                       if (_error != null) ...[
@@ -104,8 +110,8 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                       const SizedBox(height: 14),
                       MihuuButton(
                         label: lockState.isEnabled
-                            ? 'Simpan PIN Baru'
-                            : 'Aktifkan Kunci PIN',
+                            ? s.privacyPinSaveNewButton
+                            : s.privacyPinEnableButton,
                         icon: LucideIcons.check,
                         expand: true,
                         onPressed: _savePin,
@@ -113,7 +119,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                       if (lockState.isEnabled) ...[
                         const SizedBox(height: 8),
                         MihuuButton(
-                          label: 'Matikan Kunci Privasi',
+                          label: s.privacyLockDisableButton,
                           variant: MihuuButtonVariant.secondary,
                           expand: true,
                           onPressed: () async {
@@ -121,7 +127,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                                 .read(appLockProvider.notifier)
                                 .disableLock();
                             if (context.mounted) {
-                              showMihuuToast(context, 'Kunci privasi dimatikan.');
+                              showMihuuToast(context, s.privacyLockDisabledToast);
                             }
                           },
                         ),
@@ -146,14 +152,14 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Sidik Jari / Biometrik',
+                                s.privacyBiometricTitle,
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Buka Mihuu lebih cepat pakai biometrik perangkat.',
+                                s.privacyBiometricDesc,
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -162,7 +168,9 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                           ),
                         ),
                         MihuuChip(
-                          label: lockState.biometricEnabled ? 'Aktif' : 'Mati',
+                          label: lockState.biometricEnabled
+                              ? s.privacyStatusOn
+                              : s.privacyStatusOff,
                           selected: lockState.biometricEnabled,
                           onTap: () => ref
                               .read(appLockProvider.notifier)
@@ -190,14 +198,14 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Jeda Kunci PIN Pintar',
+                                    s.privacyGracePeriodTitle,
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    'Kapan PIN diminta ulang saat pindah aplikasi sementara (mis. salin dari m-banking).',
+                                    s.privacyGracePeriodDesc,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -214,7 +222,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                           children: [
                             for (final period in AutoLockGracePeriod.values)
                               MihuuChip(
-                                label: period.label,
+                                label: s.privacyGracePeriodLabel(period.name),
                                 selected: lockState.gracePeriod == period,
                                 onTap: () => ref
                                     .read(appLockProvider.notifier)
@@ -242,14 +250,14 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Sensor Otomatis di Recent Apps',
+                              s.privacyShieldTitle,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Tutup pratinjau Mihuu saat berpindah aplikasi.',
+                              s.privacyShieldDesc,
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -258,8 +266,9 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                         ),
                       ),
                       MihuuChip(
-                        label:
-                            lockState.privacyShieldEnabled ? 'Aktif' : 'Mati',
+                        label: lockState.privacyShieldEnabled
+                            ? s.privacyStatusOn
+                            : s.privacyStatusOff,
                         selected: lockState.privacyShieldEnabled,
                         onTap: () => ref
                             .read(appLockProvider.notifier)
@@ -276,7 +285,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Text(
-                        'Log Akses PIN Lokal',
+                        s.privacyAuditLogTitle,
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -291,11 +300,14 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                               .read(appLockProvider.notifier)
                               .clearAuditLog();
                           if (context.mounted) {
-                            showMihuuToast(context, 'Log akses dibersihkan.');
+                            showMihuuToast(
+                              context,
+                              s.privacyAuditLogClearedToast,
+                            );
                           }
                         },
                         child: Text(
-                          'Bersihkan',
+                          s.privacyAuditLogClear,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: ds.expenseColor,
                             fontWeight: FontWeight.w700,
@@ -309,7 +321,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                   MihuuSurfaceCard(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Belum ada riwayat akses PIN. Semua log disimpan 100% lokal di perangkatmu.',
+                      s.privacyAuditLogEmpty,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -332,9 +344,10 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                             ),
                           _AuditLogRow(
                             entry: lockState.auditLog[i],
-                            formattedTime: _timeFormat.format(
+                            formattedTime: timeFormat.format(
                               lockState.auditLog[i].timestampUtc.toLocal(),
                             ),
+                            strings: s,
                           ),
                         ],
                       ],
@@ -353,10 +366,12 @@ class _AuditLogRow extends StatelessWidget {
   const _AuditLogRow({
     required this.entry,
     required this.formattedTime,
+    required this.strings,
   });
 
   final PrivacyAuditEntry entry;
   final String formattedTime;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -391,7 +406,7 @@ class _AuditLogRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  entry.event.label,
+                  strings.privacyAuditEventLabel(entry.event.key),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: isFailed ? ds.expenseColor : null,
