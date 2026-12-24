@@ -1,20 +1,418 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/router/bottom_nav_config.dart';
+import '../../../../core/router/bottom_nav_visibility_provider.dart';
+import '../../../../core/router/shell_retap_provider.dart';
+import '../../../../core/theme/currency_formatter.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/fast_date_scrubber.dart';
+import '../../../../core/widgets/gentle_coach_mark.dart';
+import '../../../../core/widgets/jump_to_today_pill.dart';
+import '../../../../core/widgets/mihuu_error_state.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/month_year_grid_picker.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
+import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_entity.dart';
+import '../../domain/entities/transaction_filter.dart';
+import '../../domain/usecases/outlier_detector.dart';
 import '../providers/transaction_providers.dart';
+import '../widgets/transaction_filter_sheet.dart';
 import '../widgets/transaction_form_sheet.dart';
 import '../widgets/transaction_list_tile.dart';
 
-class TransactionsHistoryScreen extends ConsumerWidget {
-  const TransactionsHistoryScreen({super.key});
+class TransactionsHistoryScreen extends ConsumerStatefulWidget {
+  const TransactionsHistoryScreen({super.key, this.isShellTab = false});
 
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
-  static final _dayHeaderFormat = DateFormat('EEEE, d MMM yyyy', 'id_ID');
+  final bool isShellTab;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TransactionsHistoryScreen> createState() =>
+      _TransactionsHistoryScreenState();
+}
+
+class _TransactionsHistoryScreenState
+    extends ConsumerState<TransactionsHistoryScreen> {
+  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
+  static final _dayHeaderFormat = DateFormat('EEEE, d MMM yyyy', 'id_ID');
+  static final _shortDateFormat = DateFormat('d MMM', 'id_ID');
+
+  late final TextEditingController _searchController;
+  late final ScrollController _scrollController;
+  final Set<int> _selectedIds = <int>{};
+  bool get _isSelectionMode => _selectedIds.isNotEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    final savedFilter = ref.read(historyFilterProvider);
+    final savedOffset =
+        widget.isShellTab ? ref.read(historyScrollOffsetProvider) : 0.0;
+    _searchController = TextEditingController(text: savedFilter.query);
+    _scrollController = ScrollController(initialScrollOffset: savedOffset);
+    if (widget.isShellTab) {
+      _scrollController.addListener(_handleScrollOffset);
+    }
+  }
+
+  void _handleScrollOffset() {
+    if (!_scrollController.hasClients) return;
+    ref.read(historyScrollOffsetProvider.notifier).update(
+      _scrollController.offset,
+    );
+  }
+
+  TransactionFilter get _filter => ref.read(historyFilterProvider);
+
+  void _updateFilter(TransactionFilter next) {
+    ref.read(historyFilterProvider.notifier).setFilter(next);
+  }
+
+  @override
+  void dispose() {
+    if (widget.isShellTab) {
+      _scrollController.removeListener(_handleScrollOffset);
+    }
+    _searchController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollToTop() {
+    if (!_scrollController.hasClients) return;
+    _scrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 380),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _toggleSelection(int txId) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (_selectedIds.contains(txId)) {
+        _selectedIds.remove(txId);
+      } else {
+        _selectedIds.add(txId);
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(_selectedIds.clear);
+  }
+
+  Future<void> _batchDelete(List<TransactionEntity> allTransactions) async {
+    final ids = List<int>.from(_selectedIds);
+    final confirmed = await showMihuuConfirmDialog(
+      context,
+      title: 'Hapus ${ids.length} transaksi?',
+      message: 'Semua catatan terpilih akan dipindahkan ke Tong Sampah 30 hari.',
+      confirmLabel: 'Pindahkan',
+      destructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    final repo = ref.read(transactionRepositoryProvider);
+    for (final id in ids) {
+      await repo.deleteTransaction(id);
+    }
+    _clearSelection();
+    if (!mounted) return;
+    showMihuuToast(
+      context,
+      '${ids.length} transaksi dipindahkan ke Tong Sampah.',
+      actionLabel: 'Batalkan',
+      onAction: () async {
+        for (final id in ids) {
+          await repo.restoreTransaction(id);
+        }
+      },
+    );
+  }
+
+  Future<void> _batchChangeCategory(
+    List<TransactionEntity> allTransactions,
+  ) async {
+    final selected = allTransactions
+        .where((tx) => _selectedIds.contains(tx.id))
+        .toList(growable: false);
+    if (selected.isEmpty) return;
+    final firstType = selected.first.type;
+    final categories =
+        await ref.read(categoriesByTypeProvider(firstType).future);
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<CategoryEntity>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final ds = MihuuDesignSystem.of(sheetCtx);
+        return Container(
+          decoration: BoxDecoration(
+            color: ds.cardBackground,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            20 + MediaQuery.viewPaddingOf(sheetCtx).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Ubah Kategori (${selected.length} transaksi)',
+                style: Theme.of(sheetCtx)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final cat in categories)
+                    MihuuChip(
+                      label: cat.name,
+                      selected: false,
+                      onTap: () => Navigator.of(sheetCtx).pop(cat),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    final repo = ref.read(transactionRepositoryProvider);
+    final previous = {for (final tx in selected) tx.id: tx};
+    for (final tx in selected) {
+      await repo.updateTransaction(
+        id: tx.id,
+        title: tx.title,
+        amount: tx.amount,
+        type: tx.type,
+        categoryId: picked.id,
+        cardId: tx.cardId,
+        occurredAt: tx.occurredAt,
+        note: tx.note,
+        imagePath: tx.imagePath,
+        tag: tx.tag,
+        mood: tx.mood,
+      );
+    }
+    _clearSelection();
+    if (!mounted) return;
+    showMihuuToast(
+      context,
+      '${selected.length} transaksi diubah ke "${picked.name}".',
+      actionLabel: 'Batalkan',
+      onAction: () async {
+        for (final tx in previous.values) {
+          await repo.updateTransaction(
+            id: tx.id,
+            title: tx.title,
+            amount: tx.amount,
+            type: tx.type,
+            categoryId: tx.categoryId,
+            cardId: tx.cardId,
+            occurredAt: tx.occurredAt,
+            note: tx.note,
+            imagePath: tx.imagePath,
+            tag: tx.tag,
+            mood: tx.mood,
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> _batchChangeWallet(
+    List<TransactionEntity> allTransactions,
+  ) async {
+    final selected = allTransactions
+        .where((tx) => _selectedIds.contains(tx.id))
+        .toList(growable: false);
+    if (selected.isEmpty) return;
+    final cards = await ref.read(cardsListProvider.future);
+    if (!mounted || cards.isEmpty) return;
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final ds = MihuuDesignSystem.of(sheetCtx);
+        return Container(
+          decoration: BoxDecoration(
+            color: ds.cardBackground,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            18,
+            20,
+            20 + MediaQuery.viewPaddingOf(sheetCtx).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Pindah Dompet (${selected.length} transaksi)',
+                style: Theme.of(sheetCtx)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final card in cards)
+                    MihuuChip(
+                      label: card.name,
+                      selected: false,
+                      onTap: () => Navigator.of(sheetCtx).pop(card.id),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (picked == null || !mounted) return;
+    final repo = ref.read(transactionRepositoryProvider);
+    for (final tx in selected) {
+      await repo.updateTransaction(
+        id: tx.id,
+        title: tx.title,
+        amount: tx.amount,
+        type: tx.type,
+        categoryId: tx.categoryId,
+        cardId: picked,
+        occurredAt: tx.occurredAt,
+        note: tx.note,
+        imagePath: tx.imagePath,
+        tag: tx.tag,
+        mood: tx.mood,
+      );
+    }
+    _clearSelection();
+    if (!mounted) return;
+    showMihuuToast(
+      context,
+      '${selected.length} transaksi dipindahkan dompetnya.',
+    );
+  }
+
+  Future<void> _batchSetTag(List<TransactionEntity> allTransactions) async {
+    final selected = allTransactions
+        .where((tx) => _selectedIds.contains(tx.id))
+        .toList(growable: false);
+    if (selected.isEmpty) return;
+    final tagCtrl = TextEditingController();
+    final tag = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final ds = MihuuDesignSystem.of(sheetCtx);
+        final bottom = MediaQuery.viewInsetsOf(sheetCtx).bottom;
+        return Container(
+          decoration: BoxDecoration(
+            color: ds.cardBackground,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Pasang Tag (${selected.length} transaksi)',
+                style: Theme.of(sheetCtx)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 12),
+              MihuuTextField(
+                controller: tagCtrl,
+                label: 'Tag',
+                hint: 'Mis. #liburan',
+              ),
+              const SizedBox(height: 14),
+              MihuuButton(
+                label: 'Terapkan Tag',
+                expand: true,
+                onPressed: () =>
+                    Navigator.of(sheetCtx).pop(tagCtrl.text.trim()),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    if (tag == null || tag.isEmpty || !mounted) return;
+    final repo = ref.read(transactionRepositoryProvider);
+    for (final tx in selected) {
+      await repo.updateTransaction(
+        id: tx.id,
+        title: tx.title,
+        amount: tx.amount,
+        type: tx.type,
+        categoryId: tx.categoryId,
+        cardId: tx.cardId,
+        occurredAt: tx.occurredAt,
+        note: tx.note,
+        imagePath: tx.imagePath,
+        tag: tag,
+        mood: tx.mood,
+      );
+    }
+    _clearSelection();
+    if (!mounted) return;
+    showMihuuToast(
+      context,
+      'Tag "$tag" dipasang ke ${selected.length} transaksi.',
+    );
+  }
+
+  Future<void> _openFilterSheet() async {
+    final result = await showTransactionFilterSheet(
+      context,
+      initialFilter: _filter,
+    );
+    if (result != null && mounted) {
+      _updateFilter(result);
+    }
+  }
+
+  void _clearAllFilters() {
+    _searchController.clear();
+    ref.read(historyFilterProvider.notifier).clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final activeFilter = ref.watch(historyFilterProvider);
+    if (_searchController.text != activeFilter.query) {
+      _searchController.value = TextEditingValue(
+        text: activeFilter.query,
+        selection: TextSelection.collapsed(offset: activeFilter.query.length),
+      );
+    }
     final selectedMonth = ref.watch(selectedMonthProvider);
     final transactionsAsync = ref.watch(
       monthlyTransactionsProvider(
@@ -22,54 +420,485 @@ class TransactionsHistoryScreen extends ConsumerWidget {
         month: selectedMonth.month,
       ),
     );
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Riwayat')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => showTransactionFormSheet(context),
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Catat'),
+    final yearTxAsync = ref.watch(
+      transactionsInRangeProvider(
+        start: DateTime(selectedMonth.year - 1, 1, 1),
+        end: DateTime(selectedMonth.year + 2, 1, 1),
       ),
-      body: Column(
+    );
+    final monthsWithData = <String>{
+      for (final tx in yearTxAsync.value ?? const [])
+        '${tx.occurredAt.year}-${tx.occurredAt.month.toString().padLeft(2, '0')}',
+    };
+    final compactDensity = ref.watch(
+      userProfileProvider.select((s) => s.compactDensity),
+    );
+    final balanceHidden = ref.watch(
+      userProfileProvider.select((s) => s.balanceHidden),
+    );
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+
+    final fabBottomOffset = widget.isShellTab
+        ? MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4
+        : MediaQuery.viewPaddingOf(context).bottom + 12;
+    final now = DateTime.now();
+    final isCurrentMonth =
+        selectedMonth.year == now.year && selectedMonth.month == now.month;
+
+    if (widget.isShellTab) {
+      ref.listen(shellTabRetapProvider, (_, next) {
+        if (next.tabId == BottomNavTabId.riwayat) {
+          _scrollToTop();
+        }
+      });
+    }
+
+    return MihuuThemedScaffold(
+      floatingActionButton: _isSelectionMode
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
+              child: MihuuFab(
+                icon: LucideIcons.plus,
+                tooltip: 'Catat',
+                onPressed: () => showTransactionFormSheet(context),
+              ),
+            ),
+      body: Stack(
         children: [
-          _MonthFilterBar(
-            label: _monthFormat.format(selectedMonth),
-            onPrevious: () =>
-                ref.read(selectedMonthProvider.notifier).previousMonth(),
-            onNext: () => ref.read(selectedMonthProvider.notifier).nextMonth(),
+          Column(
+        children: [
+          if (_isSelectionMode)
+            MihuuHeader(
+              title: '${_selectedIds.length} dipilih',
+              subtitle: 'Pilih aksi untuk edit massal',
+              showBack: false,
+              trailing: MihuuButton(
+                label: 'Batal',
+                variant: MihuuButtonVariant.soft,
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onPressed: _clearSelection,
+              ),
+            )
+          else
+            GestureDetector(
+              onTap: _scrollToTop,
+              child: MihuuHeader(
+                title: 'Riwayat',
+                subtitle: 'Semua catatan transaksimu',
+                showBack: !widget.isShellTab,
+              ),
+            ),
+          if (_isSelectionMode && transactionsAsync.hasValue)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  MihuuButton(
+                    label: 'Kategori',
+                    icon: LucideIcons.tag,
+                    variant: MihuuButtonVariant.secondary,
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    onPressed: () =>
+                        _batchChangeCategory(transactionsAsync.value ?? const []),
+                  ),
+                  MihuuButton(
+                    label: 'Dompet',
+                    icon: LucideIcons.wallet,
+                    variant: MihuuButtonVariant.secondary,
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    onPressed: () =>
+                        _batchChangeWallet(transactionsAsync.value ?? const []),
+                  ),
+                  MihuuButton(
+                    label: 'Tag',
+                    icon: LucideIcons.hash,
+                    variant: MihuuButtonVariant.secondary,
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    onPressed: () =>
+                        _batchSetTag(transactionsAsync.value ?? const []),
+                  ),
+                  MihuuButton(
+                    label: 'Hapus',
+                    icon: LucideIcons.trash2,
+                    variant: MihuuButtonVariant.danger,
+                    height: 38,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    onPressed: () =>
+                        _batchDelete(transactionsAsync.value ?? const []),
+                  ),
+                ],
+              ),
+            )
+          else ...[
+            _MonthFilterBar(
+              label: _monthFormat.format(selectedMonth),
+              onTapLabel: () async {
+                final picked = await showMonthYearGridPicker(
+                  context,
+                  initialMonth: selectedMonth,
+                  monthsWithData: monthsWithData,
+                );
+                if (picked != null) {
+                  ref.read(selectedMonthProvider.notifier).setMonth(picked);
+                }
+              },
+              onPrevious: () {
+                HapticFeedback.selectionClick();
+                ref.read(selectedMonthProvider.notifier).previousMonth();
+              },
+              onNext: () {
+                HapticFeedback.selectionClick();
+                ref.read(selectedMonthProvider.notifier).nextMonth();
+              },
+            ),
+            const GentleCoachMark(
+              markKey: 'history_batch_and_swipe',
+              icon: LucideIcons.listChecks,
+              message:
+                  'Tip: Tekan lama transaksi untuk edit massal, geser untuk duplikasi, atau ketuk bulan untuk lompat cepat!',
+              margin: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Container(
+                    height: 44,
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    decoration: BoxDecoration(
+                      color: ds.cardBackground,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: ds.cardBorder.withValues(alpha: 0.72),
+                        width: ds.borderWidth,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.search,
+                          size: 17,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: TextField(
+                            controller: _searchController,
+                            onChanged: (value) => ref
+                                .read(historyFilterProvider.notifier)
+                                .setQuery(value),
+                            style: theme.textTheme.bodyMedium,
+                            decoration: InputDecoration(
+                              hintText: 'Cari judul, catatan, tag...',
+                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant
+                                    .withValues(alpha: 0.65),
+                              ),
+                              isDense: true,
+                              border: InputBorder.none,
+                              enabledBorder: InputBorder.none,
+                              focusedBorder: InputBorder.none,
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
+                        ),
+                        if (activeFilter.query.isNotEmpty)
+                          MihuuPressable(
+                            onTap: () {
+                              _searchController.clear();
+                              ref
+                                  .read(historyFilterProvider.notifier)
+                                  .setQuery('');
+                            },
+                            child: Icon(
+                              LucideIcons.x,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    MihuuIconButton(
+                      icon: LucideIcons.slidersHorizontal,
+                      tooltip: 'Filter lanjutan',
+                      size: 44,
+                      iconSize: 18,
+                      color: activeFilter.activeFilterCount > 0
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurface,
+                      onPressed: _openFilterSheet,
+                    ),
+                    if (activeFilter.activeFilterCount > 0)
+                      Positioned(
+                        top: -3,
+                        right: -3,
+                        child: Container(
+                          width: 18,
+                          height: 18,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Text(
+                            '${activeFilter.activeFilterCount}',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              fontSize: 10,
+                              color: ds.onPrimarySafe,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
+          if (activeFilter.activeFilterCount > 0)
+            SizedBox(
+              height: 36,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                children: [
+                  if (activeFilter.type != null) ...[
+                    MihuuChip(
+                      label: activeFilter.type == TransactionKind.income
+                          ? 'Pemasukan ×'
+                          : 'Pengeluaran ×',
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(clearType: true),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (activeFilter.categoryId != null) ...[
+                    MihuuChip(
+                      label: 'Kategori aktif ×',
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(clearCategoryId: true),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (activeFilter.cardId != null) ...[
+                    MihuuChip(
+                      label: 'Dompet aktif ×',
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(clearCardId: true),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (activeFilter.hasDateRange) ...[
+                    MihuuChip(
+                      label:
+                          '${activeFilter.startDate != null ? _shortDateFormat.format(activeFilter.startDate!) : '...'} – ${activeFilter.endDate != null ? _shortDateFormat.format(activeFilter.endDate!) : '...'} ×',
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(
+                          clearStartDate: true,
+                          clearEndDate: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (activeFilter.minAmount != null ||
+                      activeFilter.maxAmount != null) ...[
+                    MihuuChip(
+                      label: 'Nominal ×',
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(
+                          clearMinAmount: true,
+                          clearMaxAmount: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  MihuuChip(
+                    label: 'Reset semua',
+                    selected: false,
+                    onTap: _clearAllFilters,
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: transactionsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
-              error: (_, _) => const _EmptyOrErrorView(
-                icon: Icons.error_outline_rounded,
-                title: 'Wah, data belum bisa dimuat',
-                subtitle: 'Coba buka ulang halaman ini sebentar lagi ya.',
+              loading: () => const Center(child: MihuuLoader()),
+              error: (error, stackTrace) => MihuuErrorState(
+                message: 'Wah, data belum bisa dimuat.',
+                error: error,
+                stackTrace: stackTrace,
+                contextLabel: 'while loading transaction history',
+                onRetry: () {
+                  ref.invalidate(
+                    monthlyTransactionsProvider(
+                      year: selectedMonth.year,
+                      month: selectedMonth.month,
+                    ),
+                  );
+                },
               ),
-              data: (transactions) {
-                if (transactions.isEmpty) {
-                  return const _EmptyOrErrorView(
-                    icon: Icons.receipt_long_outlined,
+              data: (allTransactions) {
+                if (allTransactions.isEmpty) {
+                  return _EmptyOrErrorView(
+                    icon: LucideIcons.receipt,
                     title: 'Belum ada catatan bulan ini',
                     subtitle: 'Tekan tombol Catat untuk mulai mencatat ya.',
+                    actionLabel: 'Catat Transaksi',
+                    onAction: () => showTransactionFormSheet(context),
+                  );
+                }
+                final transactions = activeFilter.apply(allTransactions);
+                if (transactions.isEmpty) {
+                  return _EmptyOrErrorView(
+                    icon: LucideIcons.searchX,
+                    title: 'Tidak ada hasil yang cocok',
+                    subtitle: 'Coba ubah kata kunci atau filter yang dipilih ya.',
+                    actionLabel: 'Reset Filter',
+                    onAction: _clearAllFilters,
                   );
                 }
                 final grouped = _groupByDate(transactions);
-                return ListView.builder(
-                  padding: const EdgeInsets.only(bottom: 96),
-                  itemCount: grouped.length,
-                  itemBuilder: (context, index) {
-                    final entry = grouped[index];
-                    return _DateGroupSection(
-                      headerLabel: _dayHeaderFormat.format(entry.date),
-                      transactions: entry.items,
-                      onEdit: (tx) =>
-                          showTransactionFormSheet(context, existing: tx),
-                      onDelete: (tx) => _confirmAndDelete(context, ref, tx),
-                    );
-                  },
+                final outlierIds =
+                    OutlierDetector.findOutlierIds(allTransactions);
+                var monthIncome = 0;
+                var monthExpense = 0;
+                for (final tx in transactions) {
+                  if (tx.type == TransactionKind.income) {
+                    monthIncome += tx.amount;
+                  } else {
+                    monthExpense += tx.amount;
+                  }
+                }
+                final scrubberLabels = [
+                  for (final entry in grouped)
+                    _shortDateFormat.format(entry.date),
+                ];
+                return MihuuHideOnScrollListener(
+                  child: FastDateScrubber(
+                    controller: _scrollController,
+                    dateLabels: scrubberLabels,
+                    itemCount: transactions.length,
+                    child: CustomScrollView(
+                  key: const PageStorageKey<String>('transactions_history_scroll'),
+                  controller: _scrollController,
+                  slivers: [
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: GestureDetector(
+                          onHorizontalDragEnd: (details) {
+                            final vx = details.primaryVelocity ?? 0;
+                            if (vx < -220) {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(selectedMonthProvider.notifier)
+                                  .nextMonth();
+                            } else if (vx > 220) {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(selectedMonthProvider.notifier)
+                                  .previousMonth();
+                            }
+                          },
+                          child: _MonthlySummaryStrip(
+                            totalIncome: monthIncome,
+                            totalExpense: monthExpense,
+                            count: transactions.length,
+                            hideAmount: balanceHidden,
+                          ),
+                        ),
+                      ),
+                    ),
+                    for (final entry in grouped)
+                      SliverMainAxisGroup(
+                        slivers: [
+                          SliverPersistentHeader(
+                            pinned: true,
+                            delegate: _StickyDateHeaderDelegate(
+                              headerLabel: _dayHeaderFormat.format(entry.date),
+                              transactions: entry.items,
+                              hideAmount: balanceHidden,
+                              backgroundColor: theme.scaffoldBackgroundColor,
+                              incomeColor: ds.incomeColor,
+                              expenseColor: ds.expenseColor,
+                              textColor: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: _DateGroupItemsCard(
+                              transactions: entry.items,
+                              outlierIds: outlierIds,
+                              compact: compactDensity,
+                              hideAmount: balanceHidden,
+                              selectionMode: _isSelectionMode,
+                              selectedIds: _selectedIds,
+                              onLongPress: (tx) => _toggleSelection(tx.id),
+                              onEdit: (tx) => _isSelectionMode
+                                  ? _toggleSelection(tx.id)
+                                  : showTransactionFormSheet(
+                                      context,
+                                      existing: tx,
+                                    ),
+                              onDelete: (tx) =>
+                                  _confirmAndDelete(context, ref, tx),
+                              onDuplicate: (tx) =>
+                                  _duplicateToToday(context, ref, tx),
+                            ),
+                          ),
+                        ],
+                      ),
+                    const SliverPadding(
+                      padding: EdgeInsets.only(bottom: 176),
+                    ),
+                  ],
+                ),
+                  ),
                 );
               },
+            ),
+          ),
+        ],
+          ),
+          Positioned(
+            bottom: fabBottomOffset + 6,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: JumpToTodayPill(
+                visible: !isCurrentMonth && !_isSelectionMode,
+                onTap: () {
+                  ref
+                      .read(selectedMonthProvider.notifier)
+                      .setMonth(DateTime(now.year, now.month));
+                  _scrollToTop();
+                },
+              ),
             ),
           ),
         ],
@@ -91,54 +920,53 @@ class TransactionsHistoryScreen extends ConsumerWidget {
     return [for (final day in sortedDays) _DateGroup(day, map[day]!)];
   }
 
+  Future<void> _duplicateToToday(
+    BuildContext context,
+    WidgetRef ref,
+    TransactionEntity tx,
+  ) async {
+    final repo = ref.read(transactionRepositoryProvider);
+    await repo.saveTransaction(
+      title: tx.title,
+      amount: tx.amount,
+      type: tx.type,
+      categoryId: tx.categoryId,
+      cardId: tx.cardId,
+      occurredAt: DateTime.now().toUtc(),
+      note: tx.note,
+      tag: tx.tag,
+      mood: tx.mood,
+    );
+    if (!context.mounted) return;
+    showMihuuToast(
+      context,
+      '"${tx.title}" diduplikasi ke hari ini!',
+    );
+  }
+
   Future<void> _confirmAndDelete(
     BuildContext context,
     WidgetRef ref,
     TransactionEntity tx,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus transaksi?'),
-        content: Text('Catatan "${tx.title}" akan dihapus dari riwayat.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Batal'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Hapus'),
-          ),
-        ],
-      ),
+    final confirmed = await showMihuuConfirmDialog(
+      context,
+      title: 'Pindahkan ke Tong Sampah?',
+      message:
+          'Catatan "${tx.title}" akan disimpan di Baru Dihapus selama 30 hari dan bisa dipulihkan kapan saja.',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
 
     final repo = ref.read(transactionRepositoryProvider);
     await repo.deleteTransaction(tx.id);
 
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('"${tx.title}" dihapus.'),
-          action: SnackBarAction(
-            label: 'Urungkan',
-            onPressed: () {
-              repo.saveTransaction(
-                title: tx.title,
-                amount: tx.amount,
-                type: tx.type,
-                categoryId: tx.categoryId,
-                occurredAt: tx.occurredAt,
-                note: tx.note,
-              );
-            },
-          ),
-        ),
-      );
+    showMihuuToast(
+      context,
+      '"${tx.title}" dipindahkan ke Tong Sampah.',
+      actionLabel: 'Batalkan',
+      onAction: () => repo.restoreTransaction(tx.id),
+    );
   }
 }
 
@@ -152,37 +980,157 @@ class _DateGroup {
 class _MonthFilterBar extends StatelessWidget {
   const _MonthFilterBar({
     required this.label,
+    required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
   });
 
   final String label;
+  final VoidCallback onTapLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          IconButton(
-            tooltip: 'Bulan sebelumnya',
-            onPressed: onPrevious,
-            icon: const Icon(Icons.chevron_left_rounded),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: ds.cardBackground,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: ds.cardBorder.withValues(alpha: 0.72),
+              width: ds.borderWidth,
+            ),
+            boxShadow: ds.shadowStyle == MihuuShadowStyle.hardOffset
+                ? ds.cardShadows
+                : [
+                    BoxShadow(
+                      color: ds.shadowColor.withValues(
+                        alpha: ds.shadowColor.a * 0.45,
+                      ),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
           ),
-          Text(
-            label,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MihuuIconButton(
+                tooltip: 'Bulan sebelumnya',
+                icon: LucideIcons.chevronLeft,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onPrevious,
+              ),
+              MihuuPressable(
+                onTap: onTapLabel,
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        LucideIcons.chevronDown,
+                        size: 14,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              MihuuIconButton(
+                tooltip: 'Bulan berikutnya',
+                icon: LucideIcons.chevronRight,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onNext,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MonthlySummaryStrip extends StatelessWidget {
+  const _MonthlySummaryStrip({
+    required this.totalIncome,
+    required this.totalExpense,
+    required this.count,
+    this.hideAmount = false,
+  });
+
+  final int totalIncome;
+  final int totalExpense;
+  final int count;
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+
+    return MihuuSurfaceCard(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(
+        children: [
+          Expanded(
+            child: _SummaryColumn(
+              label: 'Masuk',
+              amount: totalIncome,
+              color: ds.incomeColor,
+              hideAmount: hideAmount,
             ),
           ),
-          IconButton(
-            tooltip: 'Bulan berikutnya',
-            onPressed: onNext,
-            icon: const Icon(Icons.chevron_right_rounded),
+          Container(
+            width: 1,
+            height: 28,
+            color: ds.cardBorder.withValues(alpha: 0.6),
+          ),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: _SummaryColumn(
+                label: 'Keluar',
+                amount: totalExpense,
+                color: ds.expenseColor,
+                hideAmount: hideAmount,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+            decoration: BoxDecoration(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              '$count cat.',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
         ],
       ),
@@ -190,18 +1138,18 @@ class _MonthFilterBar extends StatelessWidget {
   }
 }
 
-class _DateGroupSection extends StatelessWidget {
-  const _DateGroupSection({
-    required this.headerLabel,
-    required this.transactions,
-    required this.onEdit,
-    required this.onDelete,
+class _SummaryColumn extends StatelessWidget {
+  const _SummaryColumn({
+    required this.label,
+    required this.amount,
+    required this.color,
+    this.hideAmount = false,
   });
 
-  final String headerLabel;
-  final List<TransactionEntity> transactions;
-  final ValueChanged<TransactionEntity> onEdit;
-  final ValueChanged<TransactionEntity> onDelete;
+  final String label;
+  final int amount;
+  final Color color;
+  final bool hideAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -209,23 +1157,194 @@ class _DateGroupSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
-          child: Text(
-            headerLabel,
-            style: theme.textTheme.labelMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            fontWeight: FontWeight.w500,
           ),
         ),
-        for (final tx in transactions)
-          TransactionListTile(
-            transaction: tx,
-            onTap: () => onEdit(tx),
-            onDelete: () => onDelete(tx),
+        const SizedBox(height: 1),
+        Text(
+          hideAmount ? 'Rp ••••' : CurrencyFormatter.format(amount),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.titleSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
+        ),
       ],
+    );
+  }
+}
+
+class _StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
+  const _StickyDateHeaderDelegate({
+    required this.headerLabel,
+    required this.transactions,
+    required this.hideAmount,
+    required this.backgroundColor,
+    required this.incomeColor,
+    required this.expenseColor,
+    required this.textColor,
+  });
+
+  final String headerLabel;
+  final List<TransactionEntity> transactions;
+  final bool hideAmount;
+  final Color backgroundColor;
+  final Color incomeColor;
+  final Color expenseColor;
+  final Color textColor;
+
+  @override
+  double get minExtent => 40;
+
+  @override
+  double get maxExtent => 40;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final theme = Theme.of(context);
+    var dayNet = 0;
+    for (final tx in transactions) {
+      dayNet += tx.type == TransactionKind.income ? tx.amount : -tx.amount;
+    }
+
+    return Container(
+      height: 40,
+      color: backgroundColor.withValues(alpha: overlapsContent ? 0.96 : 0.92),
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              headerLabel,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: textColor,
+              ),
+            ),
+          ),
+          Text(
+            hideAmount
+                ? 'Rp ••••'
+                : CurrencyFormatter.formatSigned(
+                    dayNet.abs(),
+                    isIncome: dayNet >= 0,
+                  ),
+            style: theme.textTheme.labelMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: dayNet >= 0 ? incomeColor : expenseColor,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _StickyDateHeaderDelegate oldDelegate) {
+    return headerLabel != oldDelegate.headerLabel ||
+        hideAmount != oldDelegate.hideAmount ||
+        transactions.length != oldDelegate.transactions.length;
+  }
+}
+
+class _DateGroupItemsCard extends StatelessWidget {
+  const _DateGroupItemsCard({
+    required this.transactions,
+    required this.outlierIds,
+    required this.onEdit,
+    required this.onDelete,
+    this.onDuplicate,
+    this.onLongPress,
+    this.selectionMode = false,
+    this.selectedIds = const {},
+    this.compact = false,
+    this.hideAmount = false,
+  });
+
+  final List<TransactionEntity> transactions;
+  final Set<int> outlierIds;
+  final ValueChanged<TransactionEntity> onEdit;
+  final ValueChanged<TransactionEntity> onDelete;
+  final ValueChanged<TransactionEntity>? onDuplicate;
+  final ValueChanged<TransactionEntity>? onLongPress;
+  final bool selectionMode;
+  final Set<int> selectedIds;
+  final bool compact;
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: MihuuSurfaceCard(
+        margin: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (var i = 0; i < transactions.length; i++) ...[
+              Row(
+                children: [
+                  if (selectionMode)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 12),
+                      child: Icon(
+                        selectedIds.contains(transactions[i].id)
+                            ? LucideIcons.circleCheck
+                            : LucideIcons.circle,
+                        size: 20,
+                        color: selectedIds.contains(transactions[i].id)
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurfaceVariant
+                                .withValues(alpha: 0.5),
+                      ),
+                    ),
+                  Expanded(
+                    child: TransactionListTile(
+                      transaction: transactions[i],
+                      isOutlier: outlierIds.contains(transactions[i].id),
+                      onTap: () => onEdit(transactions[i]),
+                      onLongPress: onLongPress == null
+                          ? null
+                          : () => onLongPress!(transactions[i]),
+                      onDelete: () => onDelete(transactions[i]),
+                      onDuplicate: onDuplicate == null || selectionMode
+                          ? null
+                          : () => onDuplicate!(transactions[i]),
+                      embedded: true,
+                      compact: compact,
+                      hideAmount: hideAmount,
+                    ),
+                  ),
+                ],
+              ),
+              if (i < transactions.length - 1)
+                Divider(
+                  height: 1,
+                  thickness: 1,
+                  indent: 72,
+                  endIndent: 16,
+                  color: ds.cardBorder.withValues(alpha: 0.45),
+                ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -235,32 +1354,45 @@ class _EmptyOrErrorView extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
+    this.actionLabel,
+    this.onAction,
   });
 
   final IconData icon;
   final String title;
   final String subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
+      child: MihuuSurfaceCard(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              icon,
-              size: 48,
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.11),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                icon,
+                size: 30,
+                color: theme.colorScheme.primary,
+              ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
@@ -271,6 +1403,16 @@ class _EmptyOrErrorView extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 20),
+              MihuuButton(
+                label: actionLabel!,
+                icon: LucideIcons.plus,
+                variant: MihuuButtonVariant.soft,
+                height: 44,
+                onPressed: onAction,
+              ),
+            ],
           ],
         ),
       ),

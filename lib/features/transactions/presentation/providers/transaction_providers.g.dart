@@ -57,6 +57,55 @@ final class TransactionRepositoryProvider
 String _$transactionRepositoryHash() =>
     r'64a4c540cf321bf02b5084b7e6b47e4c0b202820';
 
+@ProviderFor(transactionImageDataSource)
+final transactionImageDataSourceProvider =
+    TransactionImageDataSourceProvider._();
+
+final class TransactionImageDataSourceProvider
+    extends
+        $FunctionalProvider<
+          TransactionImageDataSource,
+          TransactionImageDataSource,
+          TransactionImageDataSource
+        >
+    with $Provider<TransactionImageDataSource> {
+  TransactionImageDataSourceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'transactionImageDataSourceProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$transactionImageDataSourceHash();
+
+  @$internal
+  @override
+  $ProviderElement<TransactionImageDataSource> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  TransactionImageDataSource create(Ref ref) {
+    return transactionImageDataSource(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(TransactionImageDataSource value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<TransactionImageDataSource>(value),
+    );
+  }
+}
+
+String _$transactionImageDataSourceHash() =>
+    r'd1a791815a0c81a3115fae68a57becc6655e1c73';
+
 @ProviderFor(saveTransactionUseCase)
 final saveTransactionUseCaseProvider = SaveTransactionUseCaseProvider._();
 
@@ -137,7 +186,7 @@ final class SelectedMonthProvider
   }
 }
 
-String _$selectedMonthHash() => r'0a121827b867289ff5357d34620bcfb228ab64d1';
+String _$selectedMonthHash() => r'f8dc1170ed72a47b362d723c58b162f33b1fe03f';
 
 abstract class _$SelectedMonth extends $Notifier<DateTime> {
   DateTime build();
@@ -321,4 +370,237 @@ final class CategoriesByTypeFamily extends $Family
 
   @override
   String toString() => r'categoriesByTypeProvider';
+}
+
+@ProviderFor(trashTransactions)
+final trashTransactionsProvider = TrashTransactionsProvider._();
+
+final class TrashTransactionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TransactionEntity>>,
+          List<TransactionEntity>,
+          Stream<List<TransactionEntity>>
+        >
+    with
+        $FutureModifier<List<TransactionEntity>>,
+        $StreamProvider<List<TransactionEntity>> {
+  TrashTransactionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'trashTransactionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$trashTransactionsHash();
+
+  @$internal
+  @override
+  $StreamProviderElement<List<TransactionEntity>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<TransactionEntity>> create(Ref ref) {
+    return trashTransactions(ref);
+  }
+}
+
+String _$trashTransactionsHash() => r'5448806060090a8af13b2c59aa5e1958c10bf1a7';
+
+@ProviderFor(transactionsInRange)
+final transactionsInRangeProvider = TransactionsInRangeFamily._();
+
+final class TransactionsInRangeProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TransactionEntity>>,
+          List<TransactionEntity>,
+          Stream<List<TransactionEntity>>
+        >
+    with
+        $FutureModifier<List<TransactionEntity>>,
+        $StreamProvider<List<TransactionEntity>> {
+  TransactionsInRangeProvider._({
+    required TransactionsInRangeFamily super.from,
+    required ({DateTime start, DateTime end}) super.argument,
+  }) : super(
+         retry: null,
+         name: r'transactionsInRangeProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$transactionsInRangeHash();
+
+  @override
+  String toString() {
+    return r'transactionsInRangeProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<List<TransactionEntity>> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<List<TransactionEntity>> create(Ref ref) {
+    final argument = this.argument as ({DateTime start, DateTime end});
+    return transactionsInRange(ref, start: argument.start, end: argument.end);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TransactionsInRangeProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$transactionsInRangeHash() =>
+    r'7da7784f614cc01e8d4d2db1799e0ab13568b115';
+
+final class TransactionsInRangeFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          Stream<List<TransactionEntity>>,
+          ({DateTime start, DateTime end})
+        > {
+  TransactionsInRangeFamily._()
+    : super(
+        retry: null,
+        name: r'transactionsInRangeProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  TransactionsInRangeProvider call({
+    required DateTime start,
+    required DateTime end,
+  }) => TransactionsInRangeProvider._(
+    argument: (start: start, end: end),
+    from: this,
+  );
+
+  @override
+  String toString() => r'transactionsInRangeProvider';
+}
+
+@ProviderFor(HistoryFilter)
+final historyFilterProvider = HistoryFilterProvider._();
+
+final class HistoryFilterProvider
+    extends $NotifierProvider<HistoryFilter, TransactionFilter> {
+  HistoryFilterProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'historyFilterProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$historyFilterHash();
+
+  @$internal
+  @override
+  HistoryFilter create() => HistoryFilter();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(TransactionFilter value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<TransactionFilter>(value),
+    );
+  }
+}
+
+String _$historyFilterHash() => r'f015919a1bad8926f45f4d78e96654fc51686c6d';
+
+abstract class _$HistoryFilter extends $Notifier<TransactionFilter> {
+  TransactionFilter build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<TransactionFilter, TransactionFilter>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<TransactionFilter, TransactionFilter>,
+              TransactionFilter,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(HistoryScrollOffset)
+final historyScrollOffsetProvider = HistoryScrollOffsetProvider._();
+
+final class HistoryScrollOffsetProvider
+    extends $NotifierProvider<HistoryScrollOffset, double> {
+  HistoryScrollOffsetProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'historyScrollOffsetProvider',
+        isAutoDispose: false,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$historyScrollOffsetHash();
+
+  @$internal
+  @override
+  HistoryScrollOffset create() => HistoryScrollOffset();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(double value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<double>(value),
+    );
+  }
+}
+
+String _$historyScrollOffsetHash() =>
+    r'56ff9e9f236491fc6b31723da1e57d1912b397dc';
+
+abstract class _$HistoryScrollOffset extends $Notifier<double> {
+  double build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<double, double>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<double, double>,
+              double,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
 }
