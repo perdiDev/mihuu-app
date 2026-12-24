@@ -70,6 +70,45 @@ class _TransactionFilterSheetState
     return int.tryParse(digits);
   }
 
+  void _applyDaysPreset(int days) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = today.subtract(Duration(days: days - 1));
+    setState(() {
+      _startDate = start;
+      _endDate = today;
+    });
+  }
+
+  bool _isPresetSelected(int days) {
+    if (_startDate == null || _endDate == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final start = today.subtract(Duration(days: days - 1));
+    return _sameDay(_startDate!, start) && _sameDay(_endDate!, today);
+  }
+
+  void _applyLastMonthPreset() {
+    final now = DateTime.now();
+    final first = DateTime(now.year, now.month - 1, 1);
+    final last = DateTime(now.year, now.month, 0);
+    setState(() {
+      _startDate = first;
+      _endDate = last;
+    });
+  }
+
+  bool _isLastMonthSelected() {
+    if (_startDate == null || _endDate == null) return false;
+    final now = DateTime.now();
+    final first = DateTime(now.year, now.month - 1, 1);
+    final last = DateTime(now.year, now.month, 0);
+    return _sameDay(_startDate!, first) && _sameDay(_endDate!, last);
+  }
+
+  bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
   Future<void> _pickDateRange() async {
     final now = DateTime.now();
     final initialRange = (_startDate != null && _endDate != null)
@@ -248,6 +287,28 @@ class _TransactionFilterSheetState
               ),
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                MihuuChip(
+                  label: '7 Hari Terakhir',
+                  selected: _isPresetSelected(7),
+                  onTap: () => _applyDaysPreset(7),
+                ),
+                MihuuChip(
+                  label: '30 Hari Terakhir',
+                  selected: _isPresetSelected(30),
+                  onTap: () => _applyDaysPreset(30),
+                ),
+                MihuuChip(
+                  label: 'Bulan Lalu',
+                  selected: _isLastMonthSelected(),
+                  onTap: _applyLastMonthPreset,
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(

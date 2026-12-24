@@ -20,6 +20,7 @@ abstract class TransactionEntity with _$TransactionEntity {
     String? imagePath,
     String? mood,
     @Default(false) bool isWorthIt,
+    @Default(false) bool isPinned,
     String? postPurchaseRating,
     DateTime? deletedAt,
     required DateTime createdAt,

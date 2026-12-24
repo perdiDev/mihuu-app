@@ -52,6 +52,8 @@ abstract interface class TransactionRepository {
 
   Future<void> setWorthIt(int id, {required bool isWorthIt});
 
+  Future<void> setPinned(int id, {required bool isPinned});
+
   Future<void> setPostPurchaseRating(int id, {required String rating});
 
   Future<void> deleteTransaction(int id);

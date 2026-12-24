@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/highlighted_text.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
@@ -27,6 +28,7 @@ class TransactionListTile extends ConsumerWidget {
     this.compact = false,
     this.hideAmount = false,
     this.amountStyle,
+    this.highlightQuery = '',
   });
 
   final TransactionEntity transaction;
@@ -40,6 +42,7 @@ class TransactionListTile extends ConsumerWidget {
   final bool compact;
   final bool hideAmount;
   final AmountDisplayStyle? amountStyle;
+  final String highlightQuery;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -93,6 +96,14 @@ class TransactionListTile extends ConsumerWidget {
                 children: [
                   Row(
                     children: [
+                      if (transaction.isPinned) ...[
+                        Icon(
+                          LucideIcons.pin,
+                          size: 13,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                       if (transaction.isWorthIt) ...[
                         const Icon(
                           LucideIcons.star,
@@ -102,8 +113,9 @@ class TransactionListTile extends ConsumerWidget {
                         const SizedBox(width: 4),
                       ],
                       Expanded(
-                        child: Text(
+                        child: HighlightedText(
                           transaction.title,
+                          query: highlightQuery,
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w600,
                             letterSpacing: -0.1,
@@ -118,8 +130,9 @@ class TransactionListTile extends ConsumerWidget {
                   Row(
                     children: [
                       Flexible(
-                        child: Text(
+                        child: HighlightedText(
                           _subtitleText(),
+                          query: highlightQuery,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

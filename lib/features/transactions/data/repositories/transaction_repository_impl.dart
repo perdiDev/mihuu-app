@@ -130,6 +130,31 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   @override
+  Future<void> setPinned(int id, {required bool isPinned}) async {
+    try {
+      if (isPinned) {
+        final pinnedCount = await _dataSource.countPinnedTransactions();
+        if (pinnedCount >= 3) {
+          throw const TransactionFailure(
+            'Maksimal 3 transaksi bisa disematkan sekaligus ya.',
+          );
+        }
+      }
+      final updatedCount =
+          await _dataSource.setTransactionPinned(id, isPinned: isPinned);
+      if (updatedCount == 0) {
+        throw const TransactionFailure('Transaksi tidak ditemukan.');
+      }
+    } on TransactionFailure {
+      rethrow;
+    } on Exception catch (_) {
+      throw const TransactionFailure(
+        'Gagal menyematkan transaksi.',
+      );
+    }
+  }
+
+  @override
   Future<void> setPostPurchaseRating(int id, {required String rating}) async {
     try {
       final updatedCount =
@@ -279,6 +304,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       imagePath: t.imagePath,
       mood: t.mood,
       isWorthIt: t.isWorthIt,
+      isPinned: t.isPinned,
       postPurchaseRating: t.postPurchaseRating,
       deletedAt: t.deletedAt,
       createdAt: t.createdAt,
@@ -308,6 +334,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
     return CategoryEntity(
       id: c.id,
       name: c.name,
+      description: c.description,
       type: _toDomainType(c.type),
       iconKey: c.iconKey,
       colorHex: c.colorHex,

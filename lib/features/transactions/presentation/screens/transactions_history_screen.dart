@@ -22,6 +22,7 @@ import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_entity.dart';
 import '../../domain/entities/transaction_filter.dart';
+import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/outlier_detector.dart';
 import '../providers/transaction_providers.dart';
 import '../widgets/transaction_filter_sheet.dart';
@@ -107,6 +108,49 @@ class _TransactionsHistoryScreenState
 
   void _clearSelection() {
     setState(_selectedIds.clear);
+  }
+
+  /// Computes the integer-safe sum of selected transactions' amounts and net.
+  String _selectionSumSubtitle(
+    List<TransactionEntity> allTransactions, {
+    required bool hideAmount,
+  }) {
+    final selected =
+        allTransactions.where((tx) => _selectedIds.contains(tx.id));
+    var totalIncome = 0;
+    var totalExpense = 0;
+    for (final tx in selected) {
+      if (tx.type == TransactionKind.income) {
+        totalIncome += tx.amount;
+      } else {
+        totalExpense += tx.amount;
+      }
+    }
+    if (hideAmount) return 'Total: Rp ••••';
+    if (totalIncome > 0 && totalExpense > 0) {
+      return 'Masuk ${CurrencyFormatter.format(totalIncome)} · Keluar ${CurrencyFormatter.format(totalExpense)}';
+    }
+    final total = totalExpense > 0 ? totalExpense : totalIncome;
+    return 'Total: ${CurrencyFormatter.format(total)}';
+  }
+
+  Future<void> _togglePin(TransactionEntity tx) async {
+    final repo = ref.read(transactionRepositoryProvider);
+    final nextPinned = !tx.isPinned;
+    try {
+      await repo.setPinned(tx.id, isPinned: nextPinned);
+      if (!mounted) return;
+      HapticFeedback.lightImpact();
+      showMihuuToast(
+        context,
+        nextPinned
+            ? '"${tx.title}" disematkan di atas Riwayat.'
+            : 'Sematkan "${tx.title}" dilepas.',
+      );
+    } on TransactionFailure catch (e) {
+      if (!mounted) return;
+      showMihuuToast(context, e.message);
+    }
   }
 
   Future<void> _batchDelete(List<TransactionEntity> allTransactions) async {
@@ -472,7 +516,10 @@ class _TransactionsHistoryScreenState
           if (_isSelectionMode)
             MihuuHeader(
               title: '${_selectedIds.length} dipilih',
-              subtitle: 'Pilih aksi untuk edit massal',
+              subtitle: _selectionSumSubtitle(
+                transactionsAsync.value ?? const [],
+                hideAmount: balanceHidden,
+              ),
               showBack: false,
               trailing: MihuuButton(
                 label: 'Batal',
@@ -525,6 +572,28 @@ class _TransactionsHistoryScreenState
                     onPressed: () =>
                         _batchSetTag(transactionsAsync.value ?? const []),
                   ),
+                  if (_selectedIds.length == 1)
+                    Builder(
+                      builder: (context) {
+                        final target = (transactionsAsync.value ?? const [])
+                            .where((tx) => _selectedIds.contains(tx.id))
+                            .firstOrNull;
+                        if (target == null) return const SizedBox.shrink();
+                        return MihuuButton(
+                          label: target.isPinned ? 'Lepas' : 'Sematkan',
+                          icon: target.isPinned
+                              ? LucideIcons.pinOff
+                              : LucideIcons.pin,
+                          variant: MihuuButtonVariant.secondary,
+                          height: 38,
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          onPressed: () async {
+                            await _togglePin(target);
+                            _clearSelection();
+                          },
+                        );
+                      },
+                    ),
                   MihuuButton(
                     label: 'Hapus',
                     icon: LucideIcons.trash2,
@@ -783,7 +852,14 @@ class _TransactionsHistoryScreenState
                     onAction: _clearAllFilters,
                   );
                 }
-                final grouped = _groupByDate(transactions);
+                final pinnedTransactions = transactions
+                    .where((tx) => tx.isPinned)
+                    .take(3)
+                    .toList(growable: false);
+                final unpinnedTransactions = transactions
+                    .where((tx) => !tx.isPinned)
+                    .toList(growable: false);
+                final grouped = _groupByDate(unpinnedTransactions);
                 final outlierIds =
                     OutlierDetector.findOutlierIds(allTransactions);
                 var monthIncome = 0;
@@ -835,6 +911,140 @@ class _TransactionsHistoryScreenState
                         ),
                       ),
                     ),
+                    if (pinnedTransactions.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.pin,
+                                      size: 13,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      'Disematkan (${pinnedTransactions.length}/3)',
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              MihuuSurfaceCard(
+                                padding: EdgeInsets.zero,
+                                child: Column(
+                                  children: [
+                                    for (var i = 0;
+                                        i < pinnedTransactions.length;
+                                        i++) ...[
+                                      Row(
+                                        children: [
+                                          if (_isSelectionMode)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                left: 12,
+                                              ),
+                                              child: Icon(
+                                                _selectedIds.contains(
+                                                  pinnedTransactions[i].id,
+                                                )
+                                                    ? LucideIcons.circleCheck
+                                                    : LucideIcons.circle,
+                                                size: 20,
+                                                color: _selectedIds.contains(
+                                                  pinnedTransactions[i].id,
+                                                )
+                                                    ? theme.colorScheme.primary
+                                                    : theme.colorScheme
+                                                        .onSurfaceVariant
+                                                        .withValues(alpha: 0.5),
+                                              ),
+                                            ),
+                                          Expanded(
+                                            child: TransactionListTile(
+                                              transaction:
+                                                  pinnedTransactions[i],
+                                              highlightQuery: _filter.query,
+                                              isOutlier: outlierIds.contains(
+                                                pinnedTransactions[i].id,
+                                              ),
+                                              onTap: () => _isSelectionMode
+                                                  ? _toggleSelection(
+                                                      pinnedTransactions[i].id,
+                                                    )
+                                                  : showTransactionFormSheet(
+                                                      context,
+                                                      existing:
+                                                          pinnedTransactions[i],
+                                                    ),
+                                              onLongPress: () =>
+                                                  _toggleSelection(
+                                                pinnedTransactions[i].id,
+                                              ),
+                                              onDelete: () => _confirmAndDelete(
+                                                context,
+                                                ref,
+                                                pinnedTransactions[i],
+                                              ),
+                                              onDuplicate: _isSelectionMode
+                                                  ? null
+                                                  : () => _duplicateToToday(
+                                                        context,
+                                                        ref,
+                                                        pinnedTransactions[i],
+                                                      ),
+                                              embedded: true,
+                                              compact: compactDensity,
+                                              hideAmount: balanceHidden,
+                                            ),
+                                          ),
+                                          if (!_isSelectionMode)
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                right: 6,
+                                              ),
+                                              child: MihuuIconButton(
+                                                icon: LucideIcons.pinOff,
+                                                tooltip: 'Lepas sematan',
+                                                size: 32,
+                                                iconSize: 15,
+                                                bordered: false,
+                                                backgroundColor:
+                                                    Colors.transparent,
+                                                color: theme.colorScheme.primary,
+                                                onPressed: () => _togglePin(
+                                                  pinnedTransactions[i],
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                      if (i < pinnedTransactions.length - 1)
+                                        Divider(
+                                          height: 1,
+                                          thickness: 1,
+                                          indent: 72,
+                                          endIndent: 16,
+                                          color: ds.cardBorder
+                                              .withValues(alpha: 0.45),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     for (final entry in grouped)
                       SliverMainAxisGroup(
                         slivers: [
@@ -856,6 +1066,7 @@ class _TransactionsHistoryScreenState
                               outlierIds: outlierIds,
                               compact: compactDensity,
                               hideAmount: balanceHidden,
+                              highlightQuery: _filter.query,
                               selectionMode: _isSelectionMode,
                               selectedIds: _selectedIds,
                               onLongPress: (tx) => _toggleSelection(tx.id),
@@ -872,6 +1083,13 @@ class _TransactionsHistoryScreenState
                             ),
                           ),
                         ],
+                      ),
+                    if (transactions.isNotEmpty)
+                      SliverToBoxAdapter(
+                        child: _FilteredFooterSummaryCard(
+                          transactions: transactions,
+                          hideAmount: balanceHidden,
+                        ),
                       ),
                     const SliverPadding(
                       padding: EdgeInsets.only(bottom: 176),
@@ -1272,6 +1490,7 @@ class _DateGroupItemsCard extends StatelessWidget {
     this.selectedIds = const {},
     this.compact = false,
     this.hideAmount = false,
+    this.highlightQuery = '',
   });
 
   final List<TransactionEntity> transactions;
@@ -1284,6 +1503,7 @@ class _DateGroupItemsCard extends StatelessWidget {
   final Set<int> selectedIds;
   final bool compact;
   final bool hideAmount;
+  final String highlightQuery;
 
   @override
   Widget build(BuildContext context) {
@@ -1317,6 +1537,7 @@ class _DateGroupItemsCard extends StatelessWidget {
                   Expanded(
                     child: TransactionListTile(
                       transaction: transactions[i],
+                      highlightQuery: highlightQuery,
                       isOutlier: outlierIds.contains(transactions[i].id),
                       onTap: () => onEdit(transactions[i]),
                       onLongPress: onLongPress == null
@@ -1345,6 +1566,123 @@ class _DateGroupItemsCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _FilteredFooterSummaryCard extends StatelessWidget {
+  const _FilteredFooterSummaryCard({
+    required this.transactions,
+    required this.hideAmount,
+  });
+
+  final List<TransactionEntity> transactions;
+  final bool hideAmount;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    var totalIncome = 0;
+    var totalExpense = 0;
+    for (final tx in transactions) {
+      if (tx.type == TransactionKind.income) {
+        totalIncome += tx.amount;
+      } else {
+        totalExpense += tx.amount;
+      }
+    }
+    final net = totalIncome - totalExpense;
+    String fmt(int v, {bool signed = false}) {
+      if (hideAmount) return 'Rp ••••';
+      if (signed) {
+        return CurrencyFormatter.formatSigned(v.abs(), isIncome: v >= 0);
+      }
+      return CurrencyFormatter.format(v);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+      child: MihuuSurfaceCard(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Ringkasan ${transactions.length} transaksi tampil',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _FooterStat(
+                    label: 'Masuk',
+                    value: fmt(totalIncome),
+                    color: ds.incomeColor,
+                  ),
+                ),
+                Expanded(
+                  child: _FooterStat(
+                    label: 'Keluar',
+                    value: fmt(totalExpense),
+                    color: ds.expenseColor,
+                  ),
+                ),
+                Expanded(
+                  child: _FooterStat(
+                    label: 'Selisih',
+                    value: fmt(net, signed: true),
+                    color: net >= 0 ? ds.incomeColor : ds.expenseColor,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FooterStat extends StatelessWidget {
+  const _FooterStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: theme.textTheme.labelMedium?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w800,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -13,6 +14,7 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/utils/reality_check.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/shake_error_wrapper.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../cards/presentation/widgets/card_icon_helper.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
@@ -104,6 +106,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   bool _isPickingImage = false;
   String? _errorMessage;
   bool _isSaving = false;
+  final _amountFieldKey = GlobalKey();
+  int _amountShakeToken = 0;
+  bool _amountErrorHighlighted = false;
 
   static const _kFormDraftKey = 'mihuu_transaction_form_draft_v1';
   static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
@@ -401,18 +406,41 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     }
   }
 
+  void _focusAmountError() {
+    final ctx = _amountFieldKey.currentContext;
+    if (ctx == null) return;
+    Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+      alignment: 0.2,
+    );
+  }
+
   Future<void> _save({bool continueEntry = false}) async {
     final amount = AmountExpressionEvaluator.evaluate(_amountExpression);
     if (amount == null && _amountExpression.isNotEmpty) {
-      setState(
-        () => _errorMessage =
-            'Periksa hitungan nominal ya (tidak bisa bagi 0).',
-      );
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _errorMessage = 'Periksa hitungan nominal ya (tidak bisa bagi 0).';
+        _amountShakeToken++;
+        _amountErrorHighlighted = true;
+      });
+      _focusAmountError();
       return;
     }
     if (amount == null || amount <= 0) {
-      setState(() => _errorMessage = 'Nominal harus lebih dari Rp0 ya.');
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _errorMessage = 'Nominal harus lebih dari Rp0 ya.';
+        _amountShakeToken++;
+        _amountErrorHighlighted = true;
+      });
+      _focusAmountError();
       return;
+    }
+    if (_amountErrorHighlighted) {
+      setState(() => _amountErrorHighlighted = false);
     }
 
     // Duplicate Guard for newly created transactions (same amount & category within 15 min).
@@ -670,15 +698,26 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         },
                       ),
                       const SizedBox(height: 18),
-                      _AmountDisplayCard(
-                        expression: _amountExpression,
-                        previewAmount: previewAmount,
-                        hasOperator: hasOperator,
-                        isActive: _isKeypadVisible,
-                        accentColor: accentColor,
-                        accentSurface: accentSurface,
-                        realityCheckText: realityCheckText,
-                        onTap: _toggleKeypad,
+                      ShakeErrorWrapper(
+                        key: _amountFieldKey,
+                        shakeToken: _amountShakeToken,
+                        highlighted: _amountErrorHighlighted,
+                        borderRadius: 18,
+                        child: _AmountDisplayCard(
+                          expression: _amountExpression,
+                          previewAmount: previewAmount,
+                          hasOperator: hasOperator,
+                          isActive: _isKeypadVisible,
+                          accentColor: accentColor,
+                          accentSurface: accentSurface,
+                          realityCheckText: realityCheckText,
+                          onTap: () {
+                            if (_amountErrorHighlighted) {
+                              setState(() => _amountErrorHighlighted = false);
+                            }
+                            _toggleKeypad();
+                          },
+                        ),
                       ),
                       const SizedBox(height: 16),
                       MihuuTextField(

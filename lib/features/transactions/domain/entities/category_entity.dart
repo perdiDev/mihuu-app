@@ -9,6 +9,7 @@ abstract class CategoryEntity with _$CategoryEntity {
   const factory CategoryEntity({
     required int id,
     required String name,
+    String? description,
     required TransactionKind type,
     required String iconKey,
     required int colorHex,

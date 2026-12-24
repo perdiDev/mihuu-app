@@ -253,6 +253,20 @@ class TransactionLocalDataSource {
     );
   }
 
+  Future<int> setTransactionPinned(int id, {required bool isPinned}) {
+    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
+    return query.write(
+      TransactionsCompanion(isPinned: Value(isPinned)),
+    );
+  }
+
+  Future<int> countPinnedTransactions() async {
+    final rows = await (_db.select(_db.transactions)
+          ..where((t) => t.deletedAt.isNull() & t.isPinned.equals(true)))
+        .get();
+    return rows.length;
+  }
+
   Future<int> setPostPurchaseRating(int id, {required String rating}) {
     final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
     return query.write(
