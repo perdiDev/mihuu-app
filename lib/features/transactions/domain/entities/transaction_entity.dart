@@ -1,6 +1,7 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category_entity.dart';
+import 'transaction_split_entity.dart';
 
 part 'transaction_entity.freezed.dart';
 
@@ -12,11 +13,22 @@ abstract class TransactionEntity with _$TransactionEntity {
     required int amount,
     required TransactionKind type,
     required int categoryId,
+    required int cardId,
     required DateTime occurredAt,
     String? note,
+    String? tag,
+    String? imagePath,
+    String? mood,
+    @Default(false) bool isWorthIt,
+    String? postPurchaseRating,
+    DateTime? deletedAt,
     required DateTime createdAt,
     String? categoryName,
     String? categoryIconKey,
     int? categoryColorHex,
+    String? cardName,
+    String? cardIconKey,
+    int? cardColorHex,
+    @Default(<TransactionSplitEntity>[]) List<TransactionSplitEntity> splits,
   }) = _TransactionEntity;
 }

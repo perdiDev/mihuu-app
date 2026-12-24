@@ -1,5 +1,6 @@
 import '../entities/category_entity.dart';
 import '../entities/transaction_entity.dart';
+import '../entities/transaction_split_entity.dart';
 
 class TransactionFailure implements Exception {
   const TransactionFailure(this.message);
@@ -23,8 +24,14 @@ abstract interface class TransactionRepository {
     required int amount,
     required TransactionKind type,
     required int categoryId,
+    required int cardId,
     required DateTime occurredAt,
     String? note,
+    String? tag,
+    String? imagePath,
+    String? mood,
+    bool isWorthIt = false,
+    List<TransactionSplitEntity> splits = const [],
   });
 
   Future<void> updateTransaction({
@@ -33,9 +40,46 @@ abstract interface class TransactionRepository {
     required int amount,
     required TransactionKind type,
     required int categoryId,
+    required int cardId,
     required DateTime occurredAt,
     String? note,
+    String? tag,
+    String? imagePath,
+    String? mood,
+    bool? isWorthIt,
+    List<TransactionSplitEntity> splits = const [],
   });
 
+  Future<void> setWorthIt(int id, {required bool isWorthIt});
+
+  Future<void> setPostPurchaseRating(int id, {required String rating});
+
   Future<void> deleteTransaction(int id);
+
+  Stream<List<TransactionEntity>> watchTransactionsInRange({
+    required DateTime start,
+    required DateTime end,
+  });
+
+  Stream<List<TransactionEntity>> watchTrashTransactions();
+
+  Future<void> restoreTransaction(int id);
+
+  Future<void> permanentlyDeleteTransaction(int id);
+
+  Future<int> purgeExpiredTrash({int retentionDays = 30});
+
+  Future<List<TransactionEntity>> findRecentDuplicates({
+    required int amount,
+    required int categoryId,
+    required DateTime referenceTime,
+    int withinMinutes = 15,
+  });
+
+  /// Safely merges [sourceCategoryId] into [targetCategoryId], returning the
+  /// number of transactions moved.
+  Future<int> mergeCategories({
+    required int sourceCategoryId,
+    required int targetCategoryId,
+  });
 }
