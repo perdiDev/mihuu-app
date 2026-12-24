@@ -40,7 +40,10 @@ class CashDenomination {
     return total;
   }
 
-  static String formatBreakdownSummary(Map<int, int> counts) {
+  static String formatBreakdownSummary(
+    Map<int, int> counts, {
+    bool isEn = false,
+  }) {
     final parts = <String>[];
     for (final denom in rupiahDenominations) {
       final qty = counts[denom.value] ?? 0;
@@ -48,6 +51,8 @@ class CashDenomination {
         parts.add('$qty× ${denom.label}');
       }
     }
-    return parts.isEmpty ? 'Belum ada uang yang dihitung' : parts.join(', ');
+    return parts.isEmpty
+        ? (isEn ? 'No cash counted yet' : 'Belum ada uang yang dihitung')
+        : parts.join(', ');
   }
 }

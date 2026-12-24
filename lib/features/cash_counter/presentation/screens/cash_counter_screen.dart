@@ -169,7 +169,7 @@ class _CashCounterScreenState extends ConsumerState<CashCounterScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  CashDenomination.formatBreakdownSummary(_counts),
+                  CashDenomination.formatBreakdownSummary(_counts, isEn: isEn),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
