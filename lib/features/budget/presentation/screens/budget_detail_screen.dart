@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -39,9 +40,6 @@ class BudgetDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
-
   _TransactionSort _sort = _TransactionSort.newest;
 
   List<TransactionEntity> _applyFilters(List<TransactionEntity> source) {
@@ -70,9 +68,11 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    final outdoorMode = ref.watch(
-      userProfileProvider.select((s) => s.outdoorContrastMode),
-    );
+    final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
+    final dateFormat = DateFormat('d MMM yyyy', profile.language.localeCode);
+    final outdoorMode = profile.outdoorContrastMode;
     final colorOverride = ref.watch(
       budgetColorProvider.select((m) => m[widget.categoryId]),
     );
@@ -82,7 +82,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     final transactionsAsync = ref.watch(
       monthlyTransactionsProvider(year: widget.year, month: widget.month),
     );
-    final monthLabel = _monthFormat.format(DateTime(widget.year, widget.month));
+    final monthLabel = monthFormat.format(DateTime(widget.year, widget.month));
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     final item = summaryAsync.whenOrNull(
@@ -100,22 +100,22 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
       body: Column(
         children: [
           MihuuHeader(
-            title: item?.budget.category.name ?? 'Detail Budget',
+            title: item?.budget.category.name ?? s.budgetDetailTitle,
             subtitle: monthLabel,
             leading: MihuuIconButton(
               icon: LucideIcons.arrowLeft,
-              tooltip: 'Kembali',
+              tooltip: s.back,
               onPressed: () => context.pop(),
             ),
           ),
           Expanded(
             child: summaryAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
+              error: (_, _) => Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Maaf, detail budget belum bisa dimuat. Coba lagi nanti ya.',
+                    s.budgetDetailLoadError,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -129,7 +129,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
-                            'Budget untuk kategori ini tidak ditemukan.',
+                            s.budgetDetailNotFound,
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -137,7 +137,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                           ),
                           const SizedBox(height: 16),
                           MihuuButton(
-                            label: 'Kembali',
+                            label: s.back,
                             variant: MihuuButtonVariant.soft,
                             onPressed: () => context.pop(),
                           ),
@@ -149,11 +149,11 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
 
                 return transactionsAsync.when(
                   loading: () => const Center(child: MihuuLoader()),
-                  error: (_, _) => const Center(
+                  error: (_, _) => Center(
                     child: Padding(
-                      padding: EdgeInsets.all(24),
+                      padding: const EdgeInsets.all(24),
                       child: Text(
-                        'Riwayat transaksi belum bisa dimuat.',
+                        s.budgetTxLoadError,
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -190,6 +190,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                           item: item,
                           outdoorMode: outdoorMode,
                           colorOverride: colorOverride,
+                          strings: s,
                         ),
                         const SizedBox(height: 12),
                         _StatsGrid(
@@ -197,10 +198,12 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                           averageAmount: avgAmount,
                           maxAmount: maxAmount,
                           minAmount: minAmount,
+                          strings: s,
                         ),
                         const SizedBox(height: 16),
                         _FilterPanel(
                           sort: _sort,
+                          strings: s,
                           onSortChanged: (value) {
                             setState(() => _sort = value);
                           },
@@ -210,7 +213,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Text(
-                              'Transaksi Kategori',
+                              s.budgetCategoryTransactions,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w800,
                               ),
@@ -227,7 +230,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                '${filtered.length} transaksi',
+                                s.budgetTxCountBadge(filtered.length),
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w700,
@@ -257,8 +260,8 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                                 const SizedBox(height: 10),
                                 Text(
                                   categoryAll.isEmpty
-                                      ? 'Belum ada pengeluaran di kategori ini bulan ini.'
-                                      : 'Tidak ada transaksi yang cocok dengan filter.',
+                                      ? s.budgetTxEmpty
+                                      : s.budgetTxNoMatchFilter,
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
@@ -279,7 +282,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                                 for (var i = 0; i < filtered.length; i++) ...[
                                   _TransactionListTile(
                                     tx: filtered[i],
-                                    dateLabel: _dateFormat.format(
+                                    dateLabel: dateFormat.format(
                                       filtered[i].occurredAt,
                                     ),
                                     accentColor: ds.expenseColor,
@@ -305,7 +308,8 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
           if (item != null)
             _StickyActionBar(
               bottomInset: bottomInset,
-              onDelete: () => _confirmDelete(context, item.budget),
+              strings: s,
+              onDelete: () => _confirmDelete(context, item.budget, s),
               onEdit: () => context.push(
                 '/budget-form',
                 extra: BudgetFormRouteArgs(
@@ -324,11 +328,12 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
   Future<void> _confirmDelete(
     BuildContext context,
     BudgetEntity budget,
+    AppStrings s,
   ) async {
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus budget?',
-      message: 'Batas budget untuk "${budget.category.name}" akan dihapus.',
+      title: s.budgetDeleteConfirmTitle,
+      message: s.budgetDeleteConfirmMessage(budget.category.name),
     );
     if (!confirmed || !context.mounted) return;
 
@@ -336,7 +341,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     await repo.deleteBudget(budget.id);
 
     if (!context.mounted) return;
-    showMihuuToast(context, 'Budget "${budget.category.name}" dihapus.');
+    showMihuuToast(context, s.budgetDeletedToast(budget.category.name));
     context.pop();
   }
 }
@@ -344,12 +349,14 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
 class _StickyActionBar extends StatelessWidget {
   const _StickyActionBar({
     required this.bottomInset,
+    required this.strings,
     required this.onDelete,
     required this.onEdit,
     required this.onBack,
   });
 
   final double bottomInset;
+  final AppStrings strings;
   final VoidCallback onDelete;
   final VoidCallback onEdit;
   final VoidCallback onBack;
@@ -373,7 +380,7 @@ class _StickyActionBar extends StatelessWidget {
           Expanded(
             flex: 20,
             child: Tooltip(
-              message: 'Hapus Budget',
+              message: strings.budgetDeleteTooltip,
               child: SizedBox(
                 height: 46,
                 child: Material(
@@ -396,7 +403,7 @@ class _StickyActionBar extends StatelessWidget {
           Expanded(
             flex: 40,
             child: MihuuButton(
-              label: 'Edit',
+              label: strings.budgetEditShort,
               icon: LucideIcons.pencil,
               height: 46,
               expand: true,
@@ -407,7 +414,7 @@ class _StickyActionBar extends StatelessWidget {
           Expanded(
             flex: 40,
             child: MihuuButton(
-              label: 'Kembali',
+              label: strings.back,
               icon: LucideIcons.arrowLeft,
               variant: MihuuButtonVariant.soft,
               height: 46,
@@ -425,11 +432,13 @@ class _UsageOverviewCard extends StatelessWidget {
   const _UsageOverviewCard({
     required this.item,
     required this.outdoorMode,
+    required this.strings,
     this.colorOverride,
   });
 
   final BudgetProgressItem item;
   final bool outdoorMode;
+  final AppStrings strings;
   final int? colorOverride;
 
   @override
@@ -473,7 +482,7 @@ class _UsageOverviewCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pemakaian Budget',
+                      strings.budgetUsage,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -537,13 +546,15 @@ class _UsageOverviewCard extends StatelessWidget {
             children: [
               Expanded(
                 child: _SummaryMetric(
-                  label: 'Batas Budget',
+                  label: strings.budgetLimitFullLabel,
                   value: CurrencyFormatter.format(item.budget.limitAmount),
                 ),
               ),
               Expanded(
                 child: _SummaryMetric(
-                  label: isOver ? 'Melebihi' : 'Sisa Budget',
+                  label: isOver
+                      ? strings.budgetExceededLabel
+                      : strings.budgetRemainingLabel,
                   value: CurrencyFormatter.format(item.remainingAmount.abs()),
                   valueColor: isOver ? ds.expenseColor : ds.incomeColor,
                 ),
@@ -601,12 +612,14 @@ class _StatsGrid extends StatelessWidget {
     required this.averageAmount,
     required this.maxAmount,
     required this.minAmount,
+    required this.strings,
   });
 
   final int count;
   final int averageAmount;
   final int maxAmount;
   final int minAmount;
+  final AppStrings strings;
 
   @override
   Widget build(BuildContext context) {
@@ -616,7 +629,7 @@ class _StatsGrid extends StatelessWidget {
           children: [
             Expanded(
               child: _StatCard(
-                label: 'Jumlah Transaksi',
+                label: strings.budgetTxCount,
                 value: '${count}x',
                 icon: LucideIcons.receipt,
               ),
@@ -624,7 +637,7 @@ class _StatsGrid extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _StatCard(
-                label: 'Rata-rata',
+                label: strings.budgetTxAverage,
                 value: CurrencyFormatter.format(averageAmount),
                 icon: LucideIcons.trendingUp,
               ),
@@ -636,7 +649,7 @@ class _StatsGrid extends StatelessWidget {
           children: [
             Expanded(
               child: _StatCard(
-                label: 'Terbesar',
+                label: strings.budgetLargest,
                 value: CurrencyFormatter.format(maxAmount),
                 icon: LucideIcons.arrowUpRight,
               ),
@@ -644,7 +657,7 @@ class _StatsGrid extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               child: _StatCard(
-                label: 'Terkecil',
+                label: strings.budgetSmallest,
                 value: CurrencyFormatter.format(minAmount),
                 icon: LucideIcons.arrowDownRight,
               ),
@@ -715,10 +728,12 @@ class _StatCard extends StatelessWidget {
 class _FilterPanel extends StatelessWidget {
   const _FilterPanel({
     required this.sort,
+    required this.strings,
     required this.onSortChanged,
   });
 
   final _TransactionSort sort;
+  final AppStrings strings;
   final ValueChanged<_TransactionSort> onSortChanged;
 
   @override
@@ -732,7 +747,7 @@ class _FilterPanel extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Urutkan',
+            strings.budgetSortLabel,
             style: theme.textTheme.labelSmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -744,25 +759,25 @@ class _FilterPanel extends StatelessWidget {
             child: Row(
               children: [
                 _FilterChip(
-                  label: 'Terbaru',
+                  label: strings.budgetSortNewest,
                   selected: sort == _TransactionSort.newest,
                   onTap: () => onSortChanged(_TransactionSort.newest),
                 ),
                 const SizedBox(width: 8),
                 _FilterChip(
-                  label: 'Terlama',
+                  label: strings.budgetSortOldest,
                   selected: sort == _TransactionSort.oldest,
                   onTap: () => onSortChanged(_TransactionSort.oldest),
                 ),
                 const SizedBox(width: 8),
                 _FilterChip(
-                  label: 'Terbesar',
+                  label: strings.budgetLargest,
                   selected: sort == _TransactionSort.highest,
                   onTap: () => onSortChanged(_TransactionSort.highest),
                 ),
                 const SizedBox(width: 8),
                 _FilterChip(
-                  label: 'Terkecil',
+                  label: strings.budgetSmallest,
                   selected: sort == _TransactionSort.lowest,
                   onTap: () => onSortChanged(_TransactionSort.lowest),
                 ),
