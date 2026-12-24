@@ -43,6 +43,7 @@ class UserProfileState {
     this.hiddenDashboardCards = const [],
     this.pinnedQuickActions = DashboardModules.defaultPinnedActions,
     this.adaptiveCategorySort = true,
+    this.categoryAsDrawer = true,
     this.manualCategoryOrder = const [],
     this.dismissedCoachMarks = const [],
     this.amountDisplayStyle = AmountDisplayStyle.full,
@@ -85,6 +86,7 @@ class UserProfileState {
   final List<String> hiddenDashboardCards;
   final List<String> pinnedQuickActions;
   final bool adaptiveCategorySort;
+  final bool categoryAsDrawer;
   final List<int> manualCategoryOrder;
   final List<String> dismissedCoachMarks;
   final AmountDisplayStyle amountDisplayStyle;
@@ -141,6 +143,7 @@ class UserProfileState {
     List<String>? hiddenDashboardCards,
     List<String>? pinnedQuickActions,
     bool? adaptiveCategorySort,
+    bool? categoryAsDrawer,
     List<int>? manualCategoryOrder,
     List<String>? dismissedCoachMarks,
     AmountDisplayStyle? amountDisplayStyle,
@@ -192,6 +195,7 @@ class UserProfileState {
       hiddenDashboardCards: hiddenDashboardCards ?? this.hiddenDashboardCards,
       pinnedQuickActions: pinnedQuickActions ?? this.pinnedQuickActions,
       adaptiveCategorySort: adaptiveCategorySort ?? this.adaptiveCategorySort,
+      categoryAsDrawer: categoryAsDrawer ?? this.categoryAsDrawer,
       manualCategoryOrder: manualCategoryOrder ?? this.manualCategoryOrder,
       dismissedCoachMarks: dismissedCoachMarks ?? this.dismissedCoachMarks,
       amountDisplayStyle: amountDisplayStyle ?? this.amountDisplayStyle,
@@ -266,6 +270,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
   static const _kHiddenDashboardCards = 'mihuu_hidden_dashboard_cards';
   static const _kPinnedQuickActions = 'mihuu_pinned_quick_actions';
   static const _kAdaptiveCategorySort = 'mihuu_adaptive_category_sort';
+  static const _kCategoryAsDrawer = 'mihuu_category_as_drawer';
   static const _kManualCategoryOrder = 'mihuu_manual_category_order';
   static const _kDismissedCoachMarks = 'mihuu_dismissed_coach_marks';
   static const _kAmountDisplayStyle = 'mihuu_amount_display_style';
@@ -327,6 +332,7 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
               ? storedPinned
               : DashboardModules.defaultPinnedActions,
       adaptiveCategorySort: prefs.getBool(_kAdaptiveCategorySort) ?? true,
+      categoryAsDrawer: prefs.getBool(_kCategoryAsDrawer) ?? true,
       manualCategoryOrder: storedManualCats
           .map(int.tryParse)
           .whereType<int>()
@@ -614,6 +620,12 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setBool(_kAdaptiveCategorySort, adaptive);
     state = state.copyWith(adaptiveCategorySort: adaptive);
+  }
+
+  Future<void> setCategoryAsDrawer(bool asDrawer) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kCategoryAsDrawer, asDrawer);
+    state = state.copyWith(categoryAsDrawer: asDrawer);
   }
 
   Future<void> setManualCategoryOrder(List<int> categoryIds) async {

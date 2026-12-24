@@ -60,6 +60,21 @@ class SettingsDataScreen extends ConsumerWidget {
                             !profile.adaptiveCategorySort,
                           ),
                     ),
+                    SettingsToggleTile(
+                      icon: profile.categoryAsDrawer
+                          ? LucideIcons.list
+                          : LucideIcons.galleryHorizontal,
+                      title: 'Tampilan Kategori',
+                      subtitle: profile.categoryAsDrawer
+                          ? 'List drawer saat catat transaksi'
+                          : 'Scroll horizontal saat catat transaksi',
+                      valueLabel:
+                          profile.categoryAsDrawer ? 'Drawer' : 'Horizontal',
+                      selected: profile.categoryAsDrawer,
+                      onToggle: () => ref
+                          .read(userProfileProvider.notifier)
+                          .setCategoryAsDrawer(!profile.categoryAsDrawer),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 18),

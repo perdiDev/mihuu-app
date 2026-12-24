@@ -13,6 +13,8 @@ import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/utils/reality_check.dart';
+import '../../../../core/widgets/mihuu_date_picker.dart';
+import '../../../../core/widgets/mihuu_time_picker.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/shake_error_wrapper.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
@@ -112,6 +114,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
 
   static const _kFormDraftKey = 'mihuu_transaction_form_draft_v1';
   static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
+  static final _timeFormat = DateFormat('HH:mm', 'id_ID');
   bool _draftRestored = false;
   bool _suggestedCardApplied = false;
 
@@ -394,16 +397,301 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     FocusScope.of(context).unfocus();
     setState(() => _isKeypadVisible = false);
     final now = DateTime.now();
-    final picked = await showDatePicker(
+    final picked = await showMihuuDatePicker(
       context: context,
       initialDate: _occurredAt,
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year + 2),
-      helpText: 'Pilih tanggal transaksi',
+      title: 'Pilih tanggal transaksi',
     );
     if (picked != null && mounted) {
-      setState(() => _occurredAt = picked);
+      setState(
+        () => _occurredAt = DateTime(
+          picked.year,
+          picked.month,
+          picked.day,
+          _occurredAt.hour,
+          _occurredAt.minute,
+        ),
+      );
     }
+  }
+
+  Future<void> _pickTime() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _isKeypadVisible = false);
+    final picked = await showMihuuTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_occurredAt),
+      title: 'Pilih waktu transaksi',
+    );
+    if (picked != null && mounted) {
+      setState(
+        () => _occurredAt = DateTime(
+          _occurredAt.year,
+          _occurredAt.month,
+          _occurredAt.day,
+          picked.hour,
+          picked.minute,
+        ),
+      );
+    }
+  }
+
+  Future<void> _openCategoryDrawer({
+    required List<CategoryEntity> categories,
+    required List<CategoryEntity> suggested,
+  }) async {
+    _dismissAllKeyboards();
+    final ds = MihuuDesignSystem.of(context);
+    final theme = Theme.of(context);
+    final picked = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: ds.cardBackground,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.72,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Pilih kategori',
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      MihuuIconButton(
+                        icon: LucideIcons.x,
+                        tooltip: 'Tutup',
+                        onPressed: () => Navigator.of(sheetContext).pop(),
+                      ),
+                    ],
+                  ),
+                ),
+                if (suggested.isNotEmpty) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+                    child: Row(
+                      children: [
+                        Icon(
+                          LucideIcons.sparkles,
+                          size: 13,
+                          color: theme.colorScheme.primary,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Rekomendasi jam ini',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: Row(
+                      children: suggested.map((category) {
+                        final selected = category.id == _selectedCategoryId;
+                        return Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: MihuuChip(
+                            label: category.name,
+                            icon: categoryIconFromKey(category.iconKey),
+                            selected: selected,
+                            onTap: () =>
+                                Navigator.of(sheetContext).pop(category.id),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+                    itemCount: categories.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (_, index) {
+                      final category = categories[index];
+                      final selected = category.id == _selectedCategoryId;
+                      final chipColor = Color(category.colorHex);
+                      return MihuuPressable(
+                        onTap: () =>
+                            Navigator.of(sheetContext).pop(category.id),
+                        pressedScale: 0.985,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? chipColor.withValues(alpha: 0.28)
+                                : theme.colorScheme.onSurface
+                                    .withValues(alpha: 0.03),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected
+                                  ? theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.3)
+                                  : ds.cardBorder.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: chipColor.withValues(alpha: 0.22),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  categoryIconFromKey(category.iconKey),
+                                  size: 18,
+                                  color: theme.colorScheme.onSurface,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  category.name,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: selected
+                                        ? FontWeight.w800
+                                        : FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              if (selected)
+                                Icon(
+                                  LucideIcons.check,
+                                  size: 18,
+                                  color: theme.colorScheme.primary,
+                                ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if (picked != null && mounted) {
+      setState(() => _selectedCategoryId = picked);
+      _saveDraftIfNeeded();
+    }
+  }
+
+  Future<void> _openTagDrawer() async {
+    _dismissAllKeyboards();
+    final ds = MihuuDesignSystem.of(context);
+    final theme = Theme.of(context);
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: ds.cardBackground,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (context, setSheetState) {
+            final inset = MediaQuery.viewInsetsOf(sheetContext).bottom;
+            return SafeArea(
+              top: false,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(20, 14, 20, 20 + inset),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Tag / Hashtag',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        MihuuIconButton(
+                          icon: LucideIcons.check,
+                          tooltip: 'Selesai',
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    MihuuTextField(
+                      controller: _tagController,
+                      label: 'Tag / Hashtag (opsional)',
+                      hint: 'Mis. #jastip #diskon #barengteman',
+                      prefixIcon: LucideIcons.tag,
+                      textCapitalization: TextCapitalization.none,
+                      textInputAction: TextInputAction.done,
+                      onChanged: (_) {
+                        setSheetState(() {});
+                        setState(() {});
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: TagParser.defaultSuggestions.map((tag) {
+                        final active = TagParser.extractTags(
+                          _tagController.text,
+                        ).contains(tag);
+                        return MihuuChip(
+                          label: tag,
+                          selected: active,
+                          onTap: () {
+                            final next = TagParser.toggleTagInText(
+                              _tagController.text,
+                              tag,
+                            );
+                            _tagController.text = next;
+                            setSheetState(() {});
+                            setState(() {});
+                          },
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
   }
 
   void _focusAmountError() {
@@ -476,9 +764,20 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       final splits = _splitEnabled
           ? _splitRows.map((r) => r.toEntity()).toList()
           : const <TransactionSplitEntity>[];
+      final rawTitle = _titleController.text.trim();
+      final categories =
+          ref.read(categoriesByTypeProvider(_type)).value ?? const [];
+      final fallbackCategoryName = categories
+          .where((c) => c.id == _selectedCategoryId)
+          .map((c) => c.name)
+          .firstOrNull;
+      final effectiveTitle = rawTitle.isNotEmpty
+          ? rawTitle
+          : (fallbackCategoryName ??
+              (_type == TransactionKind.income ? 'Pemasukan' : 'Pengeluaran'));
       final savedId = await ref.read(saveTransactionUseCaseProvider).call(
             id: widget.existing?.id,
-            title: _titleController.text,
+            title: effectiveTitle,
             amount: amount,
             type: _type,
             categoryId: _selectedCategoryId ?? 0,
@@ -612,6 +911,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           )
         : null;
     final showDockedKeypad = _isKeypadVisible && bottomInset == 0;
+    final showStickyActions = !showDockedKeypad && bottomInset == 0;
 
     return MihuuThemedScaffold(
       body: Column(
@@ -627,586 +927,773 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
               child: SafeArea(
                 top: false,
                 bottom: false,
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    6,
-                    20,
-                    showDockedKeypad ? 20 : 28,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (_draftRestored) ...[
-                        Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary
-                                .withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(
-                                LucideIcons.history,
-                                size: 16,
-                                color: theme.colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Draf terakhir otomatis dipulihkan',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
+                child: NotificationListener<ScrollStartNotification>(
+                  onNotification: (notification) {
+                    if (notification.dragDetails != null && _isKeypadVisible) {
+                      setState(() => _isKeypadVisible = false);
+                    }
+                    return false;
+                  },
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (_draftRestored) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 9,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.history,
+                                  size: 16,
+                                  color: theme.colorScheme.primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Draf terakhir otomatis dipulihkan',
+                                    style:
+                                        theme.textTheme.labelSmall?.copyWith(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              MihuuPressable(
-                                onTap: () {
-                                  _clearDraft();
-                                  setState(() {
-                                    _draftRestored = false;
-                                    _amountExpression = '';
-                                    _titleController.clear();
-                                    _tagController.clear();
-                                    _noteController.clear();
-                                  });
-                                },
-                                child: Text(
-                                  'Buang',
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: ds.expenseColor,
-                                    fontWeight: FontWeight.w800,
+                                MihuuPressable(
+                                  onTap: () {
+                                    _clearDraft();
+                                    setState(() {
+                                      _draftRestored = false;
+                                      _amountExpression = '';
+                                      _titleController.clear();
+                                      _tagController.clear();
+                                      _noteController.clear();
+                                    });
+                                  },
+                                  child: Text(
+                                    'Buang',
+                                    style:
+                                        theme.textTheme.labelSmall?.copyWith(
+                                      color: ds.expenseColor,
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
-                      _TypeToggleBar(
-                        selected: _type,
-                        onChanged: (next) {
-                          setState(() {
-                            _type = next;
-                            _selectedCategoryId = null;
-                          });
-                        },
-                      ),
-                      const SizedBox(height: 18),
-                      ShakeErrorWrapper(
-                        key: _amountFieldKey,
-                        shakeToken: _amountShakeToken,
-                        highlighted: _amountErrorHighlighted,
-                        borderRadius: 18,
-                        child: _AmountDisplayCard(
-                          expression: _amountExpression,
-                          previewAmount: previewAmount,
-                          hasOperator: hasOperator,
-                          isActive: _isKeypadVisible,
-                          accentColor: accentColor,
-                          accentSurface: accentSurface,
-                          realityCheckText: realityCheckText,
-                          onTap: () {
-                            if (_amountErrorHighlighted) {
-                              setState(() => _amountErrorHighlighted = false);
-                            }
-                            _toggleKeypad();
+                        ],
+                        _TypeToggleBar(
+                          selected: _type,
+                          onChanged: (next) {
+                            setState(() {
+                              _type = next;
+                              _selectedCategoryId = null;
+                            });
                           },
                         ),
-                      ),
-                      const SizedBox(height: 16),
-                      MihuuTextField(
-                        controller: _titleController,
-                        focusNode: _titleFocusNode,
-                        label: 'Judul',
-                        hint: 'Mis. Kopi susu, Gaji bulanan',
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.next,
-                      ),
-                      const SizedBox(height: 14),
-                      MihuuTextField(
-                        controller: _tagController,
-                        focusNode: _tagFocusNode,
-                        label: 'Tag / Hashtag (opsional)',
-                        hint: 'Mis. #jastip #diskon #barengteman',
-                        prefixIcon: LucideIcons.tag,
-                        textCapitalization: TextCapitalization.none,
-                        textInputAction: TextInputAction.next,
-                      ),
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        children: TagParser.defaultSuggestions.map((tag) {
-                          final active = TagParser.extractTags(
-                            _tagController.text,
-                          ).contains(tag);
-                          return MihuuChip(
-                            label: tag,
-                            selected: active,
+                        const SizedBox(height: 16),
+                        ShakeErrorWrapper(
+                          key: _amountFieldKey,
+                          shakeToken: _amountShakeToken,
+                          highlighted: _amountErrorHighlighted,
+                          borderRadius: 18,
+                          child: _AmountDisplayCard(
+                            expression: _amountExpression,
+                            previewAmount: previewAmount,
+                            hasOperator: hasOperator,
+                            isActive: _isKeypadVisible,
+                            accentColor: accentColor,
+                            accentSurface: accentSurface,
+                            realityCheckText: realityCheckText,
                             onTap: () {
-                              setState(() {
-                                _tagController.text = TagParser.toggleTagInText(
-                                  _tagController.text,
-                                  tag,
-                                );
-                              });
+                              if (_amountErrorHighlighted) {
+                                setState(() => _amountErrorHighlighted = false);
+                              }
+                              _toggleKeypad();
                             },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Kategori',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      categoriesAsync.when(
-                        loading: () => const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: MihuuLoader(size: 18, strokeWidth: 2),
                           ),
                         ),
-                        error: (_, _) => const Text('Gagal memuat kategori.'),
-                        data: (rawCategories) {
-                          final categories = SmartCategoryHelper.sortCategories(
-                            categories: rawCategories,
-                            last30DaysTransactions: sameTypeRecent,
-                            adaptive: profile.adaptiveCategorySort,
-                            manualOrder: profile.manualCategoryOrder,
-                          );
-                          final suggested = isEditing
-                              ? const <CategoryEntity>[]
-                              : SmartCategoryHelper.suggestForHour(
-                                  categories: rawCategories,
-                                  recentTransactions: sameTypeRecent,
-                                  hour: now.hour,
-                                  limit: 3,
-                                );
-                          if (categories.isNotEmpty &&
-                              (_selectedCategoryId == null ||
-                                  !categories.any(
-                                      (c) => c.id == _selectedCategoryId))) {
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted && _selectedCategoryId == null) {
-                                setState(() =>
-                                    _selectedCategoryId = categories.first.id);
-                              }
-                            });
-                          }
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              if (suggested.isNotEmpty) ...[
-                                Row(
-                                  children: [
-                                    Icon(
-                                      LucideIcons.sparkles,
-                                      size: 13,
-                                      color: theme.colorScheme.primary,
-                                    ),
-                                    const SizedBox(width: 5),
-                                    Text(
-                                      'Rekomendasi jam ini',
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color: theme.colorScheme.primary,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  children: suggested.map((category) {
-                                    final selected =
-                                        category.id == _selectedCategoryId;
-                                    return MihuuChip(
-                                      label: category.name,
-                                      icon:
-                                          categoryIconFromKey(category.iconKey),
-                                      selected: selected,
-                                      onTap: () {
-                                        _dismissAllKeyboards();
-                                        setState(
-                                          () =>
-                                              _selectedCategoryId = category.id,
-                                        );
-                                        _saveDraftIfNeeded();
-                                      },
-                                    );
-                                  }).toList(),
-                                ),
-                                const SizedBox(height: 12),
-                              ],
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: categories.map((category) {
-                                  final selected =
-                                      category.id == _selectedCategoryId;
-                                  final chipColor = Color(category.colorHex);
-                                  return MihuuChip(
-                                    label: category.name,
-                                    icon: categoryIconFromKey(category.iconKey),
-                                    selected: selected,
-                                    selectedBackground:
-                                        chipColor.withValues(alpha: 0.62),
-                                    selectedForeground:
-                                        theme.colorScheme.onSurface,
-                                    unselectedBackground:
-                                        chipColor.withValues(alpha: 0.16),
-                                    selectedBorderColor: theme
-                                        .colorScheme.onSurface
-                                        .withValues(alpha: 0.35),
-                                    onTap: () {
-                                      _dismissAllKeyboards();
-                                      setState(
-                                        () => _selectedCategoryId = category.id,
-                                      );
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                              if (categories.length >= 2) ...[
-                                const SizedBox(height: 12),
-                                SplitTransactionSection(
-                                  enabled: _splitEnabled,
-                                  totalAmount: effectiveAmount ?? 0,
-                                  categories: categories,
-                                  rows: _splitRows,
-                                  onToggle: () {
-                                    _dismissAllKeyboards();
-                                    setState(() {
-                                      _splitEnabled = !_splitEnabled;
-                                      if (_splitEnabled && _splitRows.isEmpty) {
-                                        final total = effectiveAmount ?? 0;
-                                        final half = total ~/ 2;
-                                        _splitRows.add(
-                                          SplitDraftRow(
-                                            categoryId: _selectedCategoryId ??
-                                                categories[0].id,
-                                            amount: half,
-                                          ),
-                                        );
-                                        _splitRows.add(
-                                          SplitDraftRow(
-                                            categoryId: categories[1].id,
-                                            amount: total - half,
-                                          ),
-                                        );
-                                      }
-                                    });
-                                  },
-                                  onAddRow: () {
-                                    setState(() {
-                                      _splitRows.add(
-                                        SplitDraftRow(
-                                          categoryId: categories.first.id,
-                                        ),
-                                      );
-                                    });
-                                  },
-                                  onRemoveRow: (idx) {
-                                    setState(() {
-                                      final removed = _splitRows.removeAt(idx);
-                                      removed.dispose();
-                                    });
-                                  },
-                                  onChanged: () => setState(() {}),
-                                ),
-                              ],
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Kartu / Dompet',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      cardsAsync.when(
-                        loading: () => const Padding(
-                          padding: EdgeInsets.symmetric(vertical: 8),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: MihuuLoader(size: 18, strokeWidth: 2),
-                          ),
-                        ),
-                        error: (_, _) => const Text('Gagal memuat kartu.'),
-                        data: (cards) {
-                          if (cards.isNotEmpty &&
-                              (_selectedCardId == null ||
-                                  !cards.any((c) => c.id == _selectedCardId))) {
-                            final defaultCard = cards.first;
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              if (mounted &&
-                                  (_selectedCardId == null ||
-                                      !cards.any(
-                                          (c) => c.id == _selectedCardId))) {
-                                setState(() => _selectedCardId = defaultCard.id);
-                              }
-                            });
-                          }
-                          return Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: cards.map((card) {
-                              final selected = card.id == _selectedCardId;
-                              final chipColor = Color(card.colorHex);
-                              return MihuuChip(
-                                label: card.name,
-                                icon: cardIconFromKey(card.iconKey),
-                                selected: selected,
-                                selectedBackground:
-                                    chipColor.withValues(alpha: 0.22),
-                                selectedForeground: theme.colorScheme.onSurface,
-                                unselectedBackground:
-                                    chipColor.withValues(alpha: 0.08),
-                                selectedBorderColor: chipColor,
-                                onTap: () {
-                                  _dismissAllKeyboards();
-                                  setState(() => _selectedCardId = card.id);
-                                },
-                              );
-                            }).toList(),
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 16),
-                      if (_type == TransactionKind.expense) ...[
+                        const SizedBox(height: 16),
                         Text(
-                          'Suasana hati (opsional)',
+                          'Kategori',
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: SpendingMood.values.map((mood) {
-                            final selected = _mood == mood;
-                            final moodColor = spendingMoodColor(mood);
-                            return MihuuChip(
-                              label: mood.label,
-                              icon: spendingMoodIcon(mood),
-                              selected: selected,
-                              selectedBackground:
-                                  moodColor.withValues(alpha: 0.2),
-                              selectedForeground: moodColor,
-                              unselectedBackground:
-                                  moodColor.withValues(alpha: 0.07),
-                              selectedBorderColor: moodColor,
-                              onTap: () {
-                                _dismissAllKeyboards();
-                                setState(
-                                  () => _mood = selected ? null : mood,
-                                );
-                              },
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 16),
-                      ],
-                      _RelativeDateChips(
-                        selectedDate: _occurredAt,
-                        onSelect: (date) {
-                          _dismissAllKeyboards();
-                          setState(() => _occurredAt = date);
-                        },
-                      ),
-                      const SizedBox(height: 8),
-                      MihuuButton(
-                        label: 'Tanggal: ${_dateFormat.format(_occurredAt)}',
-                        icon: LucideIcons.calendar,
-                        variant: MihuuButtonVariant.secondary,
-                        alignment: Alignment.centerLeft,
-                        expand: true,
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 14),
-                        onPressed: _pickDate,
-                      ),
-                      const SizedBox(height: 12),
-                      TransactionImagePickerField(
-                        imagePath: _imagePath,
-                        isPicking: _isPickingImage,
-                        onPick: _pickImage,
-                        onRemove: () {
-                          _dismissAllKeyboards();
-                          setState(() => _imagePath = null);
-                        },
-                      ),
-                      if (_type == TransactionKind.expense &&
-                          widget.existing == null) ...[
-                        const SizedBox(height: 12),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.04),
-                            borderRadius: BorderRadius.circular(14),
+                        categoriesAsync.when(
+                          loading: () => const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: MihuuLoader(size: 18, strokeWidth: 2),
+                            ),
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              MihuuPressable(
-                                onTap: () {
-                                  _dismissAllKeyboards();
-                                  setState(
-                                    () => _trackWarranty = !_trackWarranty,
+                          error: (_, _) =>
+                              const Text('Gagal memuat kategori.'),
+                          data: (rawCategories) {
+                            final categories =
+                                SmartCategoryHelper.sortCategories(
+                              categories: rawCategories,
+                              last30DaysTransactions: sameTypeRecent,
+                              adaptive: profile.adaptiveCategorySort,
+                              manualOrder: profile.manualCategoryOrder,
+                            );
+                            final suggested = isEditing
+                                ? const <CategoryEntity>[]
+                                : SmartCategoryHelper.suggestForHour(
+                                    categories: rawCategories,
+                                    recentTransactions: sameTypeRecent,
+                                    hour: now.hour,
+                                    limit: 5,
                                   );
-                                },
-                                child: Row(
-                                  children: [
-                                    Icon(
-                                      _trackWarranty
-                                          ? LucideIcons.squareCheck
-                                          : LucideIcons.square,
-                                      size: 20,
-                                      color: _trackWarranty
-                                          ? theme.colorScheme.primary
-                                          : theme.colorScheme.onSurfaceVariant,
+                            if (categories.isNotEmpty &&
+                                (_selectedCategoryId == null ||
+                                    !categories.any(
+                                        (c) => c.id == _selectedCategoryId))) {
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted && _selectedCategoryId == null) {
+                                  setState(() =>
+                                      _selectedCategoryId =
+                                          categories.first.id);
+                                }
+                              });
+                            }
+                            if (profile.categoryAsDrawer) {
+                              final selectedCategory = categories
+                                  .where((c) => c.id == _selectedCategoryId)
+                                  .firstOrNull;
+                              final chipColor = selectedCategory != null
+                                  ? Color(selectedCategory.colorHex)
+                                  : theme.colorScheme.primary;
+                              return MihuuPressable(
+                                onTap: () => _openCategoryDrawer(
+                                  categories: categories,
+                                  suggested: suggested,
+                                ),
+                                pressedScale: 0.985,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 12,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: chipColor.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: ds.cardBorder
+                                          .withValues(alpha: 0.65),
                                     ),
-                                    const SizedBox(width: 10),
-                                    Expanded(
-                                      child: Text(
-                                        'Simpan garansi / masa pakai barang',
-                                        style: theme.textTheme.labelLarge
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      if (selectedCategory != null) ...[
+                                        Container(
+                                          width: 30,
+                                          height: 30,
+                                          decoration: BoxDecoration(
+                                            color: chipColor.withValues(
+                                              alpha: 0.25,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(9),
+                                          ),
+                                          child: Icon(
+                                            categoryIconFromKey(
+                                              selectedCategory.iconKey,
+                                            ),
+                                            size: 16,
+                                            color: theme.colorScheme.onSurface,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 10),
+                                      ],
+                                      Expanded(
+                                        child: Text(
+                                          selectedCategory?.name ??
+                                              'Pilih kategori',
+                                          style: theme.textTheme.bodyMedium
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      Icon(
+                                        LucideIcons.chevronDown,
+                                        size: 18,
+                                        color: theme
+                                            .colorScheme.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (suggested.isNotEmpty) ...[
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        LucideIcons.sparkles,
+                                        size: 13,
+                                        color: theme.colorScheme.primary,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Rekomendasi jam ini',
+                                        style: theme.textTheme.labelSmall
                                             ?.copyWith(
+                                          color: theme.colorScheme.primary,
                                           fontWeight: FontWeight.w700,
                                         ),
                                       ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: suggested.map((category) {
+                                        final selected =
+                                            category.id == _selectedCategoryId;
+                                        return Padding(
+                                          padding:
+                                              const EdgeInsets.only(right: 8),
+                                          child: MihuuChip(
+                                            label: category.name,
+                                            icon: categoryIconFromKey(
+                                              category.iconKey,
+                                            ),
+                                            selected: selected,
+                                            onTap: () {
+                                              _dismissAllKeyboards();
+                                              setState(
+                                                () => _selectedCategoryId =
+                                                    category.id,
+                                              );
+                                              _saveDraftIfNeeded();
+                                            },
+                                          ),
+                                        );
+                                      }).toList(),
                                     ),
-                                  ],
-                                ),
-                              ),
-                              if (_trackWarranty) ...[
-                                const SizedBox(height: 10),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    MihuuChip(
-                                      label: 'Garansi',
-                                      icon: LucideIcons.shieldCheck,
-                                      selected:
-                                          _trackKind == TrackedItemKind.warranty,
-                                      onTap: () => setState(() {
-                                        _trackKind = TrackedItemKind.warranty;
-                                        _trackDurationDays = 365;
-                                      }),
-                                    ),
-                                    MihuuChip(
-                                      label: 'Restock',
-                                      icon: LucideIcons.refreshCw,
-                                      selected:
-                                          _trackKind == TrackedItemKind.restock,
-                                      onTap: () => setState(() {
-                                        _trackKind = TrackedItemKind.restock;
-                                        _trackDurationDays = 60;
-                                      }),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: const [
-                                    (label: '30 hr', days: 30),
-                                    (label: '60 hr', days: 60),
-                                    (label: '6 bln', days: 180),
-                                    (label: '1 thn', days: 365),
-                                  ].map((opt) {
-                                    return MihuuChip(
-                                      label: opt.label,
-                                      selected: _trackDurationDays == opt.days,
-                                      onTap: () => setState(
-                                        () => _trackDurationDays = opt.days,
-                                      ),
-                                    );
-                                  }).toList(),
+                                  ),
+                                  const SizedBox(height: 10),
+                                ],
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: categories.map((category) {
+                                      final selected =
+                                          category.id == _selectedCategoryId;
+                                      final chipColor =
+                                          Color(category.colorHex);
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 8),
+                                        child: MihuuChip(
+                                          label: category.name,
+                                          icon: categoryIconFromKey(
+                                            category.iconKey,
+                                          ),
+                                          selected: selected,
+                                          selectedBackground:
+                                              chipColor.withValues(alpha: 0.62),
+                                          selectedForeground:
+                                              theme.colorScheme.onSurface,
+                                          unselectedBackground:
+                                              chipColor.withValues(alpha: 0.16),
+                                          selectedBorderColor: theme
+                                              .colorScheme.onSurface
+                                              .withValues(alpha: 0.35),
+                                          onTap: () {
+                                            _dismissAllKeyboards();
+                                            setState(
+                                              () => _selectedCategoryId =
+                                                  category.id,
+                                            );
+                                          },
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
                                 ),
                               ],
-                            ],
-                          ),
+                            );
+                          },
                         ),
-                      ],
-                      const SizedBox(height: 14),
-                      MihuuTextField(
-                        controller: _noteController,
-                        focusNode: _noteFocusNode,
-                        label: 'Catatan (opsional)',
-                        hint: 'Tambahkan detail kalau perlu',
-                        maxLines: 2,
-                        textCapitalization: TextCapitalization.sentences,
-                      ),
-                      if (_errorMessage != null) ...[
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 16),
                         Text(
-                          _errorMessage!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                            fontWeight: FontWeight.w500,
+                          'Kartu / Dompet',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 20),
-                      if (isEditing)
-                        MihuuButton(
-                          label: 'Simpan perubahan',
-                          height: 50,
-                          expand: true,
-                          onPressed: _isSaving ? null : () => _save(),
-                        )
-                      else
+                        const SizedBox(height: 8),
+                        cardsAsync.when(
+                          loading: () => const Padding(
+                            padding: EdgeInsets.symmetric(vertical: 8),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: MihuuLoader(size: 18, strokeWidth: 2),
+                            ),
+                          ),
+                          error: (_, _) => const Text('Gagal memuat kartu.'),
+                          data: (cards) {
+                            if (cards.isNotEmpty &&
+                                (_selectedCardId == null ||
+                                    !cards.any(
+                                        (c) => c.id == _selectedCardId))) {
+                              final defaultCard = cards.first;
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted &&
+                                    (_selectedCardId == null ||
+                                        !cards.any(
+                                            (c) => c.id == _selectedCardId))) {
+                                  setState(
+                                    () => _selectedCardId = defaultCard.id,
+                                  );
+                                }
+                              });
+                            }
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: cards.map((card) {
+                                  final selected = card.id == _selectedCardId;
+                                  final chipColor = Color(card.colorHex);
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: MihuuChip(
+                                      label: card.name,
+                                      icon: cardIconFromKey(card.iconKey),
+                                      selected: selected,
+                                      selectedBackground:
+                                          chipColor.withValues(alpha: 0.22),
+                                      selectedForeground:
+                                          theme.colorScheme.onSurface,
+                                      unselectedBackground:
+                                          chipColor.withValues(alpha: 0.08),
+                                      selectedBorderColor: chipColor,
+                                      onTap: () {
+                                        _dismissAllKeyboards();
+                                        setState(
+                                          () => _selectedCardId = card.id,
+                                        );
+                                      },
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 16),
+                        MihuuTextField(
+                          controller: _titleController,
+                          focusNode: _titleFocusNode,
+                          label: 'Judul (opsional)',
+                          hint: 'Mis. Kopi susu, Gaji bulanan',
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.next,
+                        ),
+                        const SizedBox(height: 16),
+                        _RelativeDateChips(
+                          selectedDate: _occurredAt,
+                          onSelect: (date) {
+                            _dismissAllKeyboards();
+                            setState(() => _occurredAt = date);
+                          },
+                        ),
+                        const SizedBox(height: 8),
                         Row(
                           children: [
                             Expanded(
-                              flex: 2,
-                              child: MihuuButton(
-                                label: 'Simpan + Lagi',
-                                variant: MihuuButtonVariant.secondary,
-                                height: 50,
-                                onPressed: _isSaving
-                                    ? null
-                                    : () => _save(continueEntry: true),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
                               flex: 3,
                               child: MihuuButton(
-                                label: 'Simpan transaksi',
-                                height: 50,
-                                onPressed: _isSaving ? null : () => _save(),
+                                label: _dateFormat.format(_occurredAt),
+                                icon: LucideIcons.calendar,
+                                variant: MihuuButtonVariant.secondary,
+                                alignment: Alignment.centerLeft,
+                                expand: true,
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                onPressed: _pickDate,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              flex: 2,
+                              child: MihuuButton(
+                                label: _timeFormat.format(_occurredAt),
+                                icon: LucideIcons.clock,
+                                variant: MihuuButtonVariant.secondary,
+                                alignment: Alignment.centerLeft,
+                                expand: true,
+                                height: 48,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                onPressed: _pickTime,
                               ),
                             ),
                           ],
                         ),
-                    ],
+                        if (_type == TransactionKind.expense) ...[
+                          const SizedBox(height: 16),
+                          Text(
+                            'Suasana hati (opsional)',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: SpendingMood.values.map((mood) {
+                                final selected = _mood == mood;
+                                final moodColor = spendingMoodColor(mood);
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: MihuuChip(
+                                    label: mood.label,
+                                    icon: spendingMoodIcon(mood),
+                                    selected: selected,
+                                    selectedBackground:
+                                        moodColor.withValues(alpha: 0.2),
+                                    selectedForeground: moodColor,
+                                    unselectedBackground:
+                                        moodColor.withValues(alpha: 0.07),
+                                    selectedBorderColor: moodColor,
+                                    onTap: () {
+                                      _dismissAllKeyboards();
+                                      setState(
+                                        () => _mood = selected ? null : mood,
+                                      );
+                                    },
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                          ),
+                        ],
+                        if ((categoriesAsync.value?.length ?? 0) >= 2) ...[
+                          const SizedBox(height: 16),
+                          SplitTransactionSection(
+                            enabled: _splitEnabled,
+                            totalAmount: effectiveAmount ?? 0,
+                            categories: categoriesAsync.value!,
+                            rows: _splitRows,
+                            onToggle: () {
+                              final categories = categoriesAsync.value!;
+                              _dismissAllKeyboards();
+                              setState(() {
+                                _splitEnabled = !_splitEnabled;
+                                if (_splitEnabled && _splitRows.isEmpty) {
+                                  final total = effectiveAmount ?? 0;
+                                  final half = total ~/ 2;
+                                  _splitRows.add(
+                                    SplitDraftRow(
+                                      categoryId: _selectedCategoryId ??
+                                          categories[0].id,
+                                      amount: half,
+                                    ),
+                                  );
+                                  _splitRows.add(
+                                    SplitDraftRow(
+                                      categoryId: categories[1].id,
+                                      amount: total - half,
+                                    ),
+                                  );
+                                }
+                              });
+                            },
+                            onAddRow: () {
+                              final categories = categoriesAsync.value!;
+                              setState(() {
+                                _splitRows.add(
+                                  SplitDraftRow(
+                                    categoryId: categories.first.id,
+                                  ),
+                                );
+                              });
+                            },
+                            onRemoveRow: (idx) {
+                              setState(() {
+                                final removed = _splitRows.removeAt(idx);
+                                removed.dispose();
+                              });
+                            },
+                            onChanged: () => setState(() {}),
+                          ),
+                        ],
+                        const SizedBox(height: 16),
+                        Text(
+                          'Tag / Hashtag (opsional)',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        MihuuPressable(
+                          onTap: _openTagDrawer,
+                          pressedScale: 0.985,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.04),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: ds.cardBorder.withValues(alpha: 0.65),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  LucideIcons.tag,
+                                  size: 16,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    _tagController.text.trim().isEmpty
+                                        ? 'Pilih atau tambah tag'
+                                        : _tagController.text.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: _tagController.text.trim().isEmpty
+                                          ? theme.colorScheme.onSurfaceVariant
+                                          : theme.colorScheme.onSurface,
+                                      fontWeight:
+                                          _tagController.text.trim().isEmpty
+                                              ? FontWeight.w500
+                                              : FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                Icon(
+                                  LucideIcons.chevronDown,
+                                  size: 18,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        TransactionImagePickerField(
+                          imagePath: _imagePath,
+                          isPicking: _isPickingImage,
+                          onPick: _pickImage,
+                          onRemove: () {
+                            _dismissAllKeyboards();
+                            setState(() => _imagePath = null);
+                          },
+                        ),
+                        if (_type == TransactionKind.expense &&
+                            widget.existing == null) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.onSurface
+                                  .withValues(alpha: 0.04),
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                MihuuPressable(
+                                  onTap: () {
+                                    _dismissAllKeyboards();
+                                    setState(
+                                      () => _trackWarranty = !_trackWarranty,
+                                    );
+                                  },
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        _trackWarranty
+                                            ? LucideIcons.squareCheck
+                                            : LucideIcons.square,
+                                        size: 20,
+                                        color: _trackWarranty
+                                            ? theme.colorScheme.primary
+                                            : theme
+                                                .colorScheme.onSurfaceVariant,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          'Simpan garansi / masa pakai barang',
+                                          style: theme.textTheme.labelLarge
+                                              ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_trackWarranty) ...[
+                                  const SizedBox(height: 10),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      MihuuChip(
+                                        label: 'Garansi',
+                                        icon: LucideIcons.shieldCheck,
+                                        selected: _trackKind ==
+                                            TrackedItemKind.warranty,
+                                        onTap: () => setState(() {
+                                          _trackKind = TrackedItemKind.warranty;
+                                          _trackDurationDays = 365;
+                                        }),
+                                      ),
+                                      MihuuChip(
+                                        label: 'Restock',
+                                        icon: LucideIcons.refreshCw,
+                                        selected: _trackKind ==
+                                            TrackedItemKind.restock,
+                                        onTap: () => setState(() {
+                                          _trackKind = TrackedItemKind.restock;
+                                          _trackDurationDays = 60;
+                                        }),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: const [
+                                      (label: '30 hr', days: 30),
+                                      (label: '60 hr', days: 60),
+                                      (label: '6 bln', days: 180),
+                                      (label: '1 thn', days: 365),
+                                    ].map((opt) {
+                                      return MihuuChip(
+                                        label: opt.label,
+                                        selected:
+                                            _trackDurationDays == opt.days,
+                                        onTap: () => setState(
+                                          () => _trackDurationDays = opt.days,
+                                        ),
+                                      );
+                                    }).toList(),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        MihuuTextField(
+                          controller: _noteController,
+                          focusNode: _noteFocusNode,
+                          label: 'Catatan (opsional)',
+                          hint: 'Tambahkan detail kalau perlu',
+                          maxLines: 2,
+                          textCapitalization: TextCapitalization.sentences,
+                        ),
+                        if (_errorMessage != null) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            _errorMessage!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.error,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: showStickyActions
+                ? DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: ds.cardBackground,
+                      border: Border(
+                        top: BorderSide(
+                          color: ds.cardBorder.withValues(alpha: 0.7),
+                          width: 1,
+                        ),
+                      ),
+                    ),
+                    child: SafeArea(
+                      top: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+                        child: isEditing
+                            ? MihuuButton(
+                                label: 'Simpan perubahan',
+                                height: 50,
+                                expand: true,
+                                onPressed: _isSaving ? null : () => _save(),
+                              )
+                            : Row(
+                                children: [
+                                  Expanded(
+                                    flex: 2,
+                                    child: MihuuButton(
+                                      label: 'Simpan + Lagi',
+                                      variant: MihuuButtonVariant.secondary,
+                                      height: 50,
+                                      onPressed: _isSaving
+                                          ? null
+                                          : () => _save(continueEntry: true),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    flex: 3,
+                                    child: MihuuButton(
+                                      label: 'Simpan transaksi',
+                                      height: 50,
+                                      onPressed:
+                                          _isSaving ? null : () => _save(),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                      ),
+                    ),
+                  )
+                : const SizedBox(width: double.infinity),
           ),
           AnimatedSize(
             duration: const Duration(milliseconds: 220),

@@ -70,9 +70,30 @@ class AmountCalculatorKeypad extends StatelessWidget {
               child: Row(
                 children: [
                   _KeypadButton(
+                    label: '+1rb',
+                    radius: radius,
+                    height: 36,
+                    compact: true,
+                    variant: _KeypadVariant.operator,
+                    accentColor: accentColor,
+                    accentSurface: accentSurface,
+                    onTap: () => onQuickAdd!(1000),
+                  ),
+                  _KeypadButton(
+                    label: '+2rb',
+                    radius: radius,
+                    height: 36,
+                    compact: true,
+                    variant: _KeypadVariant.operator,
+                    accentColor: accentColor,
+                    accentSurface: accentSurface,
+                    onTap: () => onQuickAdd!(2000),
+                  ),
+                  _KeypadButton(
                     label: '+5rb',
                     radius: radius,
                     height: 36,
+                    compact: true,
                     variant: _KeypadVariant.operator,
                     accentColor: accentColor,
                     accentSurface: accentSurface,
@@ -82,6 +103,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     label: '+10rb',
                     radius: radius,
                     height: 36,
+                    compact: true,
                     variant: _KeypadVariant.operator,
                     accentColor: accentColor,
                     accentSurface: accentSurface,
@@ -91,6 +113,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     label: '+50rb',
                     radius: radius,
                     height: 36,
+                    compact: true,
                     variant: _KeypadVariant.operator,
                     accentColor: accentColor,
                     accentSurface: accentSurface,
@@ -283,6 +306,7 @@ class _KeypadButton extends StatelessWidget {
     this.tooltip,
     this.flex = 1,
     this.height = 46,
+    this.compact = false,
     required this.radius,
     this.variant = _KeypadVariant.number,
     required this.accentColor,
@@ -295,6 +319,7 @@ class _KeypadButton extends StatelessWidget {
   final String? tooltip;
   final int flex;
   final double height;
+  final bool compact;
   final double radius;
   final _KeypadVariant variant;
   final Color accentColor;
@@ -349,7 +374,13 @@ class _KeypadButton extends StatelessWidget {
               ? Icon(icon, size: 20, color: fgColor)
               : Text(
                   label ?? '',
-                  style: theme.textTheme.titleMedium?.copyWith(
+                  maxLines: 1,
+                  style: (compact
+                          ? theme.textTheme.labelMedium?.copyWith(
+                              fontSize: 12.5,
+                            )
+                          : theme.textTheme.titleMedium)
+                      ?.copyWith(
                     fontWeight: variant == _KeypadVariant.number
                         ? FontWeight.w600
                         : FontWeight.w800,

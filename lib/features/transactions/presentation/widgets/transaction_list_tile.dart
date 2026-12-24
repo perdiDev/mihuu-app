@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -44,6 +45,8 @@ class TransactionListTile extends ConsumerWidget {
   final AmountDisplayStyle? amountStyle;
   final String highlightQuery;
 
+  static final _timeFormat = DateFormat('HH:mm', 'id_ID');
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
@@ -68,28 +71,28 @@ class TransactionListTile extends ConsumerWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: compact ? 13 : 16,
-          vertical: compact ? 8 : 14,
+          vertical: compact ? 8 : 12,
         ),
         child: Row(
           children: [
             Container(
-              width: compact ? 34 : 44,
-              height: compact ? 34 : 44,
+              width: compact ? 30 : 36,
+              height: compact ? 30 : 36,
               decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.34),
-                borderRadius: BorderRadius.circular(compact ? 10 : 14),
+                color: badgeColor.withValues(alpha: 0.30),
+                borderRadius: BorderRadius.circular(compact ? 9 : 11),
                 border: Border.all(
-                  color: badgeColor.withValues(alpha: 0.5),
+                  color: badgeColor.withValues(alpha: 0.45),
                   width: 0.8,
                 ),
               ),
               child: Icon(
                 categoryIconFromKey(transaction.categoryIconKey),
                 color: theme.colorScheme.onSurface,
-                size: compact ? 16 : 20,
+                size: compact ? 15 : 17,
               ),
             ),
-            SizedBox(width: compact ? 10 : 13),
+            SizedBox(width: compact ? 10 : 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -112,7 +115,7 @@ class TransactionListTile extends ConsumerWidget {
                         ),
                         const SizedBox(width: 4),
                       ],
-                      Expanded(
+                      Flexible(
                         child: HighlightedText(
                           transaction.title,
                           query: highlightQuery,
@@ -124,119 +127,152 @@ class TransactionListTile extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                    ],
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    children: [
-                      Flexible(
-                        child: HighlightedText(
-                          _subtitleText(),
-                          query: highlightQuery,
-                          style: theme.textTheme.bodySmall?.copyWith(
+                      if (transaction.cardName != null &&
+                          transaction.cardName!.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          '• ${transaction.cardName!}',
+                          style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w500,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
-                      ),
-                      if (transaction.imagePath != null &&
-                          transaction.imagePath!.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        Icon(
-                          LucideIcons.image,
-                          size: 13,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
                       ],
                     ],
                   ),
-                  if (!compact &&
-                      ((transaction.tag != null &&
-                              transaction.tag!.trim().isNotEmpty) ||
-                          SpendingMood.fromKey(transaction.mood) != null)) ...[
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
+                  if (_hasSubtitle) ...[
+                    const SizedBox(height: 3),
+                    Row(
                       children: [
-                        if (SpendingMood.fromKey(transaction.mood)
-                            case final mood?)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: spendingMoodColor(mood)
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  spendingMoodIcon(mood),
-                                  size: 11,
-                                  color: spendingMoodColor(mood),
-                                ),
-                                const SizedBox(width: 4),
-                                Text(
-                                  mood.label,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: spendingMoodColor(mood),
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        if (transaction.tag != null &&
-                            transaction.tag!.trim().isNotEmpty)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.06,
-                              ),
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              '#${transaction.tag!.trim()}',
-                              style: theme.textTheme.labelSmall?.copyWith(
+                        if (_noteText.isNotEmpty)
+                          Flexible(
+                            child: HighlightedText(
+                              _noteText,
+                              query: highlightQuery,
+                              style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
-                                fontWeight: FontWeight.w600,
                               ),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
+                        if (_hasImage) ...[
+                          if (_noteText.isNotEmpty) const SizedBox(width: 6),
+                          Icon(
+                            LucideIcons.image,
+                            size: 13,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
                       ],
+                    ),
+                  ],
+                  if (!compact &&
+                      (_parseTags(transaction.tag).isNotEmpty ||
+                          SpendingMood.fromKey(transaction.mood) != null)) ...[
+                    const SizedBox(height: 5),
+                    Builder(
+                      builder: (context) {
+                        final mood = SpendingMood.fromKey(transaction.mood);
+                        final tags = _parseTags(transaction.tag);
+                        final extraTagCount =
+                            tags.length > 1 ? tags.length - 1 : 0;
+                        return Row(
+                          children: [
+                            if (mood != null)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: spendingMoodColor(mood)
+                                      .withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      spendingMoodIcon(mood),
+                                      size: 9.5,
+                                      color: spendingMoodColor(mood),
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      mood.label,
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: spendingMoodColor(mood),
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            if (mood != null && tags.isNotEmpty)
+                              const SizedBox(width: 5),
+                            if (tags.isNotEmpty)
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme.colorScheme.onSurface
+                                        .withValues(
+                                      alpha: 0.06,
+                                    ),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Text(
+                                    '#${tags.first}',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ),
+                            if (extraTagCount > 0) ...[
+                              const SizedBox(width: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 5,
+                                  vertical: 1.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.onSurface.withValues(
+                                    alpha: 0.06,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  '+$extraTagCount',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ],
               ),
             ),
             const SizedBox(width: 12),
-            if (onPreview != null) ...[
-              MihuuPressable(
-                onTap: onPreview,
-                pressedScale: 0.9,
-                child: Padding(
-                  padding: const EdgeInsets.all(4),
-                  child: Icon(
-                    LucideIcons.eye,
-                    size: 14,
-                    color: theme.colorScheme.onSurfaceVariant
-                        .withValues(alpha: 0.55),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-            ],
             if (isOutlier) ...[
               Tooltip(
                 message: 'Nilai lebih tinggi dari rata-rata kategori',
@@ -251,31 +287,47 @@ class TransactionListTile extends ConsumerWidget {
               ),
               const SizedBox(width: 6),
             ],
-            Row(
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  isIncome
-                      ? LucideIcons.arrowDownLeft
-                      : LucideIcons.arrowUpRight,
-                  size: compact ? 12 : 14,
-                  color: isIncome ? ds.incomeColor : ds.expenseColor,
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isIncome
+                          ? LucideIcons.arrowDownLeft
+                          : LucideIcons.arrowUpRight,
+                      size: compact ? 12 : 14,
+                      color: isIncome ? ds.incomeColor : ds.expenseColor,
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      hideAmount
+                          ? (isIncome ? '+ ••••' : '- ••••')
+                          : CurrencyFormatter.formatSigned(
+                              transaction.amount,
+                              isIncome: isIncome,
+                              style: effectiveStyle,
+                            ),
+                      style: (compact
+                              ? theme.textTheme.bodyMedium
+                              : theme.textTheme.titleSmall)
+                          ?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: isIncome ? ds.incomeColor : ds.expenseColor,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 2),
+                const SizedBox(height: 2),
                 Text(
-                  hideAmount
-                      ? (isIncome ? '+ ••••' : '- ••••')
-                      : CurrencyFormatter.formatSigned(
-                          transaction.amount,
-                          isIncome: isIncome,
-                          style: effectiveStyle,
-                        ),
-                  style: (compact
-                          ? theme.textTheme.bodyMedium
-                          : theme.textTheme.titleSmall)
-                      ?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: isIncome ? ds.incomeColor : ds.expenseColor,
+                  _timeFormat.format(transaction.occurredAt),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant
+                        .withValues(alpha: 0.72),
+                    fontSize: 10.5,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -337,13 +389,19 @@ class TransactionListTile extends ConsumerWidget {
     );
   }
 
-  String _subtitleText() {
-    final category = transaction.categoryName ?? 'Lainnya';
-    final card = transaction.cardName;
-    final note = transaction.note?.trim();
-    final parts = <String>[category];
-    if (card != null && card.isNotEmpty) parts.add(card);
-    if (note != null && note.isNotEmpty) parts.add(note);
-    return parts.join(' • ');
+  List<String> _parseTags(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(RegExp(r'[,\s]+'))
+        .map((t) => t.trim().replaceFirst(RegExp(r'^#+'), ''))
+        .where((t) => t.isNotEmpty)
+        .toList();
   }
+
+  String get _noteText => transaction.note?.trim() ?? '';
+
+  bool get _hasImage =>
+      transaction.imagePath != null && transaction.imagePath!.isNotEmpty;
+
+  bool get _hasSubtitle => _noteText.isNotEmpty || _hasImage;
 }

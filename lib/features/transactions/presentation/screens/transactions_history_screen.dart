@@ -26,6 +26,7 @@ import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/outlier_detector.dart';
 import '../providers/transaction_providers.dart';
 import '../widgets/transaction_filter_sheet.dart';
+import '../widgets/transaction_detail_sheet.dart';
 import '../widgets/transaction_form_sheet.dart';
 import '../widgets/transaction_list_tile.dart';
 
@@ -483,9 +484,11 @@ class _TransactionsHistoryScreenState
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
+    final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
     final fabBottomOffset = widget.isShellTab
-        ? MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4
-        : MediaQuery.viewPaddingOf(context).bottom + 12;
+        ? MihuuBottomNav.visualHeight + bottomSafeArea + 4
+        : bottomSafeArea + 12;
+    final fabHiddenOffset = bottomSafeArea + 12;
     final now = DateTime.now();
     final isCurrentMonth =
         selectedMonth.year == now.year && selectedMonth.month == now.month;
@@ -501,8 +504,10 @@ class _TransactionsHistoryScreenState
     return MihuuThemedScaffold(
       floatingActionButton: _isSelectionMode
           ? null
-          : Padding(
-              padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
+          : MihuuDynamicFabPosition(
+              isShellTab: widget.isShellTab,
+              visibleBottom: fabBottomOffset,
+              hiddenBottom: fabHiddenOffset,
               child: MihuuFab(
                 icon: LucideIcons.plus,
                 tooltip: 'Catat',
@@ -981,9 +986,9 @@ class _TransactionsHistoryScreenState
                                                   ? _toggleSelection(
                                                       pinnedTransactions[i].id,
                                                     )
-                                                  : showTransactionFormSheet(
+                                                  : showTransactionDetailSheet(
                                                       context,
-                                                      existing:
+                                                      transaction:
                                                           pinnedTransactions[i],
                                                     ),
                                               onLongPress: () =>
@@ -1072,9 +1077,9 @@ class _TransactionsHistoryScreenState
                               onLongPress: (tx) => _toggleSelection(tx.id),
                               onEdit: (tx) => _isSelectionMode
                                   ? _toggleSelection(tx.id)
-                                  : showTransactionFormSheet(
+                                  : showTransactionDetailSheet(
                                       context,
-                                      existing: tx,
+                                      transaction: tx,
                                     ),
                               onDelete: (tx) =>
                                   _confirmAndDelete(context, ref, tx),

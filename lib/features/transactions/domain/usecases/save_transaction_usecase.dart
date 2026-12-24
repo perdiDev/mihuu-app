@@ -22,9 +22,6 @@ class SaveTransactionUseCase {
     List<TransactionSplitEntity> splits = const [],
   }) async {
     final trimmedTitle = title.trim();
-    if (trimmedTitle.isEmpty) {
-      throw const TransactionFailure('Judul transaksi wajib diisi ya.');
-    }
     if (amount <= 0) {
       throw const TransactionFailure('Nominal harus lebih dari Rp0 ya.');
     }
