@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_filter.dart';
 import '../providers/transaction_providers.dart';
@@ -36,7 +38,6 @@ class _TransactionFilterSheet extends ConsumerStatefulWidget {
 
 class _TransactionFilterSheetState
     extends ConsumerState<_TransactionFilterSheet> {
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
   static const _collapsedCategoryLimit = 6;
   static const _amountPresets = <_AmountPreset>[
     _AmountPreset(label: '< Rp50rb', max: 50000),
@@ -159,6 +160,9 @@ class _TransactionFilterSheetState
       a.year == b.year && a.month == b.month && a.day == b.day;
 
   Future<void> _pickDateRange() async {
+    final s = AppStrings.of(
+      ref.read(userProfileProvider.select((p) => p.language)),
+    );
     final now = DateTime.now();
     final initialRange = (_startDate != null && _endDate != null)
         ? DateTimeRange(start: _startDate!, end: _endDate!)
@@ -168,9 +172,9 @@ class _TransactionFilterSheetState
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year + 1, 12, 31),
       initialDateRange: initialRange,
-      helpText: 'Pilih rentang tanggal',
-      saveText: 'Pakai',
-      cancelText: 'Batal',
+      helpText: s.filterPickDateRange,
+      saveText: s.filterUse,
+      cancelText: s.cancel,
     );
     if (picked != null && mounted) {
       setState(() {
@@ -208,6 +212,9 @@ class _TransactionFilterSheetState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final dateFormat = DateFormat('d MMM yyyy', language.localeCode);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final expenseCats =
         ref.watch(categoriesByTypeProvider(TransactionKind.expense)).value ??
@@ -248,14 +255,14 @@ class _TransactionFilterSheetState
             Row(
               children: [
                 Text(
-                  'Filter Transaksi',
+                  s.filterTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 const Spacer(),
                 MihuuButton(
-                  label: 'Reset',
+                  label: s.filterReset,
                   variant: MihuuButtonVariant.ghost,
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -265,7 +272,7 @@ class _TransactionFilterSheetState
             ),
             const SizedBox(height: 14),
             Text(
-              'Urutkan',
+              s.filterSort,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -277,23 +284,23 @@ class _TransactionFilterSheetState
               runSpacing: 8,
               children: [
                 MihuuChip(
-                  label: 'Terbaru',
+                  label: s.filterSortNewest,
                   selected: _sort == TransactionSort.newest,
                   onTap: () => setState(() => _sort = TransactionSort.newest),
                 ),
                 MihuuChip(
-                  label: 'Terlama',
+                  label: s.filterSortOldest,
                   selected: _sort == TransactionSort.oldest,
                   onTap: () => setState(() => _sort = TransactionSort.oldest),
                 ),
                 MihuuChip(
-                  label: 'Nominal terbesar',
+                  label: s.filterSortHighest,
                   selected: _sort == TransactionSort.highestAmount,
                   onTap: () =>
                       setState(() => _sort = TransactionSort.highestAmount),
                 ),
                 MihuuChip(
-                  label: 'Nominal terkecil',
+                  label: s.filterSortLowest,
                   selected: _sort == TransactionSort.lowestAmount,
                   onTap: () =>
                       setState(() => _sort = TransactionSort.lowestAmount),
@@ -302,7 +309,7 @@ class _TransactionFilterSheetState
             ),
             const SizedBox(height: 16),
             Text(
-              'Jenis Transaksi',
+              s.filterType,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -314,7 +321,7 @@ class _TransactionFilterSheetState
               runSpacing: 8,
               children: [
                 MihuuChip(
-                  label: 'Semua',
+                  label: s.filterAll,
                   selected: _type == null,
                   onTap: () => setState(() {
                     _type = null;
@@ -322,7 +329,7 @@ class _TransactionFilterSheetState
                   }),
                 ),
                 MihuuChip(
-                  label: 'Pengeluaran',
+                  label: s.filterExpense,
                   selected: _type == TransactionKind.expense,
                   onTap: () => setState(() {
                     _type = TransactionKind.expense;
@@ -330,7 +337,7 @@ class _TransactionFilterSheetState
                   }),
                 ),
                 MihuuChip(
-                  label: 'Pemasukan',
+                  label: s.filterIncome,
                   selected: _type == TransactionKind.income,
                   onTap: () => setState(() {
                     _type = TransactionKind.income;
@@ -342,7 +349,7 @@ class _TransactionFilterSheetState
             if (cards.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                'Dompet / Kartu',
+                s.filterWallet,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -354,7 +361,7 @@ class _TransactionFilterSheetState
                 runSpacing: 8,
                 children: [
                   MihuuChip(
-                    label: 'Semua',
+                    label: s.filterAll,
                     selected: _cardId == null,
                     onTap: () => setState(() => _cardId = null),
                   ),
@@ -374,7 +381,7 @@ class _TransactionFilterSheetState
               Row(
                 children: [
                   Text(
-                    'Kategori',
+                    s.filterCategory,
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -383,7 +390,7 @@ class _TransactionFilterSheetState
                   if (_selectedCategoryIds.isNotEmpty) ...[
                     const SizedBox(width: 6),
                     Text(
-                      '(${_selectedCategoryIds.length} dipilih)',
+                      '(${s.txSelectedCount(_selectedCategoryIds.length)})',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -421,7 +428,7 @@ class _TransactionFilterSheetState
                     runSpacing: 8,
                     children: [
                       MihuuChip(
-                        label: 'Semua',
+                        label: s.filterAll,
                         selected: _selectedCategoryIds.isEmpty,
                         onTap: () => setState(_selectedCategoryIds.clear),
                       ),
@@ -440,8 +447,8 @@ class _TransactionFilterSheetState
                       if (canCollapse)
                         MihuuChip(
                           label: _categoriesExpanded
-                              ? 'Ringkas'
-                              : 'Lihat semua (+$hiddenCount)',
+                              ? s.filterShowLess
+                              : s.filterShowAll(hiddenCount),
                           selected: false,
                           icon: _categoriesExpanded
                               ? LucideIcons.chevronUp
@@ -457,7 +464,7 @@ class _TransactionFilterSheetState
             ],
             const SizedBox(height: 16),
             Text(
-              'Rentang Tanggal',
+              s.filterDateRange,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -469,17 +476,17 @@ class _TransactionFilterSheetState
               runSpacing: 8,
               children: [
                 MihuuChip(
-                  label: '7 Hari Terakhir',
+                  label: s.filterLast7Days,
                   selected: _isPresetSelected(7),
                   onTap: () => _applyDaysPreset(7),
                 ),
                 MihuuChip(
-                  label: '30 Hari Terakhir',
+                  label: s.filterLast30Days,
                   selected: _isPresetSelected(30),
                   onTap: () => _applyDaysPreset(30),
                 ),
                 MihuuChip(
-                  label: 'Bulan Lalu',
+                  label: s.filterLastMonth,
                   selected: _isLastMonthSelected(),
                   onTap: _applyLastMonthPreset,
                 ),
@@ -491,8 +498,8 @@ class _TransactionFilterSheetState
                 Expanded(
                   child: MihuuButton(
                     label: (_startDate != null && _endDate != null)
-                        ? '${_dateFormat.format(_startDate!)} – ${_dateFormat.format(_endDate!)}'
-                        : 'Pilih rentang tanggal',
+                        ? '${dateFormat.format(_startDate!)} – ${dateFormat.format(_endDate!)}'
+                        : s.filterPickDateRange,
                     icon: LucideIcons.calendarRange,
                     variant: MihuuButtonVariant.secondary,
                     height: 44,
@@ -504,7 +511,7 @@ class _TransactionFilterSheetState
                   const SizedBox(width: 8),
                   MihuuIconButton(
                     icon: LucideIcons.x,
-                    tooltip: 'Hapus tanggal',
+                    tooltip: s.filterClearDate,
                     size: 44,
                     onPressed: () => setState(() {
                       _startDate = null;
@@ -516,7 +523,7 @@ class _TransactionFilterSheetState
             ),
             const SizedBox(height: 16),
             Text(
-              'Batas Nominal (Rupiah)',
+              s.filterAmountRange,
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
                 color: theme.colorScheme.onSurfaceVariant,
@@ -541,8 +548,8 @@ class _TransactionFilterSheetState
                 Expanded(
                   child: MihuuTextField(
                     controller: _minController,
-                    label: 'Minimal',
-                    hint: 'Contoh: 10.000',
+                    label: s.filterMin,
+                    hint: s.filterMinHint,
                     keyboardType: TextInputType.number,
                     inputFormatters: const [RupiahInputFormatter()],
                     textCapitalization: TextCapitalization.none,
@@ -552,8 +559,8 @@ class _TransactionFilterSheetState
                 Expanded(
                   child: MihuuTextField(
                     controller: _maxController,
-                    label: 'Maksimal',
-                    hint: 'Contoh: 100.000',
+                    label: s.filterMax,
+                    hint: s.filterMaxHint,
                     keyboardType: TextInputType.number,
                     inputFormatters: const [RupiahInputFormatter()],
                     textCapitalization: TextCapitalization.none,
@@ -563,7 +570,7 @@ class _TransactionFilterSheetState
             ),
             const SizedBox(height: 20),
             MihuuButton(
-              label: 'Terapkan Filter',
+              label: s.filterApply,
               icon: LucideIcons.check,
               expand: true,
               onPressed: _apply,

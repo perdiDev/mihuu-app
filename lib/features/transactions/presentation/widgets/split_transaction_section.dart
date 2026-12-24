@@ -1,10 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_split_entity.dart';
 import 'category_icon_helper.dart';
@@ -43,7 +46,7 @@ class SplitDraftRow {
   }
 }
 
-class SplitTransactionSection extends StatelessWidget {
+class SplitTransactionSection extends ConsumerWidget {
   const SplitTransactionSection({
     super.key,
     required this.enabled,
@@ -66,9 +69,11 @@ class SplitTransactionSection extends StatelessWidget {
   final VoidCallback onChanged;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final allocated = rows.fold<int>(0, (sum, r) => sum + r.amount);
     final remaining = totalAmount - allocated;
     final matched = totalAmount > 0 && remaining == 0;
@@ -106,13 +111,13 @@ class SplitTransactionSection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Pecah transaksi multi-kategori',
+                        s.splitTitle,
                         style: theme.textTheme.labelLarge?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
-                        'Bagi satu struk ke beberapa kategori sekaligus',
+                        s.splitSubtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -131,6 +136,7 @@ class SplitTransactionSection extends StatelessWidget {
                 row: rows[i],
                 categories: categories,
                 canRemove: rows.length > 2,
+                s: s,
                 onRemove: () => onRemoveRow(i),
                 onChanged: onChanged,
               ),
@@ -141,10 +147,14 @@ class SplitTransactionSection extends StatelessWidget {
                 Expanded(
                   child: Text(
                     matched
-                        ? 'Total pecahan cocok!'
+                        ? s.splitMatched
                         : remaining > 0
-                            ? 'Sisa: ${CurrencyFormatter.format(remaining)}'
-                            : 'Lebih: ${CurrencyFormatter.format(-remaining)}',
+                            ? s.splitRemaining(
+                                CurrencyFormatter.format(remaining),
+                              )
+                            : s.splitOver(
+                                CurrencyFormatter.format(-remaining),
+                              ),
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: matched ? ds.incomeColor : ds.expenseColor,
@@ -152,7 +162,7 @@ class SplitTransactionSection extends StatelessWidget {
                   ),
                 ),
                 MihuuButton(
-                  label: 'Tambah',
+                  label: s.splitAdd,
                   icon: LucideIcons.plus,
                   variant: MihuuButtonVariant.secondary,
                   height: 36,
@@ -174,6 +184,7 @@ class _SplitRowCard extends StatelessWidget {
     required this.row,
     required this.categories,
     required this.canRemove,
+    required this.s,
     required this.onRemove,
     required this.onChanged,
   });
@@ -182,6 +193,7 @@ class _SplitRowCard extends StatelessWidget {
   final SplitDraftRow row;
   final List<CategoryEntity> categories;
   final bool canRemove;
+  final AppStrings s;
   final VoidCallback onRemove;
   final VoidCallback onChanged;
 
@@ -203,7 +215,7 @@ class _SplitRowCard extends StatelessWidget {
           Row(
             children: [
               Text(
-                'Bagian ${index + 1}',
+                s.splitPart(index + 1),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
@@ -213,7 +225,7 @@ class _SplitRowCard extends StatelessWidget {
               if (canRemove)
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Hapus bagian',
+                  tooltip: s.splitRemovePart,
                   size: 26,
                   iconSize: 14,
                   bordered: false,
@@ -268,7 +280,7 @@ class _SplitRowCard extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
-                hintText: 'Nominal pecahan',
+                hintText: s.splitAmountHint,
                 isDense: true,
                 border: InputBorder.none,
                 contentPadding: const EdgeInsets.symmetric(vertical: 10),

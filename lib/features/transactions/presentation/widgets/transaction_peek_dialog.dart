@@ -7,10 +7,12 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/receipt_zoom_viewer.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/spending_mood.dart';
 import '../../domain/entities/transaction_entity.dart';
@@ -53,12 +55,14 @@ class _TransactionPeekCard extends ConsumerWidget {
   final bool hideAmount;
   final VoidCallback? onEdit;
 
-  static final _dateTimeFmt = DateFormat('EEEE, d MMM yyyy • HH:mm', 'id_ID');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final dateTimeFmt =
+        DateFormat('EEEE, d MMM yyyy • HH:mm', language.localeCode);
     final isIncome = transaction.type == TransactionKind.income;
     final badgeColor = transaction.categoryColorHex != null
         ? Color(transaction.categoryColorHex!)
@@ -123,7 +127,7 @@ class _TransactionPeekCard extends ConsumerWidget {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          _dateTimeFmt.format(transaction.occurredAt.toLocal()),
+                          dateTimeFmt.format(transaction.occurredAt.toLocal()),
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -133,7 +137,7 @@ class _TransactionPeekCard extends ConsumerWidget {
                   ),
                   MihuuIconButton(
                     icon: LucideIcons.x,
-                    tooltip: 'Tutup',
+                    tooltip: s.close,
                     size: 32,
                     iconSize: 16,
                     bordered: false,
@@ -155,7 +159,7 @@ class _TransactionPeekCard extends ConsumerWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      isIncome ? 'Pemasukan' : 'Pengeluaran',
+                      isIncome ? s.filterIncome : s.filterExpense,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -184,7 +188,7 @@ class _TransactionPeekCard extends ConsumerWidget {
                 children: [
                   _MetaPill(
                     icon: LucideIcons.tag,
-                    label: transaction.categoryName ?? 'Lainnya',
+                    label: transaction.categoryName ?? s.txOtherCategory,
                     onTap: () {
                       HapticFeedback.selectionClick();
                       Navigator.of(context).pop();
@@ -294,18 +298,18 @@ class _TransactionPeekCard extends ConsumerWidget {
                                 color: Colors.black.withValues(alpha: 0.58),
                                 borderRadius: BorderRadius.circular(999),
                               ),
-                              child: const Row(
+                              child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  Icon(
+                                  const Icon(
                                     LucideIcons.zoomIn,
                                     size: 13,
                                     color: Colors.white,
                                   ),
-                                  SizedBox(width: 4),
+                                  const SizedBox(width: 4),
                                   Text(
-                                    'Perbesar',
-                                    style: TextStyle(
+                                    s.txZoomIn,
+                                    style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
                                       fontWeight: FontWeight.w600,
@@ -324,7 +328,7 @@ class _TransactionPeekCard extends ConsumerWidget {
               if (onEdit != null) ...[
                 const SizedBox(height: 16),
                 MihuuButton(
-                  label: 'Ubah Transaksi',
+                  label: s.txEditAction,
                   icon: LucideIcons.pencil,
                   expand: true,
                   height: 44,

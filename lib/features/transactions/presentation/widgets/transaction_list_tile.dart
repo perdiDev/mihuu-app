@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -45,12 +46,13 @@ class TransactionListTile extends ConsumerWidget {
   final AmountDisplayStyle? amountStyle;
   final String highlightQuery;
 
-  static final _timeFormat = DateFormat('HH:mm', 'id_ID');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final timeFormat = DateFormat('HH:mm', language.localeCode);
     final AmountDisplayStyle effectiveStyle = amountStyle ??
         ref.watch(
           userProfileProvider.select<AmountDisplayStyle>(
@@ -275,7 +277,7 @@ class TransactionListTile extends ConsumerWidget {
             const SizedBox(width: 12),
             if (isOutlier) ...[
               Tooltip(
-                message: 'Nilai lebih tinggi dari rata-rata kategori',
+                message: s.txOutlierTooltip,
                 child: Container(
                   width: 7,
                   height: 7,
@@ -323,7 +325,7 @@ class TransactionListTile extends ConsumerWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  _timeFormat.format(transaction.occurredAt),
+                  timeFormat.format(transaction.occurredAt),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant
                         .withValues(alpha: 0.72),
@@ -362,7 +364,7 @@ class TransactionListTile extends ConsumerWidget {
             Icon(LucideIcons.copy, color: ds.incomeColor, size: 18),
             const SizedBox(width: 6),
             Text(
-              'Duplikasi',
+              s.txDuplicateAction,
               style: theme.textTheme.labelMedium?.copyWith(
                 color: ds.incomeColor,
                 fontWeight: FontWeight.w700,

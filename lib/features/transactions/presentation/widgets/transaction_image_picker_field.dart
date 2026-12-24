@@ -1,14 +1,17 @@
 import 'dart:io';
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/receipt_zoom_viewer.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 
 /// Optional offline image attachment preview and picker trigger.
-class TransactionImagePickerField extends StatelessWidget {
+class TransactionImagePickerField extends ConsumerWidget {
   const TransactionImagePickerField({
     super.key,
     required this.imagePath,
@@ -23,17 +26,17 @@ class TransactionImagePickerField extends StatelessWidget {
   final VoidCallback onRemove;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final radius = (ds.cardRadius * 0.72).clamp(12.0, 18.0);
     final hasImage = imagePath != null && imagePath!.isNotEmpty;
 
     if (!hasImage) {
       return MihuuButton(
-        label: isPicking
-            ? 'Membuka foto...'
-            : 'Tambah gambar / struk (opsional)',
+        label: isPicking ? s.imgPickerOpening : s.imgPickerAdd,
         icon: isPicking
             ? LucideIcons.clock
             : LucideIcons.image,
@@ -62,7 +65,7 @@ class TransactionImagePickerField extends StatelessWidget {
               context,
               imagePath: imagePath!,
               heroTag: heroTag,
-              title: 'Foto Struk',
+              title: s.imgPickerReceiptTitle,
             ),
             child: ClipRRect(
               borderRadius:
@@ -94,14 +97,14 @@ class TransactionImagePickerField extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Gambar terlampir',
+                  s.imgPickerAttached,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Tersimpan offline di perangkat',
+                  s.imgPickerOffline,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -111,7 +114,7 @@ class TransactionImagePickerField extends StatelessWidget {
           ),
           MihuuIconButton(
             onPressed: isPicking ? null : onPick,
-            tooltip: 'Ganti gambar',
+            tooltip: s.imgPickerReplace,
             icon: LucideIcons.pencil,
             size: 36,
             iconSize: 18,
@@ -120,7 +123,7 @@ class TransactionImagePickerField extends StatelessWidget {
           ),
           MihuuIconButton(
             onPressed: onRemove,
-            tooltip: 'Hapus gambar',
+            tooltip: s.imgPickerRemove,
             icon: LucideIcons.trash2,
             size: 36,
             iconSize: 18,

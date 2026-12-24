@@ -5,9 +5,11 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/spending_mood.dart';
 import '../../domain/entities/transaction_entity.dart';
@@ -36,13 +38,14 @@ class TransactionDetailSheet extends ConsumerWidget {
 
   final TransactionEntity transaction;
 
-  static final DateFormat _dateTimeFormat =
-      DateFormat('EEEE, d MMM yyyy • HH:mm', 'id_ID');
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final dateTimeFormat =
+        DateFormat('EEEE, d MMM yyyy • HH:mm', language.localeCode);
     final tx = transaction;
     final isIncome = tx.type == TransactionKind.income;
     final accentColor = isIncome ? ds.incomeColor : ds.expenseColor;
@@ -122,7 +125,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  isIncome ? 'Pemasukan' : 'Pengeluaran',
+                                  isIncome ? s.filterIncome : s.filterExpense,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: accentColor,
                                     fontWeight: FontWeight.w700,
@@ -151,7 +154,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Nominal',
+                            s.txDetailAmount,
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -183,20 +186,20 @@ class TransactionDetailSheet extends ConsumerWidget {
                         children: [
                           _DetailRow(
                             icon: LucideIcons.layoutGrid,
-                            label: 'Kategori',
+                            label: s.filterCategory,
                             value: tx.categoryName ?? '-',
                           ),
                           _DetailDivider(color: ds.cardBorder),
                           _DetailRow(
                             icon: LucideIcons.wallet,
-                            label: 'Dompet / Kartu',
+                            label: s.filterWallet,
                             value: tx.cardName ?? '-',
                           ),
                           _DetailDivider(color: ds.cardBorder),
                           _DetailRow(
                             icon: LucideIcons.calendar,
-                            label: 'Tanggal',
-                            value: _dateTimeFormat.format(tx.occurredAt),
+                            label: s.txDetailDate,
+                            value: dateTimeFormat.format(tx.occurredAt),
                           ),
                           if (tx.tag != null && tx.tag!.trim().isNotEmpty) ...[
                             _DetailDivider(color: ds.cardBorder),
@@ -218,9 +221,9 @@ class TransactionDetailSheet extends ConsumerWidget {
                             _DetailDivider(color: ds.cardBorder),
                             _DetailRow(
                               icon: LucideIcons.sparkles,
-                              label: 'Status',
+                              label: s.txDetailStatus,
                               value: [
-                                if (tx.isPinned) 'Disematkan',
+                                if (tx.isPinned) s.txDetailPinned,
                                 if (tx.isWorthIt) 'Worth It',
                               ].join(' • '),
                             ),
@@ -243,7 +246,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Catatan',
+                              s.txDetailNote,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w600,
@@ -273,7 +276,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Rincian Split',
+                              s.txDetailSplitBreakdown,
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w600,
@@ -291,7 +294,8 @@ class TransactionDetailSheet extends ConsumerWidget {
                                       child: Text(
                                         split.note?.isNotEmpty == true
                                             ? split.note!
-                                            : (split.categoryName ?? 'Kategori'),
+                                            : (split.categoryName ??
+                                                s.filterCategory),
                                         style: theme.textTheme.bodyMedium,
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -332,7 +336,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                 children: [
                   Expanded(
                     child: MihuuButton(
-                      label: 'Tutup',
+                      label: s.close,
                       variant: MihuuButtonVariant.secondary,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
@@ -340,7 +344,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: MihuuButton(
-                      label: 'Edit',
+                      label: s.txDetailEdit,
                       icon: LucideIcons.pencil,
                       onPressed: () {
                         Navigator.of(context).pop();

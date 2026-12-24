@@ -1,11 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 
 /// Custom in-app keypad for Rupiah input with basic integer math operators.
-class AmountCalculatorKeypad extends StatelessWidget {
+class AmountCalculatorKeypad extends ConsumerWidget {
   const AmountCalculatorKeypad({
     super.key,
     required this.accentColor,
@@ -32,8 +35,10 @@ class AmountCalculatorKeypad extends StatelessWidget {
   final ValueChanged<int>? onQuickAdd;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final radius = (ds.cardRadius * 0.6).clamp(10.0, 16.0);
 
     return DecoratedBox(
@@ -70,7 +75,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
               child: Row(
                 children: [
                   _KeypadButton(
-                    label: '+1rb',
+                    label: s.keypadQuick1k,
                     radius: radius,
                     height: 36,
                     compact: true,
@@ -80,7 +85,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     onTap: () => onQuickAdd!(1000),
                   ),
                   _KeypadButton(
-                    label: '+2rb',
+                    label: s.keypadQuick2k,
                     radius: radius,
                     height: 36,
                     compact: true,
@@ -90,7 +95,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     onTap: () => onQuickAdd!(2000),
                   ),
                   _KeypadButton(
-                    label: '+5rb',
+                    label: s.keypadQuick5k,
                     radius: radius,
                     height: 36,
                     compact: true,
@@ -100,7 +105,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     onTap: () => onQuickAdd!(5000),
                   ),
                   _KeypadButton(
-                    label: '+10rb',
+                    label: s.keypadQuick10k,
                     radius: radius,
                     height: 36,
                     compact: true,
@@ -110,7 +115,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
                     onTap: () => onQuickAdd!(10000),
                   ),
                   _KeypadButton(
-                    label: '+50rb',
+                    label: s.keypadQuick50k,
                     radius: radius,
                     height: 36,
                     compact: true,
@@ -150,7 +155,7 @@ class AmountCalculatorKeypad extends StatelessWidget {
               ),
               _KeypadButton(
                 icon: LucideIcons.delete,
-                tooltip: 'Hapus',
+                tooltip: s.keypadDelete,
                 radius: radius,
                 variant: _KeypadVariant.muted,
                 accentColor: accentColor,
@@ -277,9 +282,9 @@ class AmountCalculatorKeypad extends StatelessWidget {
                 onTap: () => onDigit('000'),
               ),
               _KeypadButton(
-                label: 'Selesai',
+                label: s.keypadDone,
                 icon: LucideIcons.check,
-                tooltip: 'Selesai',
+                tooltip: s.keypadDone,
                 flex: 2,
                 radius: radius,
                 variant: _KeypadVariant.accent,

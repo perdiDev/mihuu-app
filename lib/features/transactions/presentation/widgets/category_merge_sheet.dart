@@ -2,8 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../providers/transaction_providers.dart';
@@ -33,23 +35,25 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
   int? _targetId;
   bool _merging = false;
 
-  Future<void> _confirmMerge(List<CategoryEntity> categories) async {
+  Future<void> _confirmMerge(
+    List<CategoryEntity> categories,
+    AppStrings s,
+  ) async {
     final source =
         categories.where((c) => c.id == _sourceId).firstOrNull;
     final target =
         categories.where((c) => c.id == _targetId).firstOrNull;
     if (source == null || target == null) return;
     if (source.id == target.id) {
-      showMihuuToast(context, 'Pilih dua kategori yang berbeda ya.');
+      showMihuuToast(context, s.catMergeSameError);
       return;
     }
 
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Gabung "${source.name}" → "${target.name}"?',
-      message:
-          'Semua transaksi, split, budget, template, dan aturan berulang dari "${source.name}" akan dipindahkan ke "${target.name}" tanpa kehilangan riwayat. Kategori "${source.name}" lalu dihapus.',
-      confirmLabel: 'Gabung Aman',
+      title: s.catMergeConfirmTitle(source.name, target.name),
+      message: s.catMergeConfirmMessage(source.name, target.name),
+      confirmLabel: s.catMergeConfirmLabel,
     );
     if (!confirmed || !mounted) return;
 
@@ -65,7 +69,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
       Navigator.of(context).pop();
       showMihuuToast(
         context,
-        'Berhasil! $moved transaksi dari "${source.name}" pindah ke "${target.name}".',
+        s.catMergeSuccess(moved, source.name, target.name),
       );
     } on TransactionFailure catch (e) {
       if (mounted) {
@@ -79,6 +83,8 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final categoriesAsync = ref.watch(categoriesByTypeProvider(_type));
 
     return Container(
@@ -98,14 +104,14 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Gabung Kategori Aman',
+              s.catMergeTitle,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
               ),
             ),
             const SizedBox(height: 4),
             Text(
-              'Satukan dua kategori yang mirip tanpa kehilangan satu pun riwayat transaksi.',
+              s.catMergeSubtitle,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -114,7 +120,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
             Row(
               children: [
                 MihuuChip(
-                  label: 'Pengeluaran',
+                  label: s.filterExpense,
                   selected: _type == TransactionKind.expense,
                   onTap: () => setState(() {
                     _type = TransactionKind.expense;
@@ -124,7 +130,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                 ),
                 const SizedBox(width: 8),
                 MihuuChip(
-                  label: 'Pemasukan',
+                  label: s.filterIncome,
                   selected: _type == TransactionKind.income,
                   onTap: () => setState(() {
                     _type = TransactionKind.income;
@@ -140,11 +146,11 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                 padding: EdgeInsets.all(24),
                 child: Center(child: MihuuLoader()),
               ),
-              error: (_, _) => const Text('Gagal memuat daftar kategori.'),
+              error: (_, _) => Text(s.catMergeLoadError),
               data: (categories) {
                 if (categories.length < 2) {
                   return Text(
-                    'Butuh minimal 2 kategori untuk bisa digabung.',
+                    s.catMergeNeedTwo,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -155,7 +161,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '1. Kategori yang akan dipindah (asal):',
+                      s.catMergeSourceLabel,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -179,7 +185,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      '2. Gabungkan ke kategori (tujuan):',
+                      s.catMergeTargetLabel,
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -202,7 +208,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                     ),
                     const SizedBox(height: 20),
                     MihuuButton(
-                      label: _merging ? 'Menggabungkan...' : 'Gabung Sekarang',
+                      label: _merging ? s.catMergeMerging : s.catMergeNow,
                       icon: LucideIcons.merge,
                       expand: true,
                       height: 48,
@@ -210,7 +216,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                               _sourceId == null ||
                               _targetId == null)
                           ? null
-                          : () => _confirmMerge(categories),
+                          : () => _confirmMerge(categories, s),
                     ),
                   ],
                 );

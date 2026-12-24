@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/app_theme_provider.dart';
@@ -841,7 +842,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             _isSaving = false;
             _isKeypadVisible = true;
           });
-          showMihuuToast(context, 'Tersimpan: $savedLabel. Yuk catat lagi!');
+          showMihuuToast(
+            context,
+            AppStrings.of(
+              ref.read(userProfileProvider).language,
+            ).txFormSavedContinue(savedLabel),
+          );
         } else {
           Navigator.of(context).pop();
         }
@@ -901,6 +907,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
         ? AmountExpressionEvaluator.evaluatePreview(_amountExpression)
         : null;
     final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final dateFormat = DateFormat('d MMM yyyy', profile.language.localeCode);
+    final timeFormat = DateFormat('HH:mm', profile.language.localeCode);
     final effectiveAmount =
         previewAmount ?? AmountExpressionEvaluator.evaluate(_amountExpression);
     final realityCheckText = (_type == TransactionKind.expense &&
@@ -919,7 +928,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       body: Column(
         children: [
           MihuuHeader(
-            title: isEditing ? 'Edit transaksi' : 'Catat transaksi',
+            title: isEditing ? s.txFormEditTitle : s.txFormNewTitle,
             showBack: true,
           ),
           Expanded(
@@ -963,7 +972,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Draf terakhir otomatis dipulihkan',
+                                    s.txFormDraftRestored,
                                     style:
                                         theme.textTheme.labelSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
@@ -982,7 +991,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                     });
                                   },
                                   child: Text(
-                                    'Buang',
+                                    s.txFormDiscard,
                                     style:
                                         theme.textTheme.labelSmall?.copyWith(
                                       color: ds.expenseColor,
@@ -996,6 +1005,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         ],
                         _TypeToggleBar(
                           selected: _type,
+                          s: s,
                           onChanged: (next) {
                             setState(() {
                               _type = next;
@@ -1017,6 +1027,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             accentColor: accentColor,
                             accentSurface: accentSurface,
                             realityCheckText: realityCheckText,
+                            s: s,
                             onTap: () {
                               if (_amountErrorHighlighted) {
                                 setState(() => _amountErrorHighlighted = false);
@@ -1027,7 +1038,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Kategori',
+                          s.filterCategory,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -1043,7 +1054,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             ),
                           ),
                           error: (_, _) =>
-                              const Text('Gagal memuat kategori.'),
+                              Text(s.txFormCategoryLoadError),
                           data: (rawCategories) {
                             final categories =
                                 SmartCategoryHelper.sortCategories(
@@ -1124,7 +1135,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                       Expanded(
                                         child: Text(
                                           selectedCategory?.name ??
-                                              'Pilih kategori',
+                                              s.txFormSelectCategory,
                                           style: theme.textTheme.bodyMedium
                                               ?.copyWith(
                                             fontWeight: FontWeight.w700,
@@ -1155,7 +1166,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                       ),
                                       const SizedBox(width: 5),
                                       Text(
-                                        'Rekomendasi jam ini',
+                                        s.txFormSuggestedNow,
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                           color: theme.colorScheme.primary,
@@ -1239,7 +1250,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Kartu / Dompet',
+                          s.filterWallet,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -1254,7 +1265,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                               child: MihuuLoader(size: 18, strokeWidth: 2),
                             ),
                           ),
-                          error: (_, _) => const Text('Gagal memuat kartu.'),
+                          error: (_, _) => Text(s.txFormCardLoadError),
                           data: (cards) {
                             if (cards.isNotEmpty &&
                                 (_selectedCardId == null ||
@@ -1308,14 +1319,15 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         MihuuTextField(
                           controller: _titleController,
                           focusNode: _titleFocusNode,
-                          label: 'Judul (opsional)',
-                          hint: 'Mis. Kopi susu, Gaji bulanan',
+                          label: s.txFormTitleLabel,
+                          hint: s.txFormTitleHint,
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.next,
                         ),
                         const SizedBox(height: 16),
                         _RelativeDateChips(
                           selectedDate: _occurredAt,
+                          s: s,
                           onSelect: (date) {
                             _dismissAllKeyboards();
                             setState(() => _occurredAt = date);
@@ -1327,7 +1339,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             Expanded(
                               flex: 3,
                               child: MihuuButton(
-                                label: _dateFormat.format(_occurredAt),
+                                label: dateFormat.format(_occurredAt),
                                 icon: LucideIcons.calendar,
                                 variant: MihuuButtonVariant.secondary,
                                 alignment: Alignment.centerLeft,
@@ -1343,7 +1355,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             Expanded(
                               flex: 2,
                               child: MihuuButton(
-                                label: _timeFormat.format(_occurredAt),
+                                label: timeFormat.format(_occurredAt),
                                 icon: LucideIcons.clock,
                                 variant: MihuuButtonVariant.secondary,
                                 alignment: Alignment.centerLeft,
@@ -1360,7 +1372,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         if (_type == TransactionKind.expense) ...[
                           const SizedBox(height: 16),
                           Text(
-                            'Suasana hati (opsional)',
+                            s.txFormMoodLabel,
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
@@ -1449,7 +1461,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         ],
                         const SizedBox(height: 16),
                         Text(
-                          'Tag / Hashtag (opsional)',
+                          s.txFormTagLabel,
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -1483,7 +1495,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                 Expanded(
                                   child: Text(
                                     _tagController.text.trim().isEmpty
-                                        ? 'Pilih atau tambah tag'
+                                        ? s.txFormTagHint
                                         : _tagController.text.trim(),
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -1552,7 +1564,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Text(
-                                          'Simpan garansi / masa pakai barang',
+                                          s.txFormTrackWarranty,
                                           style: theme.textTheme.labelLarge
                                               ?.copyWith(
                                             fontWeight: FontWeight.w700,
@@ -1569,7 +1581,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                     runSpacing: 8,
                                     children: [
                                       MihuuChip(
-                                        label: 'Garansi',
+                                        label: s.txFormWarranty,
                                         icon: LucideIcons.shieldCheck,
                                         selected: _trackKind ==
                                             TrackedItemKind.warranty,
@@ -1579,7 +1591,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                         }),
                                       ),
                                       MihuuChip(
-                                        label: 'Restock',
+                                        label: s.txFormRestock,
                                         icon: LucideIcons.refreshCw,
                                         selected: _trackKind ==
                                             TrackedItemKind.restock,
@@ -1594,11 +1606,11 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                   Wrap(
                                     spacing: 8,
                                     runSpacing: 8,
-                                    children: const [
-                                      (label: '30 hr', days: 30),
-                                      (label: '60 hr', days: 60),
-                                      (label: '6 bln', days: 180),
-                                      (label: '1 thn', days: 365),
+                                    children: [
+                                      (label: s.txFormDuration30d, days: 30),
+                                      (label: s.txFormDuration60d, days: 60),
+                                      (label: s.txFormDuration6m, days: 180),
+                                      (label: s.txFormDuration1y, days: 365),
                                     ].map((opt) {
                                       return MihuuChip(
                                         label: opt.label,
@@ -1619,8 +1631,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         MihuuTextField(
                           controller: _noteController,
                           focusNode: _noteFocusNode,
-                          label: 'Catatan (opsional)',
-                          hint: 'Tambahkan detail kalau perlu',
+                          label: s.txFormNoteLabel,
+                          hint: s.txFormNoteHint,
                           maxLines: 2,
                           textCapitalization: TextCapitalization.sentences,
                         ),
@@ -1662,7 +1674,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
                         child: isEditing
                             ? MihuuButton(
-                                label: 'Simpan perubahan',
+                                label: s.txFormSaveChanges,
                                 height: 50,
                                 expand: true,
                                 onPressed: _isSaving ? null : () => _save(),
@@ -1672,7 +1684,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                   Expanded(
                                     flex: 2,
                                     child: MihuuButton(
-                                      label: 'Simpan + Lagi',
+                                      label: s.txFormSaveAndMore,
                                       variant: MihuuButtonVariant.secondary,
                                       height: 50,
                                       onPressed: _isSaving
@@ -1684,7 +1696,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                   Expanded(
                                     flex: 3,
                                     child: MihuuButton(
-                                      label: 'Simpan transaksi',
+                                      label: s.txFormSave,
                                       height: 50,
                                       onPressed:
                                           _isSaving ? null : () => _save(),
@@ -1725,10 +1737,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
 class _RelativeDateChips extends StatelessWidget {
   const _RelativeDateChips({
     required this.selectedDate,
+    required this.s,
     required this.onSelect,
   });
 
   final DateTime selectedDate;
+  final AppStrings s;
   final ValueChanged<DateTime> onSelect;
 
   bool _isSameDay(DateTime a, DateTime b) =>
@@ -1746,17 +1760,17 @@ class _RelativeDateChips extends StatelessWidget {
       runSpacing: 6,
       children: [
         MihuuChip(
-          label: 'Hari Ini',
+          label: s.txFormToday,
           selected: _isSameDay(selectedDate, today),
           onTap: () => onSelect(today),
         ),
         MihuuChip(
-          label: 'Kemarin',
+          label: s.txFormYesterday,
           selected: _isSameDay(selectedDate, yesterday),
           onTap: () => onSelect(yesterday),
         ),
         MihuuChip(
-          label: '2 Hari Lalu',
+          label: s.txFormTwoDaysAgo,
           selected: _isSameDay(selectedDate, twoDaysAgo),
           onTap: () => onSelect(twoDaysAgo),
         ),
@@ -1774,6 +1788,7 @@ class _AmountDisplayCard extends StatelessWidget {
     required this.accentColor,
     required this.accentSurface,
     this.realityCheckText,
+    required this.s,
     required this.onTap,
   });
 
@@ -1784,6 +1799,7 @@ class _AmountDisplayCard extends StatelessWidget {
   final Color accentColor;
   final Color accentSurface;
   final String? realityCheckText;
+  final AppStrings s;
   final VoidCallback onTap;
 
   @override
@@ -1816,7 +1832,7 @@ class _AmountDisplayCard extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    'Nominal',
+                    s.txDetailAmount,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -1834,7 +1850,7 @@ class _AmountDisplayCard extends StatelessWidget {
                       ),
                       const SizedBox(width: 4),
                       Text(
-                        isActive ? 'Tutup tombol' : 'Hitung / isi',
+                        isActive ? s.txFormHideKeypad : s.txFormShowKeypad,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: accentColor.withValues(alpha: 0.85),
                           fontWeight: FontWeight.w600,
@@ -1919,10 +1935,12 @@ class _AmountDisplayCard extends StatelessWidget {
 class _TypeToggleBar extends StatelessWidget {
   const _TypeToggleBar({
     required this.selected,
+    required this.s,
     required this.onChanged,
   });
 
   final TransactionKind selected;
+  final AppStrings s;
   final ValueChanged<TransactionKind> onChanged;
 
   @override
@@ -1940,7 +1958,7 @@ class _TypeToggleBar extends StatelessWidget {
         children: [
           Expanded(
             child: _ToggleSegment(
-              label: 'Pengeluaran',
+              label: s.filterExpense,
               icon: LucideIcons.arrowUpRight,
               isSelected: selected == TransactionKind.expense,
               activeColor: ds.expenseColor,
@@ -1951,7 +1969,7 @@ class _TypeToggleBar extends StatelessWidget {
           const SizedBox(width: 4),
           Expanded(
             child: _ToggleSegment(
-              label: 'Pemasukan',
+              label: s.filterIncome,
               icon: LucideIcons.arrowDownLeft,
               isSelected: selected == TransactionKind.income,
               activeColor: ds.incomeColor,
