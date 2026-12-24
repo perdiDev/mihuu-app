@@ -9,6 +9,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_error_state.dart';
@@ -26,7 +27,6 @@ class MihuuWrappedScreen extends ConsumerStatefulWidget {
 }
 
 class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
   static const _shareChannel = MethodChannel('com.perdi.mihuu/share');
   final PageController _pageController = PageController();
   final GlobalKey _cardBoundaryKey = GlobalKey();
@@ -40,7 +40,7 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
     super.dispose();
   }
 
-  Future<void> _exportCardPng() async {
+  Future<void> _exportCardPng(AppStrings s) async {
     if (_exporting) return;
     setState(() => _exporting = true);
     try {
@@ -55,11 +55,11 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(byteData.buffer.asUint8List());
       if (mounted) {
-        showMihuuToast(context, 'Kartu rekap disimpan: $fileName');
+        showMihuuToast(context, s.wrappedSavedPng(fileName));
       }
     } on Exception catch (_) {
       if (mounted) {
-        showMihuuToast(context, 'Gagal menyimpan gambar kartu. Coba lagi ya.');
+        showMihuuToast(context, s.wrappedSaveFailed);
       }
     } finally {
       if (mounted) setState(() => _exporting = false);
@@ -67,28 +67,29 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
   }
 
   Future<void> _shareSummaryText({
+    required AppStrings s,
     required MonthlyWrappedData wrapped,
     required int streakDays,
   }) async {
-    final amountLine = _hideAmounts
-        ? 'Nominal disembunyikan (Mode Privasi)'
-        : 'Tabungan bersih: ${CurrencyFormatter.format(wrapped.netSaved)}';
-    final text = 'Rekap Mihuu ${wrapped.monthLabel}\n'
-        '• Streak mencatat: $streakDays hari\n'
-        '• No-Spend Day: ${wrapped.noSpendDays} hari\n'
-        '• Kategori juara: ${wrapped.topCategoryName}\n'
-        '• $amountLine';
+    final text = s.wrappedShareText(
+      monthLabel: wrapped.monthLabel,
+      streakDays: streakDays,
+      noSpendDays: wrapped.noSpendDays,
+      topCategoryName: wrapped.topCategoryName,
+      hideAmounts: _hideAmounts,
+      formattedNetSaved: CurrencyFormatter.format(wrapped.netSaved),
+    );
     try {
       await _shareChannel.invokeMethod<bool>('shareText', {'text': text});
     } on MissingPluginException {
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) {
-        showMihuuToast(context, 'Ringkasan disalin ke clipboard!');
+        showMihuuToast(context, s.wrappedCopied);
       }
     } on PlatformException {
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) {
-        showMihuuToast(context, 'Ringkasan disalin ke clipboard!');
+        showMihuuToast(context, s.wrappedCopied);
       }
     }
   }
@@ -96,8 +97,10 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
   @override
   Widget build(BuildContext context) {
     final selectedMonth = ref.watch(selectedMonthProvider);
-    final monthLabel = _monthFormat.format(selectedMonth);
     final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
+    final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
+    final monthLabel = monthFormat.format(selectedMonth);
     final streakAsync = ref.watch(streakBadgeSummaryProvider);
     final streakDays = streakAsync.asData?.value.currentStreak ?? 0;
     final txAsync = ref.watch(
@@ -113,14 +116,14 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
         children: [
           MihuuHeader(
             title: 'Mihuu Wrapped',
-            subtitle: 'Rekap manis $monthLabel',
+            subtitle: s.wrappedSubtitle(monthLabel),
             showBack: true,
           ),
           Expanded(
             child: txAsync.when(
               loading: () => const Center(child: MihuuLoader()),
               error: (error, stackTrace) => MihuuErrorState(
-                message: 'Rekap belum bisa dimuat. Coba lagi nanti ya.',
+                message: s.wrappedLoadError,
                 error: error,
                 stackTrace: stackTrace,
                 contextLabel: 'while loading monthly wrapped',
@@ -144,50 +147,60 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
                     background: const Color(0xFFDDF3E6),
                     accent: const Color(0xFF1F6F4F),
                     icon: LucideIcons.coins,
-                    eyebrow: 'Tabungan Bulan Ini',
+                    eyebrow: s.wrappedTabSavings,
                     bigValue: CurrencyFormatter.format(wrapped.netSaved),
                     subtitle: wrapped.netSaved >= 0
-                        ? 'Pemasukan ${CurrencyFormatter.format(wrapped.totalIncome)} dikurangi pengeluaran ${CurrencyFormatter.format(wrapped.totalExpense)}.'
-                        : 'Pengeluaran sedikit lebih besar dari pemasukan bulan ini. Semangat bulan depan!',
+                        ? s.wrappedSavingsPosSub(
+                            CurrencyFormatter.format(wrapped.totalIncome),
+                            CurrencyFormatter.format(wrapped.totalExpense),
+                          )
+                        : s.wrappedSavingsNegSub,
                   ),
                   _WrappedSlideCard(
                     background: const Color(0xFFFDE8D4),
                     accent: const Color(0xFFA0531A),
                     icon: LucideIcons.trophy,
-                    eyebrow: 'Kategori Juara 1',
+                    eyebrow: s.wrappedTopCatEyebrow,
                     bigValue: wrapped.topCategoryName,
                     subtitle: wrapped.topCategoryAmount > 0
-                        ? 'Total ${CurrencyFormatter.format(wrapped.topCategoryAmount)} dihabiskan di kategori ini sepanjang $monthLabel.'
-                        : 'Belum ada pengeluaran tercatat di bulan ini.',
+                        ? s.wrappedTopCatSub(
+                            CurrencyFormatter.format(wrapped.topCategoryAmount),
+                            monthLabel,
+                          )
+                        : s.wrappedTopCatEmpty,
                   ),
                   _WrappedSlideCard(
                     background: const Color(0xFFFCE2EB),
                     accent: const Color(0xFF9F1239),
                     icon: LucideIcons.cookie,
-                    eyebrow: 'Momen Lapar Mata',
-                    bigValue: '${wrapped.impulsiveCount}x transaksi',
+                    eyebrow: s.wrappedImpulsiveEyebrow,
+                    bigValue: s.wrappedImpulsiveValue(wrapped.impulsiveCount),
                     subtitle: wrapped.impulsiveCount > 0
-                        ? 'Total ${CurrencyFormatter.format(wrapped.impulsiveAmount)} dari jajan impulsif. Nggak apa-apa, sesekali boleh kok!'
-                        : 'Wih bersih banget! Belum ada transaksi bertanda "Lapar Mata" bulan ini.',
+                        ? s.wrappedImpulsiveSub(
+                            CurrencyFormatter.format(wrapped.impulsiveAmount),
+                          )
+                        : s.wrappedImpulsiveEmpty,
                   ),
                   _WrappedSlideCard(
                     background: const Color(0xFFE6E1F9),
                     accent: const Color(0xFF4F3B8F),
                     icon: LucideIcons.heart,
-                    eyebrow: 'Pesan untukmu',
-                    bigValue: '${wrapped.totalTransactions} catatan rapi',
+                    eyebrow: s.wrappedNoteEyebrow,
+                    bigValue: s.wrappedNoteValue(wrapped.totalTransactions),
                     subtitle: wrapped.appreciationMessage,
                   ),
                   _ShareableRecapSlide(
                     boundaryKey: _cardBoundaryKey,
+                    s: s,
                     wrapped: wrapped,
                     streakDays: streakDays,
                     hideAmounts: _hideAmounts,
                     exporting: _exporting,
                     onToggleHide: () =>
                         setState(() => _hideAmounts = !_hideAmounts),
-                    onSaveImage: _exportCardPng,
+                    onSaveImage: () => _exportCardPng(s),
                     onShareText: () => _shareSummaryText(
+                      s: s,
                       wrapped: wrapped,
                       streakDays: streakDays,
                     ),
@@ -243,6 +256,7 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
 class _ShareableRecapSlide extends StatelessWidget {
   const _ShareableRecapSlide({
     required this.boundaryKey,
+    required this.s,
     required this.wrapped,
     required this.streakDays,
     required this.hideAmounts,
@@ -253,6 +267,7 @@ class _ShareableRecapSlide extends StatelessWidget {
   });
 
   final GlobalKey boundaryKey;
+  final AppStrings s;
   final MonthlyWrappedData wrapped;
   final int streakDays;
   final bool hideAmounts;
@@ -297,7 +312,7 @@ class _ShareableRecapSlide extends StatelessWidget {
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'MIHUU REKAP • ${wrapped.monthLabel.toUpperCase()}',
+                        s.wrappedRecapHeader(wrapped.monthLabel),
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: const Color(0xFF9F4A65),
                           fontWeight: FontWeight.w800,
@@ -310,35 +325,35 @@ class _ShareableRecapSlide extends StatelessWidget {
                   _RecapStatRow(
                     icon: LucideIcons.flame,
                     color: const Color(0xFFD9822B),
-                    label: 'Streak Mencatat',
-                    value: '$streakDays hari',
+                    label: s.wrappedStatStreak,
+                    value: s.wrappedDays(streakDays),
                   ),
                   const SizedBox(height: 12),
                   _RecapStatRow(
                     icon: LucideIcons.leaf,
                     color: const Color(0xFF2E7D5B),
-                    label: 'No-Spend Day',
-                    value: '${wrapped.noSpendDays} hari',
+                    label: s.wrappedStatNoSpend,
+                    value: s.wrappedDays(wrapped.noSpendDays),
                   ),
                   const SizedBox(height: 12),
                   _RecapStatRow(
                     icon: LucideIcons.trophy,
                     color: const Color(0xFF7B5EA7),
-                    label: 'Kategori Juara',
+                    label: s.wrappedStatTopCat,
                     value: wrapped.topCategoryName,
                   ),
                   const SizedBox(height: 12),
                   _RecapStatRow(
                     icon: LucideIcons.wallet,
                     color: const Color(0xFF9F4A65),
-                    label: 'Tabungan Bersih',
+                    label: s.wrappedStatNetSaved,
                     value: hideAmounts
-                        ? 'Disembunyikan'
+                        ? s.wrappedHidden
                         : CurrencyFormatter.format(wrapped.netSaved),
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Dicatat rapi 100% offline dengan Mihuu',
+                    s.wrappedFooter,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: const Color(0xFF5F5B66),
                     ),
@@ -352,7 +367,7 @@ class _ShareableRecapSlide extends StatelessWidget {
         Row(
           children: [
             MihuuChip(
-              label: hideAmounts ? 'Nominal Sembunyi' : 'Tampilkan Rp',
+              label: hideAmounts ? s.wrappedHideAmounts : s.wrappedShowAmounts,
               icon: hideAmounts ? LucideIcons.eyeOff : LucideIcons.eye,
               selected: hideAmounts,
               onTap: onToggleHide,
@@ -364,7 +379,7 @@ class _ShareableRecapSlide extends StatelessWidget {
           children: [
             Expanded(
               child: MihuuButton(
-                label: exporting ? 'Menyimpan...' : 'Simpan PNG',
+                label: exporting ? s.wrappedSaving : s.wrappedSavePng,
                 icon: LucideIcons.download,
                 height: 44,
                 onPressed: exporting ? null : onSaveImage,
@@ -373,7 +388,7 @@ class _ShareableRecapSlide extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: MihuuButton(
-                label: 'Bagikan',
+                label: s.wrappedShare,
                 icon: LucideIcons.share2,
                 variant: MihuuButtonVariant.secondary,
                 height: 44,

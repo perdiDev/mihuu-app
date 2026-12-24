@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
@@ -41,7 +42,6 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 }
 
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
-  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
   final ScrollController _scrollController = ScrollController();
 
   @override
@@ -71,9 +71,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     final now = DateTime.now();
     final isCurrentMonth =
         selectedMonth.year == now.year && selectedMonth.month == now.month;
-    final hideAmount = ref.watch(
-      userProfileProvider.select((s) => s.balanceHidden),
-    );
+    final profile = ref.watch(userProfileProvider);
+    final hideAmount = profile.balanceHidden;
+    final strings = AppStrings.of(profile.language);
+    final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
     final analyticsAsync = ref.watch(
       monthlyDashboardAnalyticsProvider(
         year: selectedMonth.year,
@@ -102,19 +103,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       for (final tx in yearTxAsync.value ?? const [])
         '${tx.occurredAt.year}-${tx.occurredAt.month.toString().padLeft(2, '0')}',
     };
-    final monthLabel = _monthFormat.format(selectedMonth);
+    final monthLabel = monthFormat.format(selectedMonth);
 
     return MihuuThemedScaffold(
       body: Stack(
         children: [
           Column(
         children: [
-          const MihuuHeader(
-            title: 'Dashboard',
-            subtitle: 'Ringkasan arus kas & kebiasaan belanjamu',
+          MihuuHeader(
+            title: strings.dashboardTitle,
+            subtitle: strings.dashboardSubtitle,
           ),
           _AnalyticsMonthBar(
             label: monthLabel,
+            previousTooltip: strings.previousMonth,
+            nextTooltip: strings.nextMonth,
             onTapLabel: () async {
               final picked = await showMonthYearGridPicker(
                 context,
@@ -134,18 +137,17 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               ref.read(selectedMonthProvider.notifier).nextMonth();
             },
           ),
-          const GentleCoachMark(
+          GentleCoachMark(
             markKey: 'analytics_month_gestures',
             icon: LucideIcons.calendarRange,
-            message:
-                'Tip: Ketuk nama bulan untuk lompat cepat, atau geser kartu saldo kiri/kanan untuk pindah bulan.',
-            margin: EdgeInsets.fromLTRB(16, 0, 16, 10),
+            message: strings.analyticsMonthGestureTip,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           ),
           Expanded(
             child: analyticsAsync.when(
               loading: () => const MihuuAnalyticsSkeleton(),
               error: (error, stackTrace) => MihuuErrorState(
-                message: 'Maaf, dashboard bulan ini belum bisa dimuat.',
+                message: strings.analyticsLoadError,
                 error: error,
                 stackTrace: stackTrace,
                 contextLabel: 'while loading analytics summary',
@@ -209,8 +211,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     const SizedBox(height: 16),
                   ],
                   _QuickStatsRow(
-                    incomeCount: analytics.incomeCount,
-                    expenseCount: analytics.expenseCount,
+                    totalRecordsLabel: strings.totalRecords,
+                    transactionCountLabel: strings.transactionCount(
+                      analytics.incomeCount + analytics.expenseCount,
+                    ),
+                    topCategoryLabel: strings.topCategory,
                     topCategoryName:
                         analytics.topExpenseCategory?.categoryName ?? '-',
                   ),
@@ -259,7 +264,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                   ),
                   const SizedBox(height: 16),
                   _WrappedShortcutCard(
-                    monthLabel: monthLabel,
+                    subtitle: strings.wrappedShortcutSubtitle(monthLabel),
                     onTap: () => context.push('/wrapped'),
                   ),
                   const SizedBox(height: 16),
@@ -267,17 +272,27 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                     loading: () => const SizedBox.shrink(),
                     error: (_, _) => const SizedBox.shrink(),
                     data: (budgetSummary) => _BudgetSnapshotCard(
-                      totalSpent: budgetSummary.totalSpent,
-                      totalLimit: budgetSummary.totalLimit,
-                      overallPercent: budgetSummary.overallPercent,
+                      title: strings.budgetStatus,
+                      subtitle: budgetSummary.items.isNotEmpty
+                          ? strings.budgetStatusUsed(
+                              budgetSummary.overallPercent,
+                              CurrencyFormatter.format(
+                                budgetSummary.totalSpent,
+                              ),
+                              CurrencyFormatter.format(
+                                budgetSummary.totalLimit,
+                              ),
+                            )
+                          : strings.budgetStatusEmpty,
                       overBudgetCount: budgetSummary.overBudgetCount,
-                      hasBudgets: budgetSummary.items.isNotEmpty,
                       onOpenBudget: () => context.go('/budget'),
                     ),
                   ),
                   const SizedBox(height: 12),
                   _HistoryShortcutCard(
-                    totalCount: analytics.totalCount,
+                    title: strings.historyShortcutTitle,
+                    subtitle:
+                        strings.historyShortcutSubtitle(analytics.totalCount),
                     onTap: () => context.push('/riwayat'),
                   ),
                 ],
@@ -314,12 +329,16 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
 class _AnalyticsMonthBar extends StatelessWidget {
   const _AnalyticsMonthBar({
     required this.label,
+    required this.previousTooltip,
+    required this.nextTooltip,
     required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
   });
 
   final String label;
+  final String previousTooltip;
+  final String nextTooltip;
   final VoidCallback onTapLabel;
   final VoidCallback onPrevious;
   final VoidCallback onNext;
@@ -344,7 +363,7 @@ class _AnalyticsMonthBar extends StatelessWidget {
         child: Row(
           children: [
             MihuuIconButton(
-              tooltip: 'Bulan sebelumnya',
+              tooltip: previousTooltip,
               icon: LucideIcons.chevronLeft,
               size: 34,
               iconSize: 20,
@@ -370,7 +389,7 @@ class _AnalyticsMonthBar extends StatelessWidget {
               ),
             ),
             MihuuIconButton(
-              tooltip: 'Bulan berikutnya',
+              tooltip: nextTooltip,
               icon: LucideIcons.chevronRight,
               size: 34,
               iconSize: 20,
@@ -387,13 +406,15 @@ class _AnalyticsMonthBar extends StatelessWidget {
 
 class _QuickStatsRow extends StatelessWidget {
   const _QuickStatsRow({
-    required this.incomeCount,
-    required this.expenseCount,
+    required this.totalRecordsLabel,
+    required this.transactionCountLabel,
+    required this.topCategoryLabel,
     required this.topCategoryName,
   });
 
-  final int incomeCount;
-  final int expenseCount;
+  final String totalRecordsLabel;
+  final String transactionCountLabel;
+  final String topCategoryLabel;
   final String topCategoryName;
 
   @override
@@ -410,14 +431,14 @@ class _QuickStatsRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Total Catatan',
+                    totalRecordsLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '${incomeCount + expenseCount} transaksi',
+                    transactionCountLabel,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleSmall?.copyWith(
@@ -436,7 +457,7 @@ class _QuickStatsRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Kategori Terbesar',
+                    topCategoryLabel,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -462,19 +483,15 @@ class _QuickStatsRow extends StatelessWidget {
 
 class _BudgetSnapshotCard extends StatelessWidget {
   const _BudgetSnapshotCard({
-    required this.totalSpent,
-    required this.totalLimit,
-    required this.overallPercent,
+    required this.title,
+    required this.subtitle,
     required this.overBudgetCount,
-    required this.hasBudgets,
     required this.onOpenBudget,
   });
 
-  final int totalSpent;
-  final int totalLimit;
-  final int overallPercent;
+  final String title;
+  final String subtitle;
   final int overBudgetCount;
-  final bool hasBudgets;
   final VoidCallback onOpenBudget;
 
   @override
@@ -511,16 +528,14 @@ class _BudgetSnapshotCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Status Budget',
+                    title,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    hasBudgets
-                        ? 'Terpakai $overallPercent% (${CurrencyFormatter.format(totalSpent)} / ${CurrencyFormatter.format(totalLimit)})'
-                        : 'Belum ada budget. Ketuk untuk mulai mengatur.',
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -546,11 +561,11 @@ class _BudgetSnapshotCard extends StatelessWidget {
 
 class _WrappedShortcutCard extends StatelessWidget {
   const _WrappedShortcutCard({
-    required this.monthLabel,
+    required this.subtitle,
     required this.onTap,
   });
 
-  final String monthLabel;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -590,7 +605,7 @@ class _WrappedShortcutCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Buka rekap kartu pastel $monthLabel',
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
@@ -614,11 +629,13 @@ class _WrappedShortcutCard extends StatelessWidget {
 
 class _HistoryShortcutCard extends StatelessWidget {
   const _HistoryShortcutCard({
-    required this.totalCount,
+    required this.title,
+    required this.subtitle,
     required this.onTap,
   });
 
-  final int totalCount;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
@@ -651,14 +668,14 @@ class _HistoryShortcutCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Riwayat Transaksi',
+                    title,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Lihat semua catatan ($totalCount transaksi bulan ini)',
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
@@ -63,21 +64,6 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen>
     with WidgetsBindingObserver {
-  static const _indonesianMonths = [
-    'Januari',
-    'Februari',
-    'Maret',
-    'April',
-    'Mei',
-    'Juni',
-    'Juli',
-    'Agustus',
-    'September',
-    'Oktober',
-    'November',
-    'Desember',
-  ];
-
   static const _homeWidgetService = HomeWidgetService();
   static const _deviceIntegrationService = DeviceIntegrationService();
   final ScrollController _scrollController = ScrollController();
@@ -273,6 +259,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final selectedCardId = ref.watch(selectedDashboardCardProvider);
     final computeSummary = ref.watch(computeDashboardSummaryUseCaseProvider);
     final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
     final streakAsync = ref.watch(streakBadgeSummaryProvider);
     final endingTrials = ref.watch(endingSoonTrialsProvider);
     final quickDrafts = ref.watch(quickInboxProvider);
@@ -280,7 +267,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final summaryAsync = demoMode
         ? AsyncValue.data(DemoSampleData.buildSummary(now))
         : realSummaryAsync;
-    final monthLabel = '${_indonesianMonths[now.month - 1]} ${now.year}';
+    final monthLabel = '${s.monthName(now.month)} ${now.year}';
     final theme = Theme.of(context);
     final isZen = profile.zenModeEnabled;
 
@@ -297,7 +284,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             current.difference(_lastBackPressedAt!) >
                 const Duration(seconds: 2)) {
           _lastBackPressedAt = current;
-          showMihuuToast(context, 'Ketuk sekali lagi untuk keluar');
+          showMihuuToast(context, s.pressBackAgainToExit);
           return;
         }
         SystemNavigator.pop();
@@ -341,7 +328,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           final deckItems = <BalanceDeckItem>[
             BalanceDeckItem(
               id: null,
-              title: 'Saldo Bulan Ini',
+              title: s.dashboardBalanceThisMonth,
               monthLabel: monthLabel,
               balance: summary.balance,
               totalIncome: summary.totalIncome,
