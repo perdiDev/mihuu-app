@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/app_icon_service.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -17,14 +18,19 @@ class AppIconScreen extends ConsumerWidget {
     final activeKey = ref.watch(
       userProfileProvider.select((s) => s.appIconKey),
     );
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Ikon Aplikasi',
-            subtitle: 'Pilih wajah kucing Mihuu favoritmu di layar utama',
+          MihuuHeader(
+            title: isEn ? 'App Icon' : 'Ikon Aplikasi',
+            subtitle: isEn
+                ? 'Choose your favorite Mihuu cat face for the home screen'
+                : 'Pilih wajah kucing Mihuu favoritmu di layar utama',
             showBack: true,
           ),
           Expanded(
@@ -58,8 +64,12 @@ class AppIconScreen extends ConsumerWidget {
                           showMihuuToast(
                             context,
                             ok
-                                ? 'Ikon "${option.label}" aktif! Cek layar utama HP ya.'
-                                : 'Gaya ikon "${option.label}" disimpan (aktif di perangkat Android).',
+                                ? (isEn
+                                    ? 'Icon "${option.label}" is active! Check your home screen.'
+                                    : 'Ikon "${option.label}" aktif! Cek layar utama HP ya.')
+                                : (isEn
+                                    ? 'Icon style "${option.label}" saved (active on Android devices).'
+                                    : 'Gaya ikon "${option.label}" disimpan (aktif di perangkat Android).'),
                           );
                         }
                       },
@@ -79,7 +89,9 @@ class AppIconScreen extends ConsumerWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Di beberapa HP Android, perubahan ikon butuh beberapa detik sampai launcher memperbarui layar utama.',
+                          isEn
+                              ? 'On some Android phones, icon changes may take a few seconds for the launcher to refresh the home screen.'
+                              : 'Di beberapa HP Android, perubahan ikon butuh beberapa detik sampai launcher memperbarui layar utama.',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

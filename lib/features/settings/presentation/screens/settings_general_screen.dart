@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../providers/demo_mode_provider.dart';
 import '../providers/user_profile_provider.dart';
+import '../widgets/language_sheet.dart';
 import '../widgets/nickname_sheet.dart';
 import '../widgets/reality_check_sheet.dart';
 import '../widgets/settings_group_card.dart';
@@ -20,39 +22,44 @@ class SettingsGeneralScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
     final demoMode = ref.watch(demoModeProvider);
+    final strings = AppStrings.of(profile.language);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Profil & Umum',
-            subtitle: 'Sapaan, kebiasaan, suara & mode latihan',
+          MihuuHeader(
+            title: strings.generalTitle,
+            subtitle: strings.generalSubtitle,
             showBack: true,
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                const SettingsSectionLabel('Profil & Kebiasaan'),
+                SettingsSectionLabel(strings.sectionProfileHabits),
                 SettingsGroupCard(
                   children: [
                     SettingsRowTile(
                       icon: LucideIcons.user,
-                      title: 'Nama Panggilan',
-                      subtitle: profile.nickname.isEmpty
-                          ? 'Atur sapaan hangat di Beranda'
-                          : 'Dipanggil "${profile.nickname}"',
+                      title: strings.nicknameTitle,
+                      subtitle: strings.nicknameSubtitle(profile.nickname),
                       onTap: () =>
                           showNicknameSheet(context, ref, profile.nickname),
                     ),
+                    SettingsRowTile(
+                      icon: LucideIcons.languages,
+                      title: strings.languageTitle,
+                      subtitle: profile.language.displayName,
+                      onTap: () =>
+                          showLanguageSheet(context, ref, profile.language),
+                    ),
                     SettingsToggleTile(
                       icon: LucideIcons.calendarDays,
-                      title: 'Hari Awal Minggu',
-                      subtitle: profile.weekStartsOnMonday
-                          ? 'Kalender & rapor mulai Senin'
-                          : 'Kalender & rapor mulai Minggu',
+                      title: strings.weekStartTitle,
+                      subtitle: strings
+                          .weekStartSubtitle(profile.weekStartsOnMonday),
                       valueLabel:
-                          profile.weekStartsOnMonday ? 'Senin' : 'Minggu',
+                          strings.weekStartValue(profile.weekStartsOnMonday),
                       selected: profile.weekStartsOnMonday,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)
@@ -60,26 +67,28 @@ class SettingsGeneralScreen extends ConsumerWidget {
                     ),
                     SettingsRowTile(
                       icon: LucideIcons.coffee,
-                      title: 'Konverter Nilai Barang',
+                      title: strings.realityCheckTitle,
                       subtitle: profile.realityCheckEnabled
                           ? 'Reality Check: 1 ${profile.realityCheckLabel} = ${CurrencyFormatter.format(profile.realityCheckUnitPrice)}'
-                          : 'Nonaktif — ketuk untuk mengatur',
+                          : (profile.language.isEnglish
+                              ? 'Off — tap to configure'
+                              : 'Nonaktif — ketuk untuk mengatur'),
                       onTap: () =>
                           showRealityCheckSheet(context, ref, profile),
                     ),
                   ],
                 ),
                 const SizedBox(height: 18),
-                const SettingsSectionLabel('Mode Aplikasi'),
+                SettingsSectionLabel(strings.sectionAppMode),
                 SettingsGroupCard(
                   children: [
                     SettingsToggleTile(
                       icon: LucideIcons.feather,
-                      title: 'Mode Tenang (Zen Mode)',
-                      subtitle: profile.zenModeEnabled
-                          ? 'Hanya tampilkan saldo & tombol catat di Beranda'
-                          : 'Tampilkan semua modul & statistik',
-                      valueLabel: profile.zenModeEnabled ? 'Aktif' : 'Mati',
+                      title: strings.zenModeTitle,
+                      subtitle: strings.zenModeSubtitle(profile.zenModeEnabled),
+                      valueLabel: profile.zenModeEnabled
+                          ? strings.active
+                          : strings.inactive,
                       selected: profile.zenModeEnabled,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)
@@ -87,39 +96,32 @@ class SettingsGeneralScreen extends ConsumerWidget {
                     ),
                     SettingsToggleTile(
                       icon: LucideIcons.flaskConical,
-                      title: 'Mode Pamer / Latihan',
-                      subtitle: demoMode
-                          ? 'Aktif • Menampilkan data contoh aman di Beranda'
-                          : 'Coba fitur atau pamer app tanpa saldo asli',
-                      valueLabel: demoMode ? 'Aktif' : 'Mati',
+                      title: strings.demoModeTitle,
+                      subtitle: strings.demoModeSubtitle(demoMode),
+                      valueLabel: demoMode ? strings.active : strings.inactive,
                       selected: demoMode,
                       onToggle: () {
                         final next = !demoMode;
                         ref.read(demoModeProvider.notifier).setEnabled(next);
-                        showMihuuToast(
-                          context,
-                          next
-                              ? 'Mode Pamer aktif! Saldo aslimu aman tersembunyi.'
-                              : 'Kembali ke data catatan aslimu.',
-                        );
+                        showMihuuToast(context, strings.demoModeToast(next));
                       },
                     ),
                   ],
                 ),
                 const SizedBox(height: 18),
-                const SettingsSectionLabel('Interaksi & Umpan Balik'),
+                SettingsSectionLabel(strings.sectionFeedback),
                 SettingsGroupCard(
                   children: [
                     SettingsToggleTile(
                       icon: profile.soundEffectsEnabled
                           ? LucideIcons.volume2
                           : LucideIcons.volumeX,
-                      title: 'Efek Suara Imut & Haptic',
-                      subtitle: profile.soundEffectsEnabled
-                          ? 'Cling koin, meong celengan & getaran halus aktif'
-                          : 'Senyap (Mute)',
-                      valueLabel:
-                          profile.soundEffectsEnabled ? 'Aktif' : 'Mute',
+                      title: strings.soundTitle,
+                      subtitle:
+                          strings.soundSubtitle(profile.soundEffectsEnabled),
+                      valueLabel: profile.soundEffectsEnabled
+                          ? strings.active
+                          : strings.muted,
                       selected: profile.soundEffectsEnabled,
                       onToggle: () async {
                         final next = !profile.soundEffectsEnabled;
@@ -135,17 +137,18 @@ class SettingsGeneralScreen extends ConsumerWidget {
                     ),
                     SettingsRowTile(
                       icon: LucideIcons.slidersHorizontal,
-                      title: 'Kustomisasi Suara & Haptic',
-                      subtitle: 'Atur getaran & suara berbeda untuk tiap komponen',
+                      title: strings.feedbackCustomizeTitle,
+                      subtitle: strings.feedbackCustomizeSubtitle,
                       onTap: () => context.push('/pengaturan/feedback'),
                     ),
                     SettingsToggleTile(
                       icon: LucideIcons.smartphone,
-                      title: 'Goyang HP untuk Sensor Saldo',
-                      subtitle: profile.shakeToHideEnabled
-                          ? 'Goyang HP sedikit untuk menyembunyikan semua nominal'
-                          : 'Nonaktif',
-                      valueLabel: profile.shakeToHideEnabled ? 'Aktif' : 'Mati',
+                      title: strings.shakeToHideTitle,
+                      subtitle: strings
+                          .shakeToHideSubtitle(profile.shakeToHideEnabled),
+                      valueLabel: profile.shakeToHideEnabled
+                          ? strings.active
+                          : strings.inactive,
                       selected: profile.shakeToHideEnabled,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)

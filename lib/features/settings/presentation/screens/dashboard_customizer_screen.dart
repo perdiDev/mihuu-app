@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -16,6 +17,7 @@ class DashboardCustomizerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final isEn = profile.language == AppLanguage.en;
     final order = profile.dashboardCardOrder;
     final hidden = profile.hiddenDashboardCards;
     final pinned = profile.pinnedQuickActions;
@@ -25,9 +27,11 @@ class DashboardCustomizerScreen extends ConsumerWidget {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Tata Letak Beranda',
-            subtitle: 'Urutkan, sembunyikan kartu & atur pintasan favorit',
+          MihuuHeader(
+            title: isEn ? 'Home Layout' : 'Tata Letak Beranda',
+            subtitle: isEn
+                ? 'Reorder, hide cards & arrange favorite shortcuts'
+                : 'Urutkan, sembunyikan kartu & atur pintasan favorit',
             showBack: true,
           ),
           Expanded(
@@ -40,14 +44,18 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Pintasan Sematan (Maks. 6)',
+                        isEn
+                            ? 'Pinned Shortcuts (Max. 6)'
+                            : 'Pintasan Sematan (Maks. 6)',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Pilih fitur favorit untuk ditampilkan di baris cepat Beranda.',
+                        isEn
+                            ? 'Pick favorite features to display in the Home quick row.'
+                            : 'Pilih fitur favorit untuk ditampilkan di baris cepat Beranda.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -70,7 +78,9 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                                   if (next.length >= 6) {
                                     showMihuuToast(
                                       context,
-                                      'Maksimal 6 pintasan sematan ya.',
+                                      isEn
+                                          ? 'Maximum 6 pinned shortcuts.'
+                                          : 'Maksimal 6 pintasan sematan ya.',
                                     );
                                     return;
                                   }
@@ -92,7 +102,7 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Text(
-                        'Urutan Kartu Beranda',
+                        isEn ? 'Home Card Order' : 'Urutan Kartu Beranda',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -108,7 +118,9 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                         if (context.mounted) {
                           showMihuuToast(
                             context,
-                            'Tata letak Beranda dikembalikan ke bawaan.',
+                            isEn
+                                ? 'Home layout reset to default.'
+                                : 'Tata letak Beranda dikembalikan ke bawaan.',
                           );
                         }
                       },
@@ -126,7 +138,9 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
                   child: Text(
-                    'Tahan & geser ikon garis untuk mengubah urutan kartu.',
+                    isEn
+                        ? 'Hold & drag the grip icon to reorder cards.'
+                        : 'Tahan & geser ikon garis untuk mengubah urutan kartu.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -203,8 +217,8 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                                   ? LucideIcons.eye
                                   : LucideIcons.eyeOff,
                               tooltip: isVisible
-                                  ? 'Sembunyikan kartu'
-                                  : 'Tampilkan kartu',
+                                  ? (isEn ? 'Hide card' : 'Sembunyikan kartu')
+                                  : (isEn ? 'Show card' : 'Tampilkan kartu'),
                               size: 36,
                               iconSize: 17,
                               color: isVisible

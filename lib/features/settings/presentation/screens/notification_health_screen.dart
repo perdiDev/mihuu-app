@@ -6,6 +6,7 @@ import 'package:local_auth/local_auth.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -79,9 +80,12 @@ class _NotificationHealthScreenState
       await notif.showTestNotification(nickname: nickname);
       HapticFeedback.lightImpact();
       if (!mounted) return;
+      final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
       showMihuuToast(
         context,
-        'Notifikasi tes dikirim! Cek panel notifikasi HP-mu ya.',
+        isEn
+            ? 'Test notification sent! Check your notification tray.'
+            : 'Notifikasi tes dikirim! Cek panel notifikasi HP-mu ya.',
       );
     } finally {
       if (mounted) setState(() => _sendingTest = false);
@@ -90,6 +94,9 @@ class _NotificationHealthScreenState
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final isAndroid = Platform.isAndroid;
@@ -100,9 +107,15 @@ class _NotificationHealthScreenState
       null => _CheckStatus.info,
     };
     final notifDetail = switch (_notificationsEnabled) {
-      true => 'Aktif — pengingat harian Mihuu boleh muncul.',
-      false => 'Diblokir oleh sistem. Ketuk Minta Izin untuk mengaktifkan.',
-      null => 'Status izin belum terbaca di perangkat ini.',
+      true => isEn
+          ? 'Enabled — Mihuu daily reminders are allowed.'
+          : 'Aktif — pengingat harian Mihuu boleh muncul.',
+      false => isEn
+          ? 'Blocked by the system. Tap Request Permission to enable.'
+          : 'Diblokir oleh sistem. Ketuk Minta Izin untuk mengaktifkan.',
+      null => isEn
+          ? 'Permission status could not be read on this device.'
+          : 'Status izin belum terbaca di perangkat ini.',
     };
 
     final batteryStatus = switch (_exactAlarmsAllowed) {
@@ -112,20 +125,28 @@ class _NotificationHealthScreenState
     };
     final batteryDetail = isAndroid
         ? (_exactAlarmsAllowed == true
-            ? 'Jadwal alarm tepat waktu diizinkan. Pastikan Mihuu tidak dibatasi di Penghemat Baterai.'
-            : 'Aktifkan izin Alarm & Pengingat serta atur baterai Mihuu ke "Tanpa Pembatasan" di Pengaturan HP.')
-        : 'Di perangkat ini, pengingat mengikuti pengaturan Background App Refresh sistem.';
+            ? (isEn
+                ? 'Exact alarm scheduling is allowed. Make sure Mihuu is not restricted in Battery Saver.'
+                : 'Jadwal alarm tepat waktu diizinkan. Pastikan Mihuu tidak dibatasi di Penghemat Baterai.')
+            : (isEn
+                ? 'Enable Alarms & Reminders permission and set Mihuu battery usage to "Unrestricted" in phone settings.'
+                : 'Aktifkan izin Alarm & Pengingat serta atur baterai Mihuu ke "Tanpa Pembatasan" di Pengaturan HP.'))
+        : (isEn
+            ? 'On this device, reminders follow the system Background App Refresh setting.'
+            : 'Di perangkat ini, pengingat mengikuti pengaturan Background App Refresh sistem.');
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Cek Izin & Notifikasi',
-            subtitle: 'Pastikan pengingat lucu Mihuu nggak diblokir HP',
+            title: isEn ? 'Permissions & Notifications' : 'Cek Izin & Notifikasi',
+            subtitle: isEn
+                ? 'Make sure Mihuu reminders are not blocked by your phone'
+                : 'Pastikan pengingat lucu Mihuu nggak diblokir HP',
             showBack: true,
             trailing: MihuuIconButton(
               icon: LucideIcons.refreshCw,
-              tooltip: 'Cek ulang',
+              tooltip: isEn ? 'Recheck' : 'Cek ulang',
               size: 40,
               iconSize: 18,
               onPressed: _checking ? null : _runChecks,
@@ -162,13 +183,17 @@ class _NotificationHealthScreenState
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Uji Pengingat Langsung',
+                                  isEn
+                                      ? 'Live Reminder Test'
+                                      : 'Uji Pengingat Langsung',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 Text(
-                                  'Kirim 1 notifikasi lucu sekarang untuk memastikan muncul.',
+                                  isEn
+                                      ? 'Send 1 cute notification now to make sure it appears.'
+                                      : 'Kirim 1 notifikasi lucu sekarang untuk memastikan muncul.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -181,8 +206,10 @@ class _NotificationHealthScreenState
                       const SizedBox(height: 14),
                       MihuuButton(
                         label: _sendingTest
-                            ? 'Mengirim...'
-                            : 'Kirim Notifikasi Tes Sekarang',
+                            ? (isEn ? 'Sending...' : 'Mengirim...')
+                            : (isEn
+                                ? 'Send Test Notification Now'
+                                : 'Kirim Notifikasi Tes Sekarang'),
                         icon: LucideIcons.send,
                         expand: true,
                         onPressed: _sendingTest ? null : _sendTestNotification,
@@ -192,7 +219,7 @@ class _NotificationHealthScreenState
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Status Izin Perangkat',
+                  isEn ? 'Device Permission Status' : 'Status Izin Perangkat',
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -207,16 +234,18 @@ class _NotificationHealthScreenState
                 else ...[
                   _HealthItemCard(
                     icon: LucideIcons.bell,
-                    title: 'Notifikasi',
+                    title: isEn ? 'Notifications' : 'Notifikasi',
                     subtitle: notifDetail,
                     status: notifStatus,
                     badgeLabel: switch (notifStatus) {
-                      _CheckStatus.ok => 'Aman',
-                      _CheckStatus.warn => 'Perlu Izin',
-                      _CheckStatus.info => 'Cek Manual',
+                      _CheckStatus.ok => isEn ? 'OK' : 'Aman',
+                      _CheckStatus.warn =>
+                        isEn ? 'Needs Permission' : 'Perlu Izin',
+                      _CheckStatus.info =>
+                        isEn ? 'Check Manually' : 'Cek Manual',
                     },
                     actionLabel: _notificationsEnabled == false
-                        ? 'Minta Izin'
+                        ? (isEn ? 'Request Permission' : 'Minta Izin')
                         : null,
                     onAction: _notificationsEnabled == false
                         ? () async {
@@ -231,32 +260,46 @@ class _NotificationHealthScreenState
                   const SizedBox(height: 10),
                   _HealthItemCard(
                     icon: LucideIcons.camera,
-                    title: 'Kamera (Scan Struk)',
-                    subtitle:
-                        'Izin kamera diminta otomatis saat pertama kali membuka Scan Struk offline.',
+                    title: isEn
+                        ? 'Camera (Scan Receipt)'
+                        : 'Kamera (Scan Struk)',
+                    subtitle: isEn
+                        ? 'Camera permission is requested automatically the first time you open offline Receipt Scanner.'
+                        : 'Izin kamera diminta otomatis saat pertama kali membuka Scan Struk offline.',
                     status: _CheckStatus.info,
-                    badgeLabel: 'Saat dipakai',
+                    badgeLabel: isEn ? 'On use' : 'Saat dipakai',
                   ),
                   const SizedBox(height: 10),
                   _HealthItemCard(
                     icon: LucideIcons.fingerprintPattern,
-                    title: 'Biometrik (Sidik Jari / Wajah)',
+                    title: isEn
+                        ? 'Biometrics (Fingerprint / Face)'
+                        : 'Biometrik (Sidik Jari / Wajah)',
                     subtitle: _biometricSupported
-                        ? 'Perangkat mendukung kunci biometrik untuk mengamankan saldo Mihuu.'
-                        : 'Biometrik belum tersedia atau belum diatur di perangkat ini.',
+                        ? (isEn
+                            ? 'Your device supports biometric lock to protect your Mihuu balance.'
+                            : 'Perangkat mendukung kunci biometrik untuk mengamankan saldo Mihuu.')
+                        : (isEn
+                            ? 'Biometrics are unavailable or not set up on this device.'
+                            : 'Biometrik belum tersedia atau belum diatur di perangkat ini.'),
                     status:
                         _biometricSupported ? _CheckStatus.ok : _CheckStatus.info,
-                    badgeLabel: _biometricSupported ? 'Siap' : 'Opsional',
+                    badgeLabel: _biometricSupported
+                        ? (isEn ? 'Ready' : 'Siap')
+                        : (isEn ? 'Optional' : 'Opsional'),
                   ),
                   const SizedBox(height: 10),
                   _HealthItemCard(
                     icon: LucideIcons.batteryCharging,
-                    title: 'Penghemat Baterai Android',
+                    title: isEn
+                        ? 'Android Battery Saver'
+                        : 'Penghemat Baterai Android',
                     subtitle: batteryDetail,
                     status: batteryStatus,
                     badgeLabel: switch (batteryStatus) {
-                      _CheckStatus.ok => 'Lancar',
-                      _CheckStatus.warn => 'Cek Pengaturan',
+                      _CheckStatus.ok => isEn ? 'Smooth' : 'Lancar',
+                      _CheckStatus.warn =>
+                        isEn ? 'Check Settings' : 'Cek Pengaturan',
                       _CheckStatus.info => 'Info',
                     },
                   ),
@@ -272,7 +315,9 @@ class _NotificationHealthScreenState
                     ),
                   ),
                   child: Text(
-                    'Tips: Di HP Xiaomi, Oppo, Vivo, atau Samsung, buka Info Aplikasi → Mihuu → Baterai → pilih "Tidak dibatasi" agar pengingat malam tidak tertunda.',
+                    isEn
+                        ? 'Tip: On Xiaomi, Oppo, Vivo, or Samsung phones, open App Info → Mihuu → Battery → choose "Unrestricted" so evening reminders are not delayed.'
+                        : 'Tips: Di HP Xiaomi, Oppo, Vivo, atau Samsung, buka Info Aplikasi → Mihuu → Baterai → pilih "Tidak dibatasi" agar pengingat malam tidak tertunda.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.45,

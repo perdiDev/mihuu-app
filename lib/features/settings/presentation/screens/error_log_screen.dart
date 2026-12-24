@@ -1,23 +1,29 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/error_log_service.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 
-class ErrorLogScreen extends StatefulWidget {
+class ErrorLogScreen extends ConsumerStatefulWidget {
   const ErrorLogScreen({super.key});
 
   @override
-  State<ErrorLogScreen> createState() => _ErrorLogScreenState();
+  ConsumerState<ErrorLogScreen> createState() => _ErrorLogScreenState();
 }
 
-class _ErrorLogScreenState extends State<ErrorLogScreen> {
+class _ErrorLogScreenState extends ConsumerState<ErrorLogScreen> {
   List<String> _entries = const [];
   bool _loading = true;
   bool _sharing = false;
+
+  bool get _isEn =>
+      ref.read(userProfileProvider).language == AppLanguage.en;
 
   @override
   void initState() {
@@ -41,7 +47,12 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
       final shared = await ErrorLogService.instance.shareLogs();
       if (!mounted) return;
       if (!shared) {
-        showMihuuToast(context, 'Belum ada log error untuk dibagikan.');
+        showMihuuToast(
+          context,
+          _isEn
+              ? 'No error logs to share yet.'
+              : 'Belum ada log error untuk dibagikan.',
+        );
       }
     } on MissingPluginException catch (_) {
       await _copyLogs();
@@ -49,7 +60,9 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
       if (mounted) {
         showMihuuToast(
           context,
-          'Gagal membuka menu bagikan. Coba pakai Salin Log ya.',
+          _isEn
+              ? 'Failed to open share menu. Try Copy Log instead.'
+              : 'Gagal membuka menu bagikan. Coba pakai Salin Log ya.',
         );
       }
     } finally {
@@ -61,20 +74,33 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
     final text = await ErrorLogService.instance.formatForShare();
     if (text.isEmpty) {
       if (mounted) {
-        showMihuuToast(context, 'Belum ada log error untuk disalin.');
+        showMihuuToast(
+          context,
+          _isEn
+              ? 'No error logs to copy yet.'
+              : 'Belum ada log error untuk disalin.',
+        );
       }
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
-    showMihuuToast(context, 'Log error disalin ke clipboard.');
+    showMihuuToast(
+      context,
+      _isEn
+          ? 'Error log copied to clipboard.'
+          : 'Log error disalin ke clipboard.',
+    );
   }
 
   Future<void> _clearLogs() async {
     await ErrorLogService.instance.clear();
     if (!mounted) return;
     setState(() => _entries = const []);
-    showMihuuToast(context, 'Log error berhasil dibersihkan.');
+    showMihuuToast(
+      context,
+      _isEn ? 'Error logs cleared.' : 'Log error berhasil dibersihkan.',
+    );
   }
 
   String? _latestTimestamp() {
@@ -95,6 +121,9 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final latest = _latestTimestamp();
 
@@ -102,11 +131,13 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
         children: [
-          const MihuuHeader(
-            title: 'Log Error',
-            subtitle: 'Bagikan catatan teknis saat ada kendala',
+          MihuuHeader(
+            title: isEn ? 'Error Log' : 'Log Error',
+            subtitle: isEn
+                ? 'Share technical logs when something goes wrong'
+                : 'Bagikan catatan teknis saat ada kendala',
             showBack: true,
-            padding: EdgeInsets.fromLTRB(4, 14, 4, 14),
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 14),
           ),
           if (_loading)
             const Padding(
@@ -134,14 +165,16 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Tidak ada error tercatat',
+                    isEn ? 'No errors recorded' : 'Tidak ada error tercatat',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Jika suatu saat terjadi kendala, detail teknisnya otomatis tersimpan di sini agar mudah dibagikan.',
+                    isEn
+                        ? 'If an issue ever happens, technical details are saved here automatically so they are easy to share.'
+                        : 'Jika suatu saat terjadi kendala, detail teknisnya otomatis tersimpan di sini agar mudah dibagikan.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -178,14 +211,18 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${_entries.length} catatan error tersimpan',
+                              isEn
+                                  ? '${_entries.length} error log(s) saved'
+                                  : '${_entries.length} catatan error tersimpan',
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             if (latest != null)
                               Text(
-                                'Terakhir tercatat: $latest',
+                                isEn
+                                    ? 'Last recorded: $latest'
+                                    : 'Terakhir tercatat: $latest',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -197,7 +234,9 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
                   ),
                   const SizedBox(height: 14),
                   Text(
-                    'Log hanya berisi informasi teknis error (tanpa nominal atau catatan keuanganmu).',
+                    isEn
+                        ? 'Logs only contain technical error info (no amounts or personal finance notes).'
+                        : 'Log hanya berisi informasi teknis error (tanpa nominal atau catatan keuanganmu).',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       height: 1.4,
@@ -205,14 +244,18 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
                   ),
                   const SizedBox(height: 16),
                   MihuuButton(
-                    label: _sharing ? 'Membuka...' : 'Bagikan Log Error',
+                    label: _sharing
+                        ? (isEn ? 'Opening...' : 'Membuka...')
+                        : (isEn ? 'Share Error Log' : 'Bagikan Log Error'),
                     icon: LucideIcons.share2,
                     expand: true,
                     onPressed: _sharing ? null : _shareLogs,
                   ),
                   const SizedBox(height: 8),
                   MihuuButton(
-                    label: 'Salin Log ke Clipboard',
+                    label: isEn
+                        ? 'Copy Log to Clipboard'
+                        : 'Salin Log ke Clipboard',
                     icon: LucideIcons.copy,
                     variant: MihuuButtonVariant.soft,
                     expand: true,
@@ -223,7 +266,7 @@ class _ErrorLogScreenState extends State<ErrorLogScreen> {
             ),
             const SizedBox(height: 12),
             MihuuButton(
-              label: 'Hapus Semua Log Error',
+              label: isEn ? 'Clear All Error Logs' : 'Hapus Semua Log Error',
               icon: LucideIcons.trash2,
               variant: MihuuButtonVariant.soft,
               expand: true,

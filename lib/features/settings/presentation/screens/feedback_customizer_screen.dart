@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 import '../widgets/settings_group_card.dart';
 
 class FeedbackCustomizerScreen extends ConsumerWidget {
@@ -15,6 +17,9 @@ class FeedbackCustomizerScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final config = ref.watch(feedbackConfigProvider);
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final notifier = ref.read(feedbackConfigProvider.notifier);
     final soundService = ref.read(soundEffectsServiceProvider);
 
@@ -22,16 +27,23 @@ class FeedbackCustomizerScreen extends ConsumerWidget {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Suara & Haptic',
-            subtitle: 'Atur getaran & suara tiap komponen',
+            title: isEn ? 'Sound & Haptics' : 'Suara & Haptic',
+            subtitle: isEn
+                ? 'Customize vibration & sound for each component'
+                : 'Atur getaran & suara tiap komponen',
             showBack: true,
             trailing: MihuuIconButton(
               icon: LucideIcons.rotateCcw,
-              tooltip: 'Reset ke default',
+              tooltip: isEn ? 'Reset to default' : 'Reset ke default',
               onPressed: () async {
                 await notifier.resetDefaults();
                 if (context.mounted) {
-                  showMihuuToast(context, 'Pengaturan dikembalikan ke default.');
+                  showMihuuToast(
+                    context,
+                    isEn
+                        ? 'Settings reset to default.'
+                        : 'Pengaturan dikembalikan ke default.',
+                  );
                 }
               },
             ),
@@ -40,16 +52,24 @@ class FeedbackCustomizerScreen extends ConsumerWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                const SettingsSectionLabel('Utama'),
+                SettingsSectionLabel(isEn ? 'Master' : 'Utama'),
                 SettingsGroupCard(
                   children: [
                     SettingsToggleTile(
                       icon: LucideIcons.vibrate,
-                      title: 'Haptic Feedback (Getaran)',
+                      title: isEn
+                          ? 'Haptic Feedback (Vibration)'
+                          : 'Haptic Feedback (Getaran)',
                       subtitle: config.masterHapticEnabled
-                          ? 'Aktif di seluruh komponen'
-                          : 'Semua getaran dimatikan',
-                      valueLabel: config.masterHapticEnabled ? 'Aktif' : 'Mati',
+                          ? (isEn
+                              ? 'Enabled across all components'
+                              : 'Aktif di seluruh komponen')
+                          : (isEn
+                              ? 'All vibrations turned off'
+                              : 'Semua getaran dimatikan'),
+                      valueLabel: config.masterHapticEnabled
+                          ? (isEn ? 'On' : 'Aktif')
+                          : (isEn ? 'Off' : 'Mati'),
                       selected: config.masterHapticEnabled,
                       onToggle: () async {
                         final next = !config.masterHapticEnabled;
@@ -63,11 +83,17 @@ class FeedbackCustomizerScreen extends ConsumerWidget {
                       icon: config.masterSoundEnabled
                           ? LucideIcons.volume2
                           : LucideIcons.volumeX,
-                      title: 'Efek Suara Unik',
+                      title: isEn ? 'Unique Sound Effects' : 'Efek Suara Unik',
                       subtitle: config.masterSoundEnabled
-                          ? 'Tiap komponen memakai suara berbeda'
-                          : 'Semua suara dimatikan (Mute)',
-                      valueLabel: config.masterSoundEnabled ? 'Aktif' : 'Mute',
+                          ? (isEn
+                              ? 'Each component plays a distinct sound'
+                              : 'Tiap komponen memakai suara berbeda')
+                          : (isEn
+                              ? 'All sounds muted'
+                              : 'Semua suara dimatikan (Mute)'),
+                      valueLabel: config.masterSoundEnabled
+                          ? (isEn ? 'On' : 'Aktif')
+                          : 'Mute',
                       selected: config.masterSoundEnabled,
                       onToggle: () async {
                         final next = !config.masterSoundEnabled;
@@ -80,11 +106,14 @@ class FeedbackCustomizerScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const SettingsSectionLabel('Atur per Komponen'),
+                SettingsSectionLabel(
+                  isEn ? 'Per Component' : 'Atur per Komponen',
+                ),
                 for (final component in FeedbackComponent.values)
                   _ComponentFeedbackCard(
                     component: component,
                     setting: config.settingFor(component),
+                    isEn: isEn,
                     onSelectHaptic: (haptic) async {
                       await notifier.setComponentHaptic(component, haptic);
                       await soundService.playHaptic(haptic);
@@ -111,6 +140,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
   const _ComponentFeedbackCard({
     required this.component,
     required this.setting,
+    required this.isEn,
     required this.onSelectHaptic,
     required this.onSelectSound,
     required this.onPreview,
@@ -118,6 +148,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
 
   final FeedbackComponent component;
   final ComponentFeedbackSetting setting;
+  final bool isEn;
   final ValueChanged<HapticStrength> onSelectHaptic;
   final ValueChanged<FeedbackSound> onSelectSound;
   final VoidCallback onPreview;
@@ -155,7 +186,9 @@ class _ComponentFeedbackCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Getaran: ${setting.haptic.label} • Suara: ${setting.sound.label}',
+                      isEn
+                          ? 'Haptic: ${setting.haptic.label} • Sound: ${setting.sound.label}'
+                          : 'Getaran: ${setting.haptic.label} • Suara: ${setting.sound.label}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -165,7 +198,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
               ),
               MihuuIconButton(
                 icon: LucideIcons.play,
-                tooltip: 'Coba',
+                tooltip: isEn ? 'Preview' : 'Coba',
                 onPressed: onPreview,
                 size: 36,
               ),
@@ -173,7 +206,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'Getaran',
+            isEn ? 'Haptic' : 'Getaran',
             style: theme.textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,
@@ -194,7 +227,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            'Suara',
+            isEn ? 'Sound' : 'Suara',
             style: theme.textTheme.labelSmall?.copyWith(
               color: scheme.onSurfaceVariant,
               fontWeight: FontWeight.w600,

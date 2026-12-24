@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../transactions/presentation/widgets/category_merge_sheet.dart';
@@ -15,44 +16,43 @@ class SettingsDataScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final strings = AppStrings.of(profile.language);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Kategori & Data Transaksi',
-            subtitle: 'Kelola kategori, impor mutasi & tong sampah',
+          MihuuHeader(
+            title: strings.settingsDataTitle,
+            subtitle: strings.dataSubtitle,
             showBack: true,
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                const SettingsSectionLabel('Kategori'),
+                SettingsSectionLabel(strings.sectionCategories),
                 SettingsGroupCard(
                   children: [
                     SettingsRowTile(
                       icon: LucideIcons.tags,
-                      title: 'Kelola Kategori',
-                      subtitle:
-                          'Tambah, ubah ikon, warna, dan deskripsi kategori',
+                      title: strings.manageCategoriesTitle,
+                      subtitle: strings.manageCategoriesSubtitle,
                       onTap: () => context.push('/kategori'),
                     ),
                     SettingsRowTile(
                       icon: LucideIcons.merge,
-                      title: 'Gabung Kategori Aman',
-                      subtitle:
-                          'Satukan kategori mirip tanpa kehilangan riwayat transaksi',
+                      title: strings.mergeCategoriesTitle,
+                      subtitle: strings.mergeCategoriesSubtitle,
                       onTap: () => showCategoryMergeSheet(context),
                     ),
                     SettingsToggleTile(
                       icon: LucideIcons.arrowUpDown,
-                      title: 'Urutan Kategori Adaptif',
-                      subtitle: profile.adaptiveCategorySort
-                          ? 'Paling sering dipakai 30 hari terakhir di depan'
-                          : 'Urutan manual tetap',
-                      valueLabel:
-                          profile.adaptiveCategorySort ? 'Otomatis' : 'Manual',
+                      title: strings.adaptiveSortTitle,
+                      subtitle: strings
+                          .adaptiveSortSubtitle(profile.adaptiveCategorySort),
+                      valueLabel: profile.adaptiveCategorySort
+                          ? strings.adaptiveSortAuto
+                          : strings.adaptiveSortManual,
                       selected: profile.adaptiveCategorySort,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)
@@ -64,10 +64,9 @@ class SettingsDataScreen extends ConsumerWidget {
                       icon: profile.categoryAsDrawer
                           ? LucideIcons.list
                           : LucideIcons.galleryHorizontal,
-                      title: 'Tampilan Kategori',
-                      subtitle: profile.categoryAsDrawer
-                          ? 'List drawer saat catat transaksi'
-                          : 'Scroll horizontal saat catat transaksi',
+                      title: strings.categoryViewTitle,
+                      subtitle:
+                          strings.categoryViewSubtitle(profile.categoryAsDrawer),
                       valueLabel:
                           profile.categoryAsDrawer ? 'Drawer' : 'Horizontal',
                       selected: profile.categoryAsDrawer,
@@ -78,20 +77,19 @@ class SettingsDataScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: 18),
-                const SettingsSectionLabel('Pemeliharaan Data'),
+                SettingsSectionLabel(strings.sectionDataMaintenance),
                 SettingsGroupCard(
                   children: [
                     SettingsRowTile(
                       icon: LucideIcons.fileInput,
-                      title: 'Impor Mutasi CSV / PDF (Offline)',
-                      subtitle:
-                          'Pindai ekspor bank & e-wallet jadi draf transaksi',
+                      title: strings.importStatementTitle,
+                      subtitle: strings.importStatementSubtitle,
                       onTap: () => context.push('/impor-mutasi'),
                     ),
                     SettingsRowTile(
                       icon: LucideIcons.trash2,
-                      title: 'Tong Sampah 30 Hari',
-                      subtitle: 'Pulihkan transaksi yang baru saja terhapus',
+                      title: strings.trashTitle,
+                      subtitle: strings.trashSubtitle,
                       onTap: () => context.push('/sampah'),
                     ),
                   ],

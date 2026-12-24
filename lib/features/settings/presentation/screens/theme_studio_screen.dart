@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/circular_theme_reveal.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 import '../widgets/color_customizer_sheet.dart';
 import '../widgets/theme_preview_card.dart';
 
@@ -17,6 +19,9 @@ class ThemeStudioScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeState = ref.watch(appThemeProvider);
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final activePreset = themeState.activePreset;
     final activeCustomization = themeState.customizationFor(activePreset);
     final appearanceMode = themeState.appearanceMode;
@@ -27,14 +32,16 @@ class ThemeStudioScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 36),
         children: [
-          const MihuuHeader(
-            title: 'Studio Tema Mihuu',
-            subtitle: 'Pilih gaya, mode, dan warna favoritmu',
+          MihuuHeader(
+            title: isEn ? 'Mihuu Theme Studio' : 'Studio Tema Mihuu',
+            subtitle: isEn
+                ? 'Choose your favorite style, mode, and colors'
+                : 'Pilih gaya, mode, dan warna favoritmu',
             showBack: true,
-            padding: EdgeInsets.fromLTRB(4, 14, 4, 14),
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 14),
           ),
           Text(
-            'Pratinjau Langsung',
+            isEn ? 'Live Preview' : 'Pratinjau Langsung',
             style: textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
               color: colorScheme.onSurfaceVariant,
@@ -51,6 +58,7 @@ class ThemeStudioScreen extends ConsumerWidget {
           const SizedBox(height: 16),
           _AppearanceModeSelector(
             selectedMode: appearanceMode,
+            isEn: isEn,
             onSelect: (mode) {
               ref.read(appThemeProvider.notifier).selectAppearanceMode(mode);
             },
@@ -58,6 +66,7 @@ class ThemeStudioScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _FontFamilySelector(
             selectedFont: themeState.fontFamily,
+            isEn: isEn,
             onSelect: (font) {
               ref.read(appThemeProvider.notifier).selectFontFamily(font);
             },
@@ -65,6 +74,7 @@ class ThemeStudioScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           _NavbarLabelSelector(
             showLabels: themeState.showNavLabels,
+            isEn: isEn,
             onChanged: (show) {
               ref.read(appThemeProvider.notifier).setShowNavLabels(show);
             },
@@ -74,14 +84,16 @@ class ThemeStudioScreen extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Pilih Tema (${MihuuThemePreset.values.length} Gaya)',
+                  isEn
+                      ? 'Choose Theme (${MihuuThemePreset.values.length} Styles)'
+                      : 'Pilih Tema (${MihuuThemePreset.values.length} Gaya)',
                   style: textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
               Text(
-                'Ketuk untuk pakai',
+                isEn ? 'Tap to apply' : 'Ketuk untuk pakai',
                 style: textTheme.bodySmall?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -135,10 +147,12 @@ class ThemeStudioScreen extends ConsumerWidget {
 class _FontFamilySelector extends StatelessWidget {
   const _FontFamilySelector({
     required this.selectedFont,
+    required this.isEn,
     required this.onSelect,
   });
 
   final MihuuFontFamily selectedFont;
+  final bool isEn;
   final ValueChanged<MihuuFontFamily> onSelect;
 
   void _openFontDrawer(BuildContext context) {
@@ -189,14 +203,16 @@ class _FontFamilySelector extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Font Aplikasi',
+                    isEn ? 'App Font' : 'Font Aplikasi',
                     style: textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${selectedFont.displayName} • ${MihuuFontFamily.values.length} pilihan',
+                    isEn
+                        ? '${selectedFont.displayName} • ${MihuuFontFamily.values.length} options'
+                        : '${selectedFont.displayName} • ${MihuuFontFamily.values.length} pilihan',
                     style: textTheme.bodySmall?.copyWith(
                       color: colorScheme.onSurfaceVariant,
                       fontFamily: selectedFont.familyName,
@@ -220,7 +236,7 @@ class _FontFamilySelector extends StatelessWidget {
   }
 }
 
-class _FontPickerSheet extends StatefulWidget {
+class _FontPickerSheet extends ConsumerStatefulWidget {
   const _FontPickerSheet({
     required this.initialFont,
     required this.onSelect,
@@ -230,10 +246,10 @@ class _FontPickerSheet extends StatefulWidget {
   final ValueChanged<MihuuFontFamily> onSelect;
 
   @override
-  State<_FontPickerSheet> createState() => _FontPickerSheetState();
+  ConsumerState<_FontPickerSheet> createState() => _FontPickerSheetState();
 }
 
-class _FontPickerSheetState extends State<_FontPickerSheet> {
+class _FontPickerSheetState extends ConsumerState<_FontPickerSheet> {
   late MihuuFontFamily _selectedFont;
 
   @override
@@ -252,6 +268,9 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final isEn = language == AppLanguage.en;
+    final s = AppStrings.of(language);
     final maxHeight = MediaQuery.of(context).size.height * 0.8;
 
     return Container(
@@ -283,14 +302,16 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Pilih Font Aplikasi',
+                          isEn ? 'Choose App Font' : 'Pilih Font Aplikasi',
                           style: textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Semua font tersimpan offline di perangkat',
+                          isEn
+                              ? 'All fonts are stored offline on your device'
+                              : 'Semua font tersimpan offline di perangkat',
                           style: textTheme.bodySmall?.copyWith(
                             color: colorScheme.onSurfaceVariant,
                           ),
@@ -306,7 +327,7 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
                         vertical: 4,
                       ),
                       child: Text(
-                        'Selesai',
+                        isEn ? 'Done' : 'Selesai',
                         style: textTheme.labelLarge?.copyWith(
                           color: colorScheme.primary,
                           fontWeight: FontWeight.w700,
@@ -335,7 +356,9 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pratinjau: ${_selectedFont.displayName}',
+                      isEn
+                          ? 'Preview: ${_selectedFont.displayName}'
+                          : 'Pratinjau: ${_selectedFont.displayName}',
                       style: textTheme.labelSmall?.copyWith(
                         color: colorScheme.primary,
                         fontWeight: FontWeight.w700,
@@ -344,7 +367,7 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Saldo Bulan Ini',
+                      s.dashboardBalanceThisMonth,
                       style: textTheme.bodySmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                         fontFamily: _selectedFont.familyName,
@@ -359,7 +382,9 @@ class _FontPickerSheetState extends State<_FontPickerSheet> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Kopi susu • Catatan keuangan harian Mihuu',
+                      isEn
+                          ? 'Iced coffee • Daily finance notes in Mihuu'
+                          : 'Kopi susu • Catatan keuangan harian Mihuu',
                       style: textTheme.bodySmall?.copyWith(
                         fontFamily: _selectedFont.familyName,
                       ),
@@ -498,10 +523,12 @@ class _FontOptionTile extends StatelessWidget {
 class _NavbarLabelSelector extends StatelessWidget {
   const _NavbarLabelSelector({
     required this.showLabels,
+    required this.isEn,
     required this.onChanged,
   });
 
   final bool showLabels;
+  final bool isEn;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -515,14 +542,16 @@ class _NavbarLabelSelector extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Label Bottom Navbar',
+            isEn ? 'Bottom Navbar Labels' : 'Label Bottom Navbar',
             style: textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            'Tampilkan atau sembunyikan teks di bawah ikon navigasi',
+            isEn
+                ? 'Show or hide text below navigation icons'
+                : 'Tampilkan atau sembunyikan teks di bawah ikon navigasi',
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -533,13 +562,13 @@ class _NavbarLabelSelector extends StatelessWidget {
             runSpacing: 8,
             children: [
               MihuuChip(
-                label: 'Ikon saja',
+                label: isEn ? 'Icons only' : 'Ikon saja',
                 icon: LucideIcons.eyeOff,
                 selected: !showLabels,
                 onTap: () => onChanged(false),
               ),
               MihuuChip(
-                label: 'Tampilkan teks',
+                label: isEn ? 'Show labels' : 'Tampilkan teks',
                 icon: LucideIcons.eye,
                 selected: showLabels,
                 onTap: () => onChanged(true),
@@ -555,10 +584,12 @@ class _NavbarLabelSelector extends StatelessWidget {
 class _AppearanceModeSelector extends StatelessWidget {
   const _AppearanceModeSelector({
     required this.selectedMode,
+    required this.isEn,
     required this.onSelect,
   });
 
   final MihuuAppearanceMode selectedMode;
+  final bool isEn;
   final ValueChanged<MihuuAppearanceMode> onSelect;
 
   static IconData _iconFor(MihuuAppearanceMode mode) {
@@ -580,14 +611,16 @@ class _AppearanceModeSelector extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Mode Tampilan',
+            isEn ? 'Appearance Mode' : 'Mode Tampilan',
             style: textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 2),
           Text(
-            'Atur terang atau gelap untuk semua tema',
+            isEn
+                ? 'Set light or dark mode across all themes'
+                : 'Atur terang atau gelap untuk semua tema',
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_icon_helper.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -18,6 +19,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
     final activeIds = ref.watch(
       userProfileProvider.select((state) => state.bottomNavItemIds),
     );
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final normalizedIds = BottomNavConfig.normalizeIds(activeIds);
     final availableItems = BottomNavConfig.allItems
         .where((item) => !normalizedIds.contains(item.id.name))
@@ -27,9 +31,11 @@ class NavbarCustomizerScreen extends ConsumerWidget {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Kustomisasi Navbar',
-            subtitle: 'Pilih 3–6 navigasi & atur urutannya sesukamu',
+          MihuuHeader(
+            title: isEn ? 'Customize Navbar' : 'Kustomisasi Navbar',
+            subtitle: isEn
+                ? 'Choose 3–6 navigation tabs & arrange them your way'
+                : 'Pilih 3–6 navigasi & atur urutannya sesukamu',
             showBack: true,
           ),
           Expanded(
@@ -37,8 +43,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
               children: [
                 _SectionHeaderRow(
-                  title:
-                      'Aktif di Navbar (${normalizedIds.length}/${BottomNavConfig.maxItems})',
+                  title: isEn
+                      ? 'Active on Navbar (${normalizedIds.length}/${BottomNavConfig.maxItems})'
+                      : 'Aktif di Navbar (${normalizedIds.length}/${BottomNavConfig.maxItems})',
                   onReset: () async {
                     await ref
                         .read(userProfileProvider.notifier)
@@ -46,7 +53,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                     if (context.mounted) {
                       showMihuuToast(
                         context,
-                        'Susunan navbar dikembalikan ke bawaan (5 tab).',
+                        isEn
+                            ? 'Navbar layout reset to default (5 tabs).'
+                            : 'Susunan navbar dikembalikan ke bawaan (5 tab).',
                       );
                     }
                   },
@@ -55,7 +64,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
                   child: Text(
-                    'Tahan & geser ikon garis untuk mengurutkan. Beranda & Pengaturan selalu tampil.',
+                    isEn
+                        ? 'Hold & drag the grip icon to reorder. Home & Settings are always shown.'
+                        : 'Tahan & geser ikon garis untuk mengurutkan. Beranda & Pengaturan selalu tampil.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -87,6 +98,7 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                       child: _ActiveNavTile(
                         meta: meta,
                         index: index,
+                        isEn: isEn,
                         canRemove: !meta.locked &&
                             normalizedIds.length > BottomNavConfig.minItems,
                         onRemove: () {
@@ -95,7 +107,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                               BottomNavConfig.minItems) {
                             showMihuuToast(
                               context,
-                              'Minimal ${BottomNavConfig.minItems} navigasi di navbar ya.',
+                              isEn
+                                  ? 'Minimum ${BottomNavConfig.minItems} navigation tabs on navbar.'
+                                  : 'Minimal ${BottomNavConfig.minItems} navigasi di navbar ya.',
                             );
                             return;
                           }
@@ -114,7 +128,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 4),
                   child: Text(
-                    'Opsi Tambahan (${availableItems.length})',
+                    isEn
+                        ? 'Additional Options (${availableItems.length})'
+                        : 'Opsi Tambahan (${availableItems.length})',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -125,7 +141,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
                   child: Text(
-                    'Tambahkan halaman lain untuk cepat diakses dari navbar.',
+                    isEn
+                        ? 'Add other pages for quick access from the navbar.'
+                        : 'Tambahkan halaman lain untuk cepat diakses dari navbar.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -135,7 +153,9 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                   MihuuSurfaceCard(
                     padding: const EdgeInsets.all(16),
                     child: Text(
-                      'Semua opsi navigasi sudah aktif di navbar.',
+                      isEn
+                          ? 'All navigation options are already active on the navbar.'
+                          : 'Semua opsi navigasi sudah aktif di navbar.',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -147,13 +167,16 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                       padding: const EdgeInsets.only(bottom: 8),
                       child: _AvailableNavTile(
                         meta: meta,
+                        isEn: isEn,
                         canAdd: normalizedIds.length < BottomNavConfig.maxItems,
                         onAdd: () {
                           if (normalizedIds.length >=
                               BottomNavConfig.maxItems) {
                             showMihuuToast(
                               context,
-                              'Maksimal ${BottomNavConfig.maxItems} navigasi di navbar ya.',
+                              isEn
+                                  ? 'Maximum ${BottomNavConfig.maxItems} navigation tabs on navbar.'
+                                  : 'Maksimal ${BottomNavConfig.maxItems} navigasi di navbar ya.',
                             );
                             return;
                           }
@@ -219,12 +242,14 @@ class _ActiveNavTile extends StatelessWidget {
   const _ActiveNavTile({
     required this.meta,
     required this.index,
+    required this.isEn,
     required this.canRemove,
     required this.onRemove,
   });
 
   final BottomNavItemMeta meta;
   final int index;
+  final bool isEn;
   final bool canRemove;
   final VoidCallback onRemove;
 
@@ -296,7 +321,9 @@ class _ActiveNavTile extends StatelessWidget {
           else
             MihuuIconButton(
               icon: LucideIcons.minus,
-              tooltip: canRemove ? 'Hapus dari navbar' : 'Minimal 3 navigasi',
+              tooltip: canRemove
+                  ? (isEn ? 'Remove from navbar' : 'Hapus dari navbar')
+                  : (isEn ? 'Minimum 3 tabs' : 'Minimal 3 navigasi'),
               size: 36,
               iconSize: 16,
               color: canRemove
@@ -313,11 +340,13 @@ class _ActiveNavTile extends StatelessWidget {
 class _AvailableNavTile extends StatelessWidget {
   const _AvailableNavTile({
     required this.meta,
+    required this.isEn,
     required this.canAdd,
     required this.onAdd,
   });
 
   final BottomNavItemMeta meta;
+  final bool isEn;
   final bool canAdd;
   final VoidCallback onAdd;
 
@@ -367,7 +396,9 @@ class _AvailableNavTile extends StatelessWidget {
           const SizedBox(width: 8),
           MihuuIconButton(
             icon: LucideIcons.plus,
-            tooltip: canAdd ? 'Tambahkan ke navbar' : 'Maksimal 6 navigasi',
+            tooltip: canAdd
+                ? (isEn ? 'Add to navbar' : 'Tambahkan ke navbar')
+                : (isEn ? 'Maximum 6 tabs' : 'Maksimal 6 navigasi'),
             size: 36,
             iconSize: 16,
             color: canAdd

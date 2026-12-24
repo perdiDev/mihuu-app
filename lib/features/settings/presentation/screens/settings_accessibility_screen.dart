@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -15,21 +16,22 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final strings = AppStrings.of(profile.language);
     final theme = Theme.of(context);
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Aksesibilitas & Kenyamanan',
-            subtitle: 'Ukuran nominal, kontras luar ruangan & hemat daya',
+          MihuuHeader(
+            title: strings.settingsAccessibilityTitle,
+            subtitle: strings.accessibilitySubtitle,
             showBack: true,
           ),
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
               children: [
-                const SettingsSectionLabel('Keterbacaan Nominal'),
+                SettingsSectionLabel(strings.sectionAmountReadability),
                 MihuuSurfaceCard(
                   padding: const EdgeInsets.all(14),
                   child: Column(
@@ -44,13 +46,13 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Skala Ukuran Huruf Nominal',
+                                  strings.amountScaleTitle,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
-                                  'Buat angka saldo makin jelas dibaca di Beranda',
+                                  strings.amountScaleSubtitle,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -66,14 +68,14 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                         runSpacing: 8,
                         children: [
                           MihuuChip(
-                            label: 'Normal',
+                            label: strings.scaleNormal,
                             selected: profile.amountFontScale < 1.1,
                             onTap: () => ref
                                 .read(userProfileProvider.notifier)
                                 .setAmountFontScale(1.0),
                           ),
                           MihuuChip(
-                            label: 'Besar',
+                            label: strings.scaleLarge,
                             selected: profile.amountFontScale >= 1.1 &&
                                 profile.amountFontScale < 1.25,
                             onTap: () => ref
@@ -81,7 +83,7 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                                 .setAmountFontScale(1.15),
                           ),
                           MihuuChip(
-                            label: 'Ekstra',
+                            label: strings.scaleExtra,
                             selected: profile.amountFontScale >= 1.25,
                             onTap: () => ref
                                 .read(userProfileProvider.notifier)
@@ -107,13 +109,13 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Gaya Penulisan Nominal',
+                                  strings.amountStyleTitle,
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
-                                  'Pilih tampilan angka di daftar transaksi padat',
+                                  strings.amountStyleSubtitle,
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -142,16 +144,17 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: 18),
-                const SettingsSectionLabel('Baterai & Kontras'),
+                SettingsSectionLabel(strings.sectionBatteryContrast),
                 SettingsGroupCard(
                   children: [
                     SettingsToggleTile(
                       icon: LucideIcons.batteryCharging,
-                      title: 'Kurangi Animasi (Hemat Baterai)',
-                      subtitle: profile.reduceMotion
-                          ? 'Aktif — transisi lebih ringan & hemat daya'
-                          : 'Normal — animasi penuh',
-                      valueLabel: profile.reduceMotion ? 'Aktif' : 'Normal',
+                      title: strings.reduceMotionTitle,
+                      subtitle:
+                          strings.reduceMotionSubtitle(profile.reduceMotion),
+                      valueLabel: profile.reduceMotion
+                          ? strings.active
+                          : strings.scaleNormal,
                       selected: profile.reduceMotion,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)
@@ -159,12 +162,12 @@ class SettingsAccessibilityScreen extends ConsumerWidget {
                     ),
                     SettingsToggleTile(
                       icon: LucideIcons.sun,
-                      title: 'Mode Kontras Luar Ruangan',
-                      subtitle: profile.outdoorContrastMode
-                          ? 'Aktif — pola arsiran pada grafik & progress bar'
-                          : 'Normal — tampilan lembut standar',
-                      valueLabel:
-                          profile.outdoorContrastMode ? 'Aktif' : 'Mati',
+                      title: strings.outdoorContrastTitle,
+                      subtitle: strings
+                          .outdoorContrastSubtitle(profile.outdoorContrastMode),
+                      valueLabel: profile.outdoorContrastMode
+                          ? strings.active
+                          : strings.inactive,
                       selected: profile.outdoorContrastMode,
                       onToggle: () => ref
                           .read(userProfileProvider.notifier)
