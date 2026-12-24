@@ -24,8 +24,8 @@ void main() {
     final incomes =
         await repository.watchCategoriesByType(TransactionKind.income).first;
 
-    expect(expenses.length, 6);
-    expect(incomes.length, 4);
+    expect(expenses.length, 17);
+    expect(incomes.length, 8);
     expect(expenses.every((c) => c.type == TransactionKind.expense), isTrue);
     expect(incomes.every((c) => c.type == TransactionKind.income), isTrue);
   });

@@ -74,6 +74,9 @@ class _FakeTransactionRepository implements TransactionRepository {
   Future<void> setWorthIt(int id, {required bool isWorthIt}) async {}
 
   @override
+  Future<void> setPinned(int id, {required bool isPinned}) async {}
+
+  @override
   Future<void> setPostPurchaseRating(int id, {required String rating}) async {}
 
   @override
