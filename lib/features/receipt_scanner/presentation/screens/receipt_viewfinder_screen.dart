@@ -1,3 +1,4 @@
+import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,8 +13,8 @@ import '../../domain/entities/parsed_receipt.dart';
 import '../../domain/repositories/receipt_scanner_repository.dart';
 import '../providers/receipt_scanner_providers.dart';
 
-/// Smart receipt capture guide screen with one-tap Flash toggle,
-/// paper alignment frame, and lighting/sharpness warnings before OCR.
+/// Live receipt capture screen with embedded camera preview, hardware torch
+/// toggle, paper alignment frame, and on-device OCR.
 class ReceiptViewfinderScreen extends ConsumerStatefulWidget {
   const ReceiptViewfinderScreen({super.key});
 
@@ -24,36 +25,118 @@ class ReceiptViewfinderScreen extends ConsumerStatefulWidget {
 
 class _ReceiptViewfinderScreenState
     extends ConsumerState<ReceiptViewfinderScreen> {
+  CameraController? _cameraController;
+  bool _initializingCamera = true;
+  String? _cameraError;
   bool _flashEnabled = false;
   bool _scanning = false;
   String? _qualityWarning;
 
-  void _toggleFlash() {
+  @override
+  void initState() {
+    super.initState();
+    _initCamera();
+  }
+
+  @override
+  void dispose() {
+    _cameraController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _initCamera() async {
+    setState(() {
+      _initializingCamera = true;
+      _cameraError = null;
+    });
+
+    try {
+      final cameras = await availableCameras();
+      if (cameras.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _initializingCamera = false;
+          _cameraError = 'Tidak ada kamera yang tersedia di perangkat ini.';
+        });
+        return;
+      }
+
+      final backCamera = cameras.firstWhere(
+        (c) => c.lensDirection == CameraLensDirection.back,
+        orElse: () => cameras.first,
+      );
+
+      final controller = CameraController(
+        backCamera,
+        ResolutionPreset.high,
+        enableAudio: false,
+      );
+      await controller.initialize();
+      await controller.setFlashMode(FlashMode.off);
+
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
+
+      await _cameraController?.dispose();
+      setState(() {
+        _cameraController = controller;
+        _initializingCamera = false;
+      });
+    } on Object catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _initializingCamera = false;
+        _cameraError =
+            'Kamera gagal dimuat ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
+      });
+    }
+  }
+
+  Future<void> _toggleFlash() async {
+    final controller = _cameraController;
+    if (controller == null || !controller.value.isInitialized) return;
+
     HapticFeedback.selectionClick();
-    setState(() => _flashEnabled = !_flashEnabled);
-    showMihuuToast(
-      context,
-      _flashEnabled
-          ? 'Mode Senter aktif — arahkan ke struk di tempat terang.'
-          : 'Mode Senter dimatikan.',
-    );
+    final nextEnabled = !_flashEnabled;
+    try {
+      await controller.setFlashMode(
+        nextEnabled ? FlashMode.torch : FlashMode.off,
+      );
+      if (!mounted) return;
+      setState(() => _flashEnabled = nextEnabled);
+    } on Object {
+      if (!mounted) return;
+      showMihuuToast(context, 'Senter tidak tersedia di perangkat ini.');
+    }
   }
 
   Future<void> _startScan() async {
-    if (_scanning) return;
+    final controller = _cameraController;
+    if (_scanning || controller == null || !controller.value.isInitialized) {
+      if (controller == null && !_initializingCamera) {
+        await _initCamera();
+      }
+      return;
+    }
+
     setState(() {
       _scanning = true;
       _qualityWarning = null;
     });
 
     try {
-      final parsed =
-          await ref.read(receiptScannerRepositoryProvider).scanReceipt();
-      if (!mounted) return;
-      if (parsed == null) {
-        setState(() => _scanning = false);
-        return;
+      final image = await controller.takePicture();
+      if (_flashEnabled) {
+        await controller.setFlashMode(FlashMode.off);
+        if (mounted) setState(() => _flashEnabled = false);
       }
+
+      final parsed = await ref
+          .read(receiptScannerRepositoryProvider)
+          .scanImageFile(image.path);
+      if (!mounted) return;
 
       if ((parsed.totalAmount == null || parsed.totalAmount! <= 0) &&
           parsed.items.isEmpty) {
@@ -72,12 +155,12 @@ class _ReceiptViewfinderScreenState
         _scanning = false;
         _qualityWarning = e.message;
       });
-    } on Exception {
+    } on Object catch (e) {
       if (!mounted) return;
       setState(() {
         _scanning = false;
         _qualityWarning =
-            'Pemindai belum bisa memproses struk ini. Coba ulangi dengan pencahayaan lebih terang.';
+            'Gagal mengambil foto struk ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
       });
     }
   }
@@ -112,69 +195,88 @@ class _ReceiptViewfinderScreenState
               child: Column(
                 children: [
                   Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF141519),
-                        borderRadius: BorderRadius.circular(ds.cardRadius),
-                        border: Border.all(
-                          color: _flashEnabled
-                              ? const Color(0xFFD99A1E).withValues(alpha: 0.7)
-                              : ds.cardBorder.withValues(alpha: 0.5),
-                          width: _flashEnabled ? 1.8 : ds.borderWidth,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(ds.cardRadius),
+                      child: Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF141519),
+                          borderRadius: BorderRadius.circular(ds.cardRadius),
+                          border: Border.all(
+                            color: _flashEnabled
+                                ? const Color(0xFFD99A1E).withValues(alpha: 0.7)
+                                : ds.cardBorder.withValues(alpha: 0.5),
+                            width: _flashEnabled ? 1.8 : ds.borderWidth,
+                          ),
                         ),
-                      ),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          Positioned.fill(
-                            child: CustomPaint(
-                              painter: _ReceiptGuideFramePainter(
-                                frameColor: _flashEnabled
-                                    ? const Color(0xFFFFD86B)
-                                    : Colors.white.withValues(alpha: 0.9),
+                        child: Stack(
+                          fit: StackFit.expand,
+                          alignment: Alignment.center,
+                          children: [
+                            if (_cameraController != null &&
+                                _cameraController!.value.isInitialized)
+                              FittedBox(
+                                fit: BoxFit.cover,
+                                child: SizedBox(
+                                  width: _cameraController!
+                                          .value.previewSize?.height ??
+                                      1,
+                                  height: _cameraController!
+                                          .value.previewSize?.width ??
+                                      1,
+                                  child: CameraPreview(_cameraController!),
+                                ),
+                              ),
+                            Positioned.fill(
+                              child: CustomPaint(
+                                painter: _ReceiptGuideFramePainter(
+                                  frameColor: _flashEnabled
+                                      ? const Color(0xFFFFD86B)
+                                      : Colors.white.withValues(alpha: 0.9),
+                                ),
                               ),
                             ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 42),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _scanning
-                                      ? LucideIcons.scanLine
-                                      : LucideIcons.receipt,
-                                  size: 38,
-                                  color: Colors.white.withValues(alpha: 0.82),
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  _scanning
-                                      ? 'Membaca teks struk...'
-                                      : 'Sejajarkan tepi kertas struk\ndalam bingkai ini',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: Colors.white.withValues(alpha: 0.9),
-                                    fontWeight: FontWeight.w600,
+                            if (_initializingCamera ||
+                                _cameraError != null ||
+                                _scanning)
+                              Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 42,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        _scanning
+                                            ? LucideIcons.scanLine
+                                            : _cameraError != null
+                                                ? LucideIcons.cameraOff
+                                                : LucideIcons.camera,
+                                        size: 38,
+                                        color:
+                                            Colors.white.withValues(alpha: 0.9),
+                                      ),
+                                      const SizedBox(height: 12),
+                                      Text(
+                                        _scanning
+                                            ? 'Membaca teks struk...'
+                                            : _cameraError ??
+                                                'Menyiapkan kamera...',
+                                        textAlign: TextAlign.center,
+                                        style:
+                                            theme.textTheme.bodyMedium?.copyWith(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.92),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  _flashEnabled
-                                      ? 'Senter siap membantu di kafe remang'
-                                      : 'Ketuk ikon Senter di kanan atas jika cahaya redup',
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: _flashEnabled
-                                        ? const Color(0xFFFFD86B)
-                                        : Colors.white.withValues(alpha: 0.65),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
+                              ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

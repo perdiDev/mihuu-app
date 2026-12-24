@@ -8,23 +8,23 @@ class ReceiptScannerDatasource {
   const ReceiptScannerDatasource();
 
   Future<List<OcrTextLine>?> scanAndRecognize() async {
-    final List<String>? pictures;
+    final ScanResult? result;
     try {
-      pictures = await CunningDocumentScanner.getPictures(
+      result = await CunningDocumentScanner.scanDocuments(
         noOfPages: 1,
-        isGalleryImportAllowed: true,
+        scannerSource: ScannerSource.cameraAndGallery,
       );
-    } on Exception catch (e) {
+    } on Object catch (e) {
       throw ReceiptScanFailure(
-        'Kamera tidak bisa dibuka saat ini ($e). Coba lagi ya.',
+        'Kamera tidak bisa dibuka saat ini ($e). Pastikan izin kamera aktif dan coba lagi ya.',
       );
     }
 
-    if (pictures == null || pictures.isEmpty) {
+    if (result == null || result.images.isEmpty) {
       return null;
     }
 
-    return recognizeFile(pictures.first);
+    return recognizeFile(result.images.first);
   }
 
   Future<List<OcrTextLine>> recognizeFile(String filePath) async {
@@ -51,7 +51,7 @@ class ReceiptScannerDatasource {
         }
       }
       return result;
-    } on Exception catch (e) {
+    } on Object catch (e) {
       throw ReceiptScanFailure(
         'Teks struk gagal dibaca ($e). Coba foto ulang di tempat yang terang.',
       );

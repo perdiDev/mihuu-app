@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -369,8 +370,11 @@ class _MultiReceiptStackScreenState
                                             MihuuTextField(
                                               controller: _amountCtrl,
                                               label: 'Total Nominal (Rupiah)',
-                                              hint: 'Contoh: 45000',
+                                              hint: 'Contoh: 45.000',
                                               keyboardType: TextInputType.number,
+                                              inputFormatters: const [
+                                                RupiahInputFormatter(),
+                                              ],
                                             ),
                                             if (categories.isNotEmpty) ...[
                                               const SizedBox(height: 12),
