@@ -40,7 +40,10 @@ abstract class AppThemeState with _$AppThemeState {
   const AppThemeState._();
 
   const factory AppThemeState({
-    @Default(MihuuThemePreset.mihuuPastel) MihuuThemePreset activePreset,
+    @Default(MihuuThemePreset.minimal) MihuuThemePreset activePreset,
+    @Default(MihuuAppearanceMode.system) MihuuAppearanceMode appearanceMode,
+    @Default(MihuuFontFamily.plusJakartaSans) MihuuFontFamily fontFamily,
+    @Default(false) bool showNavLabels,
     @Default(<MihuuThemePreset, ThemeCustomization>{})
     Map<MihuuThemePreset, ThemeCustomization> overrides,
   }) = _AppThemeState;
@@ -54,6 +57,9 @@ abstract class AppThemeState with _$AppThemeState {
   Map<String, dynamic> toJson() {
     return {
       'activePreset': activePreset.name,
+      'appearanceMode': appearanceMode.name,
+      'fontFamily': fontFamily.name,
+      'showNavLabels': showNavLabels,
       'overrides': {
         for (final entry in overrides.entries)
           if (!entry.value.isEmpty) entry.key.name: entry.value.toJson(),
@@ -65,6 +71,15 @@ abstract class AppThemeState with _$AppThemeState {
     final activePreset = MihuuThemePreset.fromName(
       json['activePreset'] as String?,
     );
+    final appearanceMode = MihuuAppearanceMode.fromName(
+      json['appearanceMode'] as String?,
+    );
+    final fontFamily = MihuuFontFamily.fromName(
+      json['fontFamily'] as String?,
+    );
+    final showNavLabels = json['showNavLabels'] is bool
+        ? json['showNavLabels'] as bool
+        : false;
     final rawOverrides = json['overrides'];
     final parsedOverrides = <MihuuThemePreset, ThemeCustomization>{};
 
@@ -83,6 +98,9 @@ abstract class AppThemeState with _$AppThemeState {
 
     return AppThemeState(
       activePreset: activePreset,
+      appearanceMode: appearanceMode,
+      fontFamily: fontFamily,
+      showNavLabels: showNavLabels,
       overrides: parsedOverrides,
     );
   }

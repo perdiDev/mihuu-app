@@ -5,6 +5,10 @@ import 'package:material_ui/material_ui.dart';
 enum MihuuShadowStyle { softDiffused, hardOffset, subtleGlow, flat }
 
 enum MihuuHeroDecoration {
+  none,
+  brutalistStamp,
+  pillCapsule,
+  pixelCorner,
   catEars,
   comicSticker,
   fluffyCloud,
@@ -14,8 +18,9 @@ enum MihuuHeroDecoration {
 }
 
 enum MihuuBackgroundPattern {
-  pawWatermark,
   none,
+  pixelGrid,
+  pawWatermark,
   softClouds,
   dotGrid,
   softBokeh,
@@ -71,26 +76,26 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
   final bool useGlassSheen;
 
   static const MihuuDesignSystem fallback = MihuuDesignSystem(
-    cardRadius: 24,
-    buttonRadius: 16,
+    cardRadius: 16,
+    buttonRadius: 12,
     borderWidth: 1,
     useDashedBorder: false,
-    shadowStyle: MihuuShadowStyle.softDiffused,
-    heroDecoration: MihuuHeroDecoration.catEars,
-    backgroundPattern: MihuuBackgroundPattern.pawWatermark,
-    cardBackground: Color(0xFFFFF8F5),
-    cardBorder: Color(0xFFEAD5CD),
-    incomeColor: Color(0xFF2E6F4E),
-    incomeSurface: Color(0xFFE3F2E8),
-    expenseColor: Color(0xFFA63D4E),
-    expenseSurface: Color(0xFFFBE6E9),
+    shadowStyle: MihuuShadowStyle.flat,
+    heroDecoration: MihuuHeroDecoration.none,
+    backgroundPattern: MihuuBackgroundPattern.none,
+    cardBackground: Color(0xFFFFFFFF),
+    cardBorder: Color(0xFFE5E7EB),
+    incomeColor: Color(0xFF1F6F4F),
+    incomeSurface: Color(0xFFE7F5EE),
+    expenseColor: Color(0xFFB4233D),
+    expenseSurface: Color(0xFFFDECEE),
     onPrimarySafe: Color(0xFFFFFFFF),
-    decorationPrimary: Color(0xFFF4B6C2),
-    decorationAccent: Color(0xFFB85D72),
-    patternColor: Color(0xFFEAD5CD),
-    shadowColor: Color(0x1FB85D72),
-    heroGradientStart: Color(0xFFFCE2E7),
-    heroGradientEnd: Color(0xFFFFF4EF),
+    decorationPrimary: Color(0xFFE5E7EB),
+    decorationAccent: Color(0xFF18181B),
+    patternColor: Color(0xFFE5E7EB),
+    shadowColor: Color(0x00000000),
+    heroGradientStart: Color(0xFFFFFFFF),
+    heroGradientEnd: Color(0xFFF8F9FA),
     useGlassSheen: false,
   );
 
@@ -103,9 +108,15 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
       case MihuuShadowStyle.softDiffused:
         return [
           BoxShadow(
-            color: shadowColor,
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: shadowColor.withValues(alpha: shadowColor.a * 0.55),
+            blurRadius: 24,
+            spreadRadius: -4,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: shadowColor.withValues(alpha: shadowColor.a * 0.45),
+            blurRadius: 6,
+            offset: const Offset(0, 2),
           ),
         ];
       case MihuuShadowStyle.hardOffset:
@@ -120,9 +131,14 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
         return [
           BoxShadow(
             color: shadowColor,
-            blurRadius: 22,
-            spreadRadius: 1,
-            offset: const Offset(0, 4),
+            blurRadius: 28,
+            spreadRadius: -2,
+            offset: const Offset(0, 8),
+          ),
+          BoxShadow(
+            color: shadowColor.withValues(alpha: shadowColor.a * 0.4),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
           ),
         ];
       case MihuuShadowStyle.flat:

@@ -129,7 +129,7 @@ final class AppThemeNotifierProvider
   }
 }
 
-String _$appThemeNotifierHash() => r'f8d2b7809de1d6698f89fa0a7b6606ce9591210a';
+String _$appThemeNotifierHash() => r'09842fa6e0929fc85c08bdf60b70a3860cc58129';
 
 abstract class _$AppThemeNotifier extends $Notifier<AppThemeState> {
   AppThemeState build();

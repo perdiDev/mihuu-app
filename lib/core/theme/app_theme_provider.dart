@@ -63,6 +63,24 @@ class AppThemeNotifier extends _$AppThemeNotifier {
     await ref.read(themeStorageProvider).save(next);
   }
 
+  Future<void> selectAppearanceMode(MihuuAppearanceMode mode) async {
+    final next = state.copyWith(appearanceMode: mode);
+    state = next;
+    await ref.read(themeStorageProvider).save(next);
+  }
+
+  Future<void> selectFontFamily(MihuuFontFamily fontFamily) async {
+    final next = state.copyWith(fontFamily: fontFamily);
+    state = next;
+    await ref.read(themeStorageProvider).save(next);
+  }
+
+  Future<void> setShowNavLabels(bool show) async {
+    final next = state.copyWith(showNavLabels: show);
+    state = next;
+    await ref.read(themeStorageProvider).save(next);
+  }
+
   Future<void> updatePresetColors(
     MihuuThemePreset preset, {
     int? primaryHex,

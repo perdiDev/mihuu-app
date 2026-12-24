@@ -285,7 +285,7 @@ as int?,
 /// @nodoc
 mixin _$AppThemeState {
 
- MihuuThemePreset get activePreset; Map<MihuuThemePreset, ThemeCustomization> get overrides;
+ MihuuThemePreset get activePreset; MihuuAppearanceMode get appearanceMode; MihuuFontFamily get fontFamily; bool get showNavLabels; Map<MihuuThemePreset, ThemeCustomization> get overrides;
 /// Create a copy of AppThemeState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -297,20 +297,20 @@ $AppThemeStateCopyWith<AppThemeState> get copyWith => _$AppThemeStateCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as AppThemeState;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppThemeState&&(identical(other.activePreset, _this.activePreset) || other.activePreset == _this.activePreset)&&const DeepCollectionEquality().equals(other.overrides, _this.overrides));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppThemeState&&(identical(other.activePreset, _this.activePreset) || other.activePreset == _this.activePreset)&&(identical(other.appearanceMode, _this.appearanceMode) || other.appearanceMode == _this.appearanceMode)&&(identical(other.fontFamily, _this.fontFamily) || other.fontFamily == _this.fontFamily)&&(identical(other.showNavLabels, _this.showNavLabels) || other.showNavLabels == _this.showNavLabels)&&const DeepCollectionEquality().equals(other.overrides, _this.overrides));
 }
 
 
 @override
 int get hashCode {
   final _this = this as AppThemeState;
-  return Object.hash(runtimeType,_this.activePreset,const DeepCollectionEquality().hash(_this.overrides));
+  return Object.hash(runtimeType,_this.activePreset,_this.appearanceMode,_this.fontFamily,_this.showNavLabels,const DeepCollectionEquality().hash(_this.overrides));
 }
 
 @override
 String toString() {
   final _this = this as AppThemeState;
-  return 'AppThemeState(activePreset: ${_this.activePreset}, overrides: ${_this.overrides})';
+  return 'AppThemeState(activePreset: ${_this.activePreset}, appearanceMode: ${_this.appearanceMode}, fontFamily: ${_this.fontFamily}, showNavLabels: ${_this.showNavLabels}, overrides: ${_this.overrides})';
 }
 
 
@@ -321,7 +321,7 @@ abstract mixin class $AppThemeStateCopyWith<$Res>  {
   factory $AppThemeStateCopyWith(AppThemeState value, $Res Function(AppThemeState) _then) = _$AppThemeStateCopyWithImpl;
 @useResult
 $Res call({
- MihuuThemePreset activePreset, Map<MihuuThemePreset, ThemeCustomization> overrides
+ MihuuThemePreset activePreset, MihuuAppearanceMode appearanceMode, MihuuFontFamily fontFamily, bool showNavLabels, Map<MihuuThemePreset, ThemeCustomization> overrides
 });
 
 
@@ -338,10 +338,13 @@ class _$AppThemeStateCopyWithImpl<$Res>
 
 /// Create a copy of AppThemeState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? activePreset = null,Object? overrides = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? activePreset = null,Object? appearanceMode = null,Object? fontFamily = null,Object? showNavLabels = null,Object? overrides = null,}) {
   return _then(AppThemeState(
 activePreset: null == activePreset ? _self.activePreset : activePreset // ignore: cast_nullable_to_non_nullable
-as MihuuThemePreset,overrides: null == overrides ? _self.overrides : overrides // ignore: cast_nullable_to_non_nullable
+as MihuuThemePreset,appearanceMode: null == appearanceMode ? _self.appearanceMode : appearanceMode // ignore: cast_nullable_to_non_nullable
+as MihuuAppearanceMode,fontFamily: null == fontFamily ? _self.fontFamily : fontFamily // ignore: cast_nullable_to_non_nullable
+as MihuuFontFamily,showNavLabels: null == showNavLabels ? _self.showNavLabels : showNavLabels // ignore: cast_nullable_to_non_nullable
+as bool,overrides: null == overrides ? _self.overrides : overrides // ignore: cast_nullable_to_non_nullable
 as Map<MihuuThemePreset, ThemeCustomization>,
   ));
 }
@@ -427,10 +430,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( MihuuThemePreset activePreset,  Map<MihuuThemePreset, ThemeCustomization> overrides)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( MihuuThemePreset activePreset,  MihuuAppearanceMode appearanceMode,  MihuuFontFamily fontFamily,  bool showNavLabels,  Map<MihuuThemePreset, ThemeCustomization> overrides)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppThemeState() when $default != null:
-return $default(_that.activePreset,_that.overrides);case _:
+return $default(_that.activePreset,_that.appearanceMode,_that.fontFamily,_that.showNavLabels,_that.overrides);case _:
   return orElse();
 
 }
@@ -448,10 +451,10 @@ return $default(_that.activePreset,_that.overrides);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( MihuuThemePreset activePreset,  Map<MihuuThemePreset, ThemeCustomization> overrides)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( MihuuThemePreset activePreset,  MihuuAppearanceMode appearanceMode,  MihuuFontFamily fontFamily,  bool showNavLabels,  Map<MihuuThemePreset, ThemeCustomization> overrides)  $default,) {final _that = this;
 switch (_that) {
 case _AppThemeState():
-return $default(_that.activePreset,_that.overrides);case _:
+return $default(_that.activePreset,_that.appearanceMode,_that.fontFamily,_that.showNavLabels,_that.overrides);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -468,10 +471,10 @@ return $default(_that.activePreset,_that.overrides);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( MihuuThemePreset activePreset,  Map<MihuuThemePreset, ThemeCustomization> overrides)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( MihuuThemePreset activePreset,  MihuuAppearanceMode appearanceMode,  MihuuFontFamily fontFamily,  bool showNavLabels,  Map<MihuuThemePreset, ThemeCustomization> overrides)?  $default,) {final _that = this;
 switch (_that) {
 case _AppThemeState() when $default != null:
-return $default(_that.activePreset,_that.overrides);case _:
+return $default(_that.activePreset,_that.appearanceMode,_that.fontFamily,_that.showNavLabels,_that.overrides);case _:
   return null;
 
 }
@@ -483,10 +486,13 @@ return $default(_that.activePreset,_that.overrides);case _:
 
 
 class _AppThemeState extends AppThemeState {
-  const _AppThemeState({this.activePreset = MihuuThemePreset.mihuuPastel,  Map<MihuuThemePreset, ThemeCustomization> overrides = const <MihuuThemePreset, ThemeCustomization>{}}): _overrides = overrides,super._();
+  const _AppThemeState({this.activePreset = MihuuThemePreset.minimal, this.appearanceMode = MihuuAppearanceMode.system, this.fontFamily = MihuuFontFamily.plusJakartaSans, this.showNavLabels = false,  Map<MihuuThemePreset, ThemeCustomization> overrides = const <MihuuThemePreset, ThemeCustomization>{}}): _overrides = overrides,super._();
   
 
 @override@JsonKey() final  MihuuThemePreset activePreset;
+@override@JsonKey() final  MihuuAppearanceMode appearanceMode;
+@override@JsonKey() final  MihuuFontFamily fontFamily;
+@override@JsonKey() final  bool showNavLabels;
  final  Map<MihuuThemePreset, ThemeCustomization> _overrides;
 @override@JsonKey() Map<MihuuThemePreset, ThemeCustomization> get overrides {
   if (_overrides is EqualUnmodifiableMapView) return _overrides;
@@ -505,18 +511,18 @@ _$AppThemeStateCopyWith<_AppThemeState> get copyWith => __$AppThemeStateCopyWith
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppThemeState&&(identical(other.activePreset, activePreset) || other.activePreset == activePreset)&&const DeepCollectionEquality().equals(other.overrides, _overrides));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppThemeState&&(identical(other.activePreset, activePreset) || other.activePreset == activePreset)&&(identical(other.appearanceMode, appearanceMode) || other.appearanceMode == appearanceMode)&&(identical(other.fontFamily, fontFamily) || other.fontFamily == fontFamily)&&(identical(other.showNavLabels, showNavLabels) || other.showNavLabels == showNavLabels)&&const DeepCollectionEquality().equals(other.overrides, _overrides));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,activePreset,const DeepCollectionEquality().hash(_overrides));
+    return Object.hash(runtimeType,activePreset,appearanceMode,fontFamily,showNavLabels,const DeepCollectionEquality().hash(_overrides));
 }
 
 @override
 String toString() {
-    return 'AppThemeState(activePreset: $activePreset, overrides: $overrides)';
+    return 'AppThemeState(activePreset: $activePreset, appearanceMode: $appearanceMode, fontFamily: $fontFamily, showNavLabels: $showNavLabels, overrides: $overrides)';
 }
 
 
@@ -527,7 +533,7 @@ abstract mixin class _$AppThemeStateCopyWith<$Res> implements $AppThemeStateCopy
   factory _$AppThemeStateCopyWith(_AppThemeState value, $Res Function(_AppThemeState) _then) = __$AppThemeStateCopyWithImpl;
 @override @useResult
 $Res call({
- MihuuThemePreset activePreset, Map<MihuuThemePreset, ThemeCustomization> overrides
+ MihuuThemePreset activePreset, MihuuAppearanceMode appearanceMode, MihuuFontFamily fontFamily, bool showNavLabels, Map<MihuuThemePreset, ThemeCustomization> overrides
 });
 
 
@@ -544,10 +550,13 @@ class __$AppThemeStateCopyWithImpl<$Res>
 
 /// Create a copy of AppThemeState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? activePreset = null,Object? overrides = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? activePreset = null,Object? appearanceMode = null,Object? fontFamily = null,Object? showNavLabels = null,Object? overrides = null,}) {
   return _then(_AppThemeState(
 activePreset: null == activePreset ? _self.activePreset : activePreset // ignore: cast_nullable_to_non_nullable
-as MihuuThemePreset,overrides: null == overrides ? _self._overrides : overrides // ignore: cast_nullable_to_non_nullable
+as MihuuThemePreset,appearanceMode: null == appearanceMode ? _self.appearanceMode : appearanceMode // ignore: cast_nullable_to_non_nullable
+as MihuuAppearanceMode,fontFamily: null == fontFamily ? _self.fontFamily : fontFamily // ignore: cast_nullable_to_non_nullable
+as MihuuFontFamily,showNavLabels: null == showNavLabels ? _self.showNavLabels : showNavLabels // ignore: cast_nullable_to_non_nullable
+as bool,overrides: null == overrides ? _self._overrides : overrides // ignore: cast_nullable_to_non_nullable
 as Map<MihuuThemePreset, ThemeCustomization>,
   ));
 }
