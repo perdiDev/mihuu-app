@@ -14,6 +14,7 @@ import '../../features/backup/presentation/screens/backup_screen.dart';
 import '../../features/budget/presentation/screens/budget_screen.dart';
 import '../../features/cards/presentation/screens/cards_screen.dart';
 import '../../features/cash_counter/presentation/screens/cash_counter_screen.dart';
+import '../../features/categories/presentation/screens/categories_screen.dart';
 import '../../features/cooling_off/presentation/screens/cooling_off_screen.dart';
 import '../../features/dashboard/presentation/screens/analytics_screen.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -26,6 +27,8 @@ import '../../features/onboarding/presentation/screens/welcome_story_screen.dart
 import '../../features/price_book/presentation/screens/price_book_screen.dart';
 import '../../features/promo_calculator/presentation/screens/promo_calculator_screen.dart';
 import '../../features/quick_inbox/presentation/screens/quick_inbox_screen.dart';
+import '../../features/receipt_scanner/presentation/screens/multi_receipt_stack_screen.dart';
+import '../../features/receipt_scanner/presentation/screens/receipt_viewfinder_screen.dart';
 import '../../features/reconcile/presentation/screens/reconcile_screen.dart';
 import '../../features/recurring/presentation/screens/recurring_screen.dart';
 import '../../features/savings/presentation/screens/date_jar_screen.dart';
@@ -65,6 +68,11 @@ final appRouter = GoRouter(
       path: '/riwayat',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const TransactionsHistoryScreen(),
+    ),
+    GoRoute(
+      path: '/kategori',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const CategoriesScreen(),
     ),
     GoRoute(
       path: '/kartu',
@@ -220,6 +228,16 @@ final appRouter = GoRouter(
       path: '/antrean',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const QuickInboxScreen(),
+    ),
+    GoRoute(
+      path: '/scan-struk',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ReceiptViewfinderScreen(),
+    ),
+    GoRoute(
+      path: '/scan-struk-banyak',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const MultiReceiptStackScreen(),
     ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
