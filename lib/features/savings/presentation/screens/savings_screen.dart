@@ -260,6 +260,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _SavingsGoalFormSheet(existing: existing),
@@ -274,6 +275,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   }) {
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => _AdjustSavingsSheet(

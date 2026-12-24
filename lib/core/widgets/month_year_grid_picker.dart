@@ -14,6 +14,7 @@ Future<DateTime?> showMonthYearGridPicker(
 }) {
   return showModalBottomSheet<DateTime>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _MonthYearGridSheet(
       initialMonth: initialMonth,

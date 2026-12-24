@@ -34,6 +34,7 @@ class ShoppingListScreen extends ConsumerWidget {
           tooltip: 'Tambah Barang',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _AddShoppingItemSheet(),

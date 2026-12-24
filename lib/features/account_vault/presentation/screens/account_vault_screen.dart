@@ -357,6 +357,7 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
 
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {

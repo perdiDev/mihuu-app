@@ -41,6 +41,7 @@ class SpecialDatesScreen extends ConsumerWidget {
           tooltip: 'Tambah Tanggal Spesial',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _SpecialDateFormSheet(),

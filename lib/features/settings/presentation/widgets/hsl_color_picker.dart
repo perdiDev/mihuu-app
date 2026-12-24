@@ -24,6 +24,7 @@ class HslColorPickerSheet extends StatefulWidget {
   }) {
     return showModalBottomSheet<Color>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       showDragHandle: true,
       builder: (context) => HslColorPickerSheet(

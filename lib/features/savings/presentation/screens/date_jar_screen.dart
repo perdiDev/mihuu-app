@@ -389,6 +389,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
 
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
@@ -456,6 +457,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
 
     return showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {

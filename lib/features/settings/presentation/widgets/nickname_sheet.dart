@@ -14,6 +14,7 @@ Future<void> showNicknameSheet(
   final controller = TextEditingController(text: current);
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {

@@ -16,6 +16,7 @@ Future<DateTime?> showMihuuDatePicker({
   final ds = MihuuDesignSystem.of(context);
   return showModalBottomSheet<DateTime>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: ds.cardBackground,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(

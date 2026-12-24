@@ -447,6 +447,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     final theme = Theme.of(context);
     final picked = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: ds.cardBackground,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
@@ -614,6 +615,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     final theme = Theme.of(context);
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: ds.cardBackground,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(

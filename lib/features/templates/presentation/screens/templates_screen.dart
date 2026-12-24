@@ -31,6 +31,7 @@ class TemplatesScreen extends ConsumerWidget {
           tooltip: 'Tambah Template',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _TemplateFormSheet(),

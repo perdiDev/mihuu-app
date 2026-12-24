@@ -33,6 +33,7 @@ class RecurringScreen extends ConsumerWidget {
           tooltip: 'Tambah Rutin',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _RecurringFormSheet(),

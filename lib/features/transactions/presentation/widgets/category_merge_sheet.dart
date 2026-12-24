@@ -12,6 +12,7 @@ import 'category_icon_helper.dart';
 Future<void> showCategoryMergeSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => const _CategoryMergeSheet(),

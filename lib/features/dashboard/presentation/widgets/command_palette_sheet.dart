@@ -352,6 +352,7 @@ Future<void> showCommandPaletteSheet(BuildContext context) {
   HapticFeedback.selectionClick();
   return showModalBottomSheet<void>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => const _CommandPaletteSheet(),
@@ -459,6 +460,7 @@ class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
                           color: theme.colorScheme.onSurfaceVariant
                               .withValues(alpha: 0.65),
                         ),
+                        filled: false,
                         border: InputBorder.none,
                         enabledBorder: InputBorder.none,
                         focusedBorder: InputBorder.none,

@@ -16,6 +16,7 @@ Future<TimeOfDay?> showMihuuTimePicker({
   final ds = MihuuDesignSystem.of(context);
   return showModalBottomSheet<TimeOfDay>(
     context: context,
+    useRootNavigator: true,
     backgroundColor: ds.cardBackground,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(

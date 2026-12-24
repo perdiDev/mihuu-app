@@ -30,6 +30,7 @@ class TimeCapsuleScreen extends ConsumerWidget {
           tooltip: 'Tulis Kapsul Baru',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _TimeCapsuleFormSheet(),

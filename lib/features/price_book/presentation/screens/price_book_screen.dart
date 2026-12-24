@@ -43,6 +43,7 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
           tooltip: 'Catat Harga Barang',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
+            useRootNavigator: true,
             isScrollControlled: true,
             backgroundColor: Colors.transparent,
             builder: (_) => const _PriceBookFormSheet(),
