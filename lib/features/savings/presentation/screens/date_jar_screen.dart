@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -57,7 +58,13 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
           .read(soundEffectsServiceProvider)
           .playGoalCelebration(enabled: profile.soundEffectsEnabled);
       if (mounted) {
-        showMihuuToast(context, 'Yeay! Dana kencan sudah cukup!');
+        final isEn = profile.language == AppLanguage.en;
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Yay! Date fund goal reached!'
+              : 'Yeay! Dana kencan sudah cukup!',
+        );
       }
     } else if (mounted) {
       await ref
@@ -69,6 +76,9 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
   @override
   Widget build(BuildContext context) {
     final profile = ref.watch(userProfileProvider);
+    final isEn = profile.language == AppLanguage.en;
+    final activeDateFmt =
+        isEn ? DateFormat('d MMMM yyyy', 'en_US') : _dateFmt;
     final theme = Theme.of(context);
     final rose = const Color(0xFFD96C8C);
     final roseSoft = const Color(0xFFFFF0F5);
@@ -99,9 +109,11 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
       child: MihuuThemedScaffold(
         body: Column(
           children: [
-            const MihuuHeader(
+            MihuuHeader(
               title: 'Date Jar',
-              subtitle: 'Celengan kencan & hitung mundur hari spesial',
+              subtitle: isEn
+                  ? 'Date savings jar & special day countdown'
+                  : 'Celengan kencan & hitung mundur hari spesial',
               showBack: true,
             ),
             Expanded(
@@ -149,10 +161,14 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                               const SizedBox(height: 2),
                               Text(
                                 daysUntilSpecial == null
-                                    ? 'Belum diatur'
+                                    ? (isEn ? 'Not set yet' : 'Belum diatur')
                                     : daysUntilSpecial == 0
-                                        ? 'Hari ini hari spesial!'
-                                        : '$daysUntilSpecial hari lagi',
+                                        ? (isEn
+                                            ? 'Today is the special day!'
+                                            : 'Hari ini hari spesial!')
+                                        : (isEn
+                                            ? '$daysUntilSpecial days left'
+                                            : '$daysUntilSpecial hari lagi'),
                                 style: theme.textTheme.headlineSmall?.copyWith(
                                   color: const Color(0xFF4A2130),
                                   fontWeight: FontWeight.w900,
@@ -160,7 +176,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                               ),
                               if (specialDate != null)
                                 Text(
-                                  _dateFmt.format(specialDate),
+                                  activeDateFmt.format(specialDate),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: const Color(0xFF7D4A5A),
                                   ),
@@ -170,10 +186,11 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                         ),
                         MihuuIconButton(
                           icon: LucideIcons.calendarHeart,
-                          tooltip: 'Atur Hari Spesial',
+                          tooltip: isEn ? 'Set Special Day' : 'Atur Hari Spesial',
                           size: 40,
                           color: rose,
-                          onPressed: () => _showSpecialDaySheet(context),
+                          onPressed: () =>
+                              _showSpecialDaySheet(context, isEn: isEn),
                         ),
                       ],
                     ),
@@ -193,7 +210,9 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'Target Kencan Aktif',
+                                    isEn
+                                        ? 'Active Date Goal'
+                                        : 'Target Kencan Aktif',
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -251,8 +270,12 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                         const SizedBox(height: 2),
                         Text(
                           remaining == 0
-                              ? 'Dana kencan siap dipakai! Selamat bersenang-senang'
-                              : 'Kurang ${CurrencyFormatter.format(remaining)} lagi',
+                              ? (isEn
+                                  ? 'Date fund is ready! Have a great time'
+                                  : 'Dana kencan siap dipakai! Selamat bersenang-senang')
+                              : (isEn
+                                  ? '${CurrencyFormatter.format(remaining)} left to go'
+                                  : 'Kurang ${CurrencyFormatter.format(remaining)} lagi'),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: remaining == 0
                                 ? const Color(0xFF2E7D5B)
@@ -262,7 +285,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Isi Cepat',
+                          isEn ? 'Quick Deposit' : 'Isi Cepat',
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -287,11 +310,12 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                           children: [
                             Expanded(
                               child: MihuuButton(
-                                label: 'Atur Target',
+                                label: isEn ? 'Set Goal' : 'Atur Target',
                                 icon: LucideIcons.pencil,
                                 variant: MihuuButtonVariant.secondary,
                                 height: 42,
-                                onPressed: () => _showTargetSheet(context),
+                                onPressed: () =>
+                                    _showTargetSheet(context, isEn: isEn),
                               ),
                             ),
                             if (profile.dateJarCurrentAmount > 0) ...[
@@ -305,9 +329,12 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                                 onPressed: () async {
                                   final ok = await showMihuuConfirmDialog(
                                     context,
-                                    title: 'Reset Date Jar?',
-                                    message:
-                                        'Saldo Date Jar akan dikembalikan ke Rp0 setelah kencan selesai.',
+                                    title: isEn
+                                        ? 'Reset Date Jar?'
+                                        : 'Reset Date Jar?',
+                                    message: isEn
+                                        ? 'Date Jar balance will be reset to Rp0 after the date.'
+                                        : 'Saldo Date Jar akan dikembalikan ke Rp0 setelah kencan selesai.',
                                   );
                                   if (ok) {
                                     await ref
@@ -324,7 +351,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Ide Kencan Cepat',
+                    isEn ? 'Quick Date Ideas' : 'Ide Kencan Cepat',
                     style: theme.textTheme.labelLarge?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurfaceVariant,
@@ -381,7 +408,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
     );
   }
 
-  Future<void> _showTargetSheet(BuildContext context) {
+  Future<void> _showTargetSheet(BuildContext context, {required bool isEn}) {
     final profile = ref.read(userProfileProvider);
     final titleCtrl = TextEditingController(text: profile.dateJarTitle);
     final targetCtrl =
@@ -406,7 +433,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Atur Target Date Jar',
+                isEn ? 'Set Date Jar Goal' : 'Atur Target Date Jar',
                 style: Theme.of(sheetContext)
                     .textTheme
                     .titleMedium
@@ -415,19 +442,21 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
               const SizedBox(height: 12),
               MihuuTextField(
                 controller: titleCtrl,
-                label: 'Nama Kegiatan',
-                hint: 'Mis. Nonton Bioskop + Dinner',
+                label: isEn ? 'Activity Name' : 'Nama Kegiatan',
+                hint: isEn
+                    ? 'e.g. Movie + Dinner'
+                    : 'Mis. Nonton Bioskop + Dinner',
               ),
               const SizedBox(height: 10),
               MihuuTextField(
                 controller: targetCtrl,
-                label: 'Target Biaya (Rp)',
+                label: isEn ? 'Target Budget (Rp)' : 'Target Biaya (Rp)',
                 hint: '350000',
                 textCapitalization: TextCapitalization.none,
               ),
               const SizedBox(height: 16),
               MihuuButton(
-                label: 'Simpan Target',
+                label: isEn ? 'Save Goal' : 'Simpan Target',
                 icon: LucideIcons.check,
                 expand: true,
                 onPressed: () async {
@@ -449,11 +478,16 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
     );
   }
 
-  Future<void> _showSpecialDaySheet(BuildContext context) {
+  Future<void> _showSpecialDaySheet(
+    BuildContext context, {
+    required bool isEn,
+  }) {
     final profile = ref.read(userProfileProvider);
     final labelCtrl = TextEditingController(text: profile.specialDayLabel);
     var selectedDate =
         profile.specialDayDate ?? DateTime.now().add(const Duration(days: 60));
+    final activeDateFmt =
+        isEn ? DateFormat('d MMMM yyyy', 'en_US') : _dateFmt;
 
     return showModalBottomSheet<void>(
       context: context,
@@ -477,7 +511,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Atur Hari Spesial',
+                    isEn ? 'Set Special Day' : 'Atur Hari Spesial',
                     style: Theme.of(sheetContext)
                         .textTheme
                         .titleMedium
@@ -486,12 +520,16 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                   const SizedBox(height: 12),
                   MihuuTextField(
                     controller: labelCtrl,
-                    label: 'Nama Momen',
-                    hint: 'Mis. Anniversary, Ulang Tahun',
+                    label: isEn ? 'Occasion Name' : 'Nama Momen',
+                    hint: isEn
+                        ? 'e.g. Anniversary, Birthday'
+                        : 'Mis. Anniversary, Ulang Tahun',
                   ),
                   const SizedBox(height: 12),
                   MihuuButton(
-                    label: 'Tanggal: ${_dateFmt.format(selectedDate)}',
+                    label: isEn
+                        ? 'Date: ${activeDateFmt.format(selectedDate)}'
+                        : 'Tanggal: ${activeDateFmt.format(selectedDate)}',
                     icon: LucideIcons.calendar,
                     variant: MihuuButtonVariant.secondary,
                     expand: true,
@@ -510,7 +548,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                   ),
                   const SizedBox(height: 16),
                   MihuuButton(
-                    label: 'Simpan Hari Spesial',
+                    label: isEn ? 'Save Special Day' : 'Simpan Hari Spesial',
                     icon: LucideIcons.heart,
                     expand: true,
                     onPressed: () async {

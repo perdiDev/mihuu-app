@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -46,15 +47,24 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   void _celebrate() {
     if (!mounted) return;
     setState(() => _confettiCount++);
-    final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+    final profile = ref.read(userProfileProvider);
     ref
         .read(soundEffectsServiceProvider)
-        .playGoalCelebration(enabled: soundEnabled);
-    showMihuuToast(context, 'Yeay! Target tabungan tercapai!');
+        .playGoalCelebration(enabled: profile.soundEffectsEnabled);
+    final isEn = profile.language == AppLanguage.en;
+    showMihuuToast(
+      context,
+      isEn
+          ? 'Yay! Savings goal reached!'
+          : 'Yeay! Target tabungan tercapai!',
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final goalsAsync = ref.watch(savingsGoalsProvider);
     final theme = Theme.of(context);
 
@@ -69,19 +79,21 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
         padding: EdgeInsets.only(right: 4, bottom: fabBottom),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Celengan',
+          tooltip: isEn ? 'Add Savings Goal' : 'Tambah Celengan',
           onPressed: () => _showGoalForm(context, ref),
         ),
       ),
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Celengan Target',
-            subtitle: 'Sisihkan pelan-pelan biar impian cepat tercapai',
+            title: isEn ? 'Savings Goals' : 'Celengan Target',
+            subtitle: isEn
+                ? 'Set aside little by little to reach your dreams'
+                : 'Sisihkan pelan-pelan biar impian cepat tercapai',
             showBack: !widget.isShellTab,
             trailing: MihuuIconButton(
               icon: LucideIcons.heart,
-              tooltip: 'Tabungan Kencan',
+              tooltip: isEn ? 'Date Jar' : 'Tabungan Kencan',
               size: 40,
               iconSize: 18,
               color: const Color(0xFFD96C8C),
@@ -91,8 +103,12 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
           Expanded(
             child: goalsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Celengan belum bisa dimuat. Coba lagi nanti ya.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load savings goals. Please try again later.'
+                      : 'Celengan belum bisa dimuat. Coba lagi nanti ya.',
+                ),
               ),
               data: (goals) {
                 if (goals.isEmpty) {
@@ -118,13 +134,15 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           ),
                           const SizedBox(height: 16),
                           Text(
-                            'Belum ada celengan',
+                            isEn ? 'No savings goals yet' : 'Belum ada celengan',
                             style: theme.textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Yuk buat target pertama seperti Liburan, Skincare, atau Konser!',
+                            isEn
+                                ? 'Create your first goal like Vacation, Skincare, or Concert!'
+                                : 'Yuk buat target pertama seperti Liburan, Skincare, atau Konser!',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -132,7 +150,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           ),
                           const SizedBox(height: 20),
                           MihuuButton(
-                            label: 'Buat Celengan',
+                            label: isEn ? 'Create Goal' : 'Buat Celengan',
                             icon: LucideIcons.plus,
                             onPressed: () => _showGoalForm(context, ref),
                           ),
@@ -165,7 +183,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Total terkumpul',
+                            isEn ? 'Total saved' : 'Total terkumpul',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -198,7 +216,9 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'dari target ${CurrencyFormatter.format(totalTarget)}',
+                            isEn
+                                ? 'of ${CurrencyFormatter.format(totalTarget)} target'
+                                : 'dari target ${CurrencyFormatter.format(totalTarget)}',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -212,6 +232,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                         padding: const EdgeInsets.only(bottom: 12),
                         child: _SavingsGoalCard(
                           goal: goal,
+                          isEn: isEn,
                           onDeposit: () =>
                               _showAdjustSheet(context, ref, goal, isAdd: true),
                           onWithdraw: () => _showAdjustSheet(
@@ -221,7 +242,8 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                             isAdd: false,
                           ),
                           onEdit: () => _showGoalForm(context, ref, existing: goal),
-                          onDelete: () => _confirmDelete(context, ref, goal),
+                          onDelete: () =>
+                              _confirmDelete(context, ref, goal, isEn: isEn),
                         ),
                       ),
                     ),
@@ -239,17 +261,25 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
   Future<void> _confirmDelete(
     BuildContext context,
     WidgetRef ref,
-    SavingsGoalEntity goal,
-  ) async {
+    SavingsGoalEntity goal, {
+    required bool isEn,
+  }) async {
     final ok = await showMihuuConfirmDialog(
       context,
-      title: 'Hapus celengan?',
-      message: 'Target "${goal.name}" akan dihapus permanen.',
+      title: isEn ? 'Delete savings goal?' : 'Hapus celengan?',
+      message: isEn
+          ? 'Goal "${goal.name}" will be permanently deleted.'
+          : 'Target "${goal.name}" akan dihapus permanen.',
     );
     if (!ok || !context.mounted) return;
     await ref.read(savingsRepositoryProvider).deleteGoal(goal.id);
     if (context.mounted) {
-      showMihuuToast(context, 'Celengan "${goal.name}" dihapus.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Goal "${goal.name}" deleted.'
+            : 'Celengan "${goal.name}" dihapus.',
+      );
     }
   }
 
@@ -290,6 +320,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
 class _SavingsGoalCard extends StatelessWidget {
   const _SavingsGoalCard({
     required this.goal,
+    required this.isEn,
     required this.onDeposit,
     required this.onWithdraw,
     required this.onEdit,
@@ -297,6 +328,7 @@ class _SavingsGoalCard extends StatelessWidget {
   });
 
   final SavingsGoalEntity goal;
+  final bool isEn;
   final VoidCallback onDeposit;
   final VoidCallback onWithdraw;
   final VoidCallback onEdit;
@@ -408,12 +440,16 @@ class _SavingsGoalCard extends StatelessWidget {
                 final weekly = goal.weeklyTargetAmount();
                 if (days == null) return const SizedBox.shrink();
                 final countdownText = days < 0
-                    ? 'Jatuh tempo lewat ${days.abs()} hari'
+                    ? (isEn
+                        ? 'Overdue by ${days.abs()} days'
+                        : 'Jatuh tempo lewat ${days.abs()} hari')
                     : days == 0
-                        ? 'Jatuh tempo hari ini'
-                        : '$days hari lagi';
+                        ? (isEn ? 'Due today' : 'Jatuh tempo hari ini')
+                        : (isEn ? '$days days left' : '$days hari lagi');
                 final suggestion = daily != null && weekly != null
-                    ? ' • ${CurrencyFormatter.format(daily)}/hr atau ${CurrencyFormatter.format(weekly)}/mgg'
+                    ? (isEn
+                        ? ' • ${CurrencyFormatter.format(daily)}/d or ${CurrencyFormatter.format(weekly)}/wk'
+                        : ' • ${CurrencyFormatter.format(daily)}/hr atau ${CurrencyFormatter.format(weekly)}/mgg')
                     : '';
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -460,8 +496,12 @@ class _SavingsGoalCard extends StatelessWidget {
               Expanded(
                 child: Text(
                   goal.isCompleted
-                      ? 'Yeay, target tercapai!'
-                      : 'Kurang ${CurrencyFormatter.format(goal.remainingAmount)}',
+                      ? (isEn
+                          ? 'Yay, goal reached!'
+                          : 'Yeay, target tercapai!')
+                      : (isEn
+                          ? '${CurrencyFormatter.format(goal.remainingAmount)} left'
+                          : 'Kurang ${CurrencyFormatter.format(goal.remainingAmount)}'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: goal.isCompleted
                         ? ds.incomeColor
@@ -474,7 +514,7 @@ class _SavingsGoalCard extends StatelessWidget {
                 icon: LucideIcons.pencil,
                 size: 34,
                 iconSize: 15,
-                tooltip: 'Edit',
+                tooltip: isEn ? 'Edit' : 'Edit',
                 onPressed: onEdit,
               ),
               const SizedBox(width: 6),
@@ -483,7 +523,7 @@ class _SavingsGoalCard extends StatelessWidget {
                 size: 34,
                 iconSize: 15,
                 color: ds.expenseColor,
-                tooltip: 'Hapus',
+                tooltip: isEn ? 'Delete' : 'Hapus',
                 onPressed: onDelete,
               ),
             ],
@@ -493,7 +533,7 @@ class _SavingsGoalCard extends StatelessWidget {
             children: [
               Expanded(
                 child: MihuuButton(
-                  label: 'Sisihkan',
+                  label: isEn ? 'Deposit' : 'Sisihkan',
                   icon: LucideIcons.plus,
                   height: 40,
                   onPressed: onDeposit,
@@ -502,7 +542,7 @@ class _SavingsGoalCard extends StatelessWidget {
               if (goal.currentAmount > 0) ...[
                 const SizedBox(width: 8),
                 MihuuButton(
-                  label: 'Tarik',
+                  label: isEn ? 'Withdraw' : 'Tarik',
                   variant: MihuuButtonVariant.secondary,
                   height: 40,
                   padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -593,6 +633,10 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final activeDateFmt = isEn ? DateFormat('d MMM yyyy', 'en_US') : _dateFmt;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
@@ -613,8 +657,8 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 Expanded(
                   child: Text(
                     widget.existing == null
-                        ? 'Buat Celengan'
-                        : 'Edit Celengan',
+                        ? (isEn ? 'Create Savings Goal' : 'Buat Celengan')
+                        : (isEn ? 'Edit Savings Goal' : 'Edit Celengan'),
                     style: theme.textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w800),
                   ),
@@ -630,14 +674,16 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             const SizedBox(height: 14),
             MihuuTextField(
               controller: _nameCtrl,
-              label: 'Nama target',
-              hint: 'Mis. Liburan ke Bali, Konser',
+              label: isEn ? 'Goal name' : 'Nama target',
+              hint: isEn
+                  ? 'e.g. Bali Trip, Concert'
+                  : 'Mis. Liburan ke Bali, Konser',
             ),
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _targetCtrl,
-              label: 'Target nominal (Rp)',
-              hint: 'Mis. 2000000',
+              label: isEn ? 'Target amount (Rp)' : 'Target nominal (Rp)',
+              hint: isEn ? 'e.g. 2000000' : 'Mis. 2000000',
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 6),
@@ -657,13 +703,15 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _initialCtrl,
-              label: 'Saldo awal (Rp)',
+              label: isEn ? 'Starting balance (Rp)' : 'Saldo awal (Rp)',
               hint: '0',
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 14),
             Text(
-              'Jatuh Tempo Sinking Fund (opsional)',
+              isEn
+                  ? 'Sinking Fund Due Date (optional)'
+                  : 'Jatuh Tempo Sinking Fund (opsional)',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -676,8 +724,8 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
               children: [
                 MihuuChip(
                   label: _targetDate == null
-                      ? 'Pilih tanggal'
-                      : _dateFmt.format(_targetDate!),
+                      ? (isEn ? 'Pick date' : 'Pilih tanggal')
+                      : activeDateFmt.format(_targetDate!),
                   icon: LucideIcons.calendar,
                   selected: _targetDate != null,
                   onTap: () async {
@@ -687,7 +735,8 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                       initialDate: _targetDate ?? now.add(const Duration(days: 90)),
                       firstDate: now,
                       lastDate: DateTime(now.year + 10),
-                      helpText: 'Pilih target tanggal',
+                      helpText:
+                          isEn ? 'Select target date' : 'Pilih target tanggal',
                     );
                     if (picked != null && mounted) {
                       setState(() => _targetDate = picked);
@@ -695,21 +744,21 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                   },
                 ),
                 MihuuChip(
-                  label: '+1 bln',
+                  label: isEn ? '+1 mo' : '+1 bln',
                   selected: false,
                   onTap: () => setState(
                     () => _targetDate = DateTime.now().add(const Duration(days: 30)),
                   ),
                 ),
                 MihuuChip(
-                  label: '+3 bln',
+                  label: isEn ? '+3 mo' : '+3 bln',
                   selected: false,
                   onTap: () => setState(
                     () => _targetDate = DateTime.now().add(const Duration(days: 90)),
                   ),
                 ),
                 MihuuChip(
-                  label: '+6 bln',
+                  label: isEn ? '+6 mo' : '+6 bln',
                   selected: false,
                   onTap: () => setState(
                     () => _targetDate = DateTime.now().add(const Duration(days: 180)),
@@ -717,7 +766,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                 ),
                 if (_targetDate != null)
                   MihuuChip(
-                    label: 'Hapus',
+                    label: isEn ? 'Clear' : 'Hapus',
                     icon: LucideIcons.x,
                     selected: false,
                     onTap: () => setState(() => _targetDate = null),
@@ -726,7 +775,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Ikon',
+              isEn ? 'Icon' : 'Ikon',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -741,7 +790,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             ),
             const SizedBox(height: 14),
             Text(
-              'Warna',
+              isEn ? 'Color' : 'Warna',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -790,7 +839,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             ],
             const SizedBox(height: 18),
             MihuuButton(
-              label: 'Simpan Celengan',
+              label: isEn ? 'Save Goal' : 'Simpan Celengan',
               icon: LucideIcons.check,
               expand: true,
               onPressed: _saving ? null : _save,
@@ -862,6 +911,9 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
@@ -879,16 +931,20 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
         children: [
           Text(
             widget.isAdd
-                ? 'Sisihkan ke "${widget.goal.name}"'
-                : 'Tarik dari "${widget.goal.name}"',
+                ? (isEn
+                    ? 'Deposit to "${widget.goal.name}"'
+                    : 'Sisihkan ke "${widget.goal.name}"')
+                : (isEn
+                    ? 'Withdraw from "${widget.goal.name}"'
+                    : 'Tarik dari "${widget.goal.name}"'),
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 12),
           MihuuTextField(
             controller: _amountCtrl,
-            label: 'Nominal (Rp)',
-            hint: 'Mis. 50000',
+            label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
+            hint: isEn ? 'e.g. 50000' : 'Mis. 50000',
             textCapitalization: TextCapitalization.none,
           ),
           const SizedBox(height: 10),
@@ -913,7 +969,9 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
           ],
           const SizedBox(height: 16),
           MihuuButton(
-            label: widget.isAdd ? 'Simpan Tabungan' : 'Tarik Dana',
+            label: widget.isAdd
+                ? (isEn ? 'Save Deposit' : 'Simpan Tabungan')
+                : (isEn ? 'Withdraw Funds' : 'Tarik Dana'),
             expand: true,
             onPressed: _saving ? null : _submit,
           ),
