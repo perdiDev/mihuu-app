@@ -37,10 +37,18 @@ import '../../features/security/presentation/screens/privacy_lock_screen.dart';
 import '../../features/settings/presentation/screens/app_icon_screen.dart';
 import '../../features/settings/presentation/screens/dashboard_customizer_screen.dart';
 import '../../features/settings/presentation/screens/error_log_screen.dart';
+import '../../features/settings/presentation/screens/feature_hub_screen.dart';
 import '../../features/settings/presentation/screens/gesture_cheat_sheet_screen.dart';
 import '../../features/settings/presentation/screens/navbar_customizer_screen.dart';
 import '../../features/settings/presentation/screens/notification_health_screen.dart';
+import '../../features/settings/presentation/screens/settings_about_screen.dart';
+import '../../features/settings/presentation/screens/settings_accessibility_screen.dart';
+import '../../features/settings/presentation/screens/settings_appearance_screen.dart';
+import '../../features/settings/presentation/screens/settings_data_screen.dart';
+import '../../features/settings/presentation/screens/settings_general_screen.dart';
+import '../../features/settings/presentation/screens/settings_reminders_screen.dart';
 import '../../features/settings/presentation/screens/settings_screen.dart';
+import '../../features/settings/presentation/screens/settings_system_screen.dart';
 import '../../features/settings/presentation/providers/user_profile_provider.dart';
 import '../../features/settings/presentation/screens/theme_studio_screen.dart';
 import '../../features/shopping_list/presentation/screens/shopping_list_screen.dart';
@@ -239,6 +247,11 @@ final appRouter = GoRouter(
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const MultiReceiptStackScreen(),
     ),
+    GoRoute(
+      path: '/fitur',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const FeatureHubScreen(),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         return _MihuuShellScaffold(navigationShell: navigationShell);
@@ -332,6 +345,42 @@ final appRouter = GoRouter(
                   parentNavigatorKey: rootNavigatorKey,
                   builder: (context, state) =>
                       const NotificationHealthScreen(),
+                ),
+                GoRoute(
+                  path: 'umum',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsGeneralScreen(),
+                ),
+                GoRoute(
+                  path: 'tampilan',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsAppearanceScreen(),
+                ),
+                GoRoute(
+                  path: 'kenyamanan',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) =>
+                      const SettingsAccessibilityScreen(),
+                ),
+                GoRoute(
+                  path: 'pengingat',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsRemindersScreen(),
+                ),
+                GoRoute(
+                  path: 'kategori-data',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsDataScreen(),
+                ),
+                GoRoute(
+                  path: 'sistem',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsSystemScreen(),
+                ),
+                GoRoute(
+                  path: 'tentang',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const SettingsAboutScreen(),
                 ),
               ],
             ),
