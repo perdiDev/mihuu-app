@@ -13,10 +13,13 @@ import android.media.AudioFormat
 import android.media.AudioTrack
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
+import java.io.FileOutputStream
 import kotlin.concurrent.thread
 import kotlin.math.PI
 import kotlin.math.sin
@@ -28,9 +31,12 @@ class MainActivity : FlutterActivity() {
     private val appIconChannelName = "com.perdi.mihuu/app_icon"
     private val shareChannelName = "com.perdi.mihuu/share"
     private val shakeChannelName = "com.perdi.mihuu/shake"
+    private val tiltChannelName = "com.perdi.mihuu/tilt"
     private var pendingWidgetAction: String? = null
+    private var pendingSharedImagePath: String? = null
     private var sensorManager: SensorManager? = null
     private var shakeListener: SensorEventListener? = null
+    private var tiltListener: SensorEventListener? = null
 
     private val iconAliases = mapOf(
         "minimal" to "com.perdi.mihuu.MainActivityMinimal",
@@ -51,9 +57,36 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    private fun extractSharedImagePath(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        val type = intent.type ?: return null
+        if (!type.startsWith("image/")) return null
+        val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+        uri ?: return null
+        return try {
+            val outDir = File(cacheDir, "shared_receipts")
+            if (!outDir.exists()) outDir.mkdirs()
+            val outFile = File(outDir, "shared_${System.currentTimeMillis()}.jpg")
+            contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (outFile.exists() && outFile.length() > 0L) outFile.absolutePath else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         pendingWidgetAction = extractLaunchAction(intent)
+        pendingSharedImagePath = extractSharedImagePath(intent)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName)
             .setMethodCallHandler { call, result ->
@@ -113,17 +146,27 @@ class MainActivity : FlutterActivity() {
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, shareChannelName)
             .setMethodCallHandler { call, result ->
-                if (call.method == "shareText") {
-                    val text = call.argument<String>("text") ?: ""
-                    val title = call.argument<String>("title") ?: "Bagikan Rekap Mihuu"
-                    val intent = Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, text)
+                when (call.method) {
+                    "shareText" -> {
+                        val text = call.argument<String>("text") ?: ""
+                        val title = call.argument<String>("title") ?: "Bagikan Rekap Mihuu"
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, text)
+                        }
+                        startActivity(Intent.createChooser(intent, title))
+                        result.success(true)
                     }
-                    startActivity(Intent.createChooser(intent, title))
-                    result.success(true)
-                } else {
-                    result.notImplemented()
+                    "consumeSharedImage" -> {
+                        val path = pendingSharedImagePath
+                        pendingSharedImagePath = null
+                        result.success(path)
+                    }
+                    "isPowerSaveMode" -> {
+                        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+                        result.success(pm?.isPowerSaveMode ?: false)
+                    }
+                    else -> result.notImplemented()
                 }
             }
 
@@ -159,6 +202,38 @@ class MainActivity : FlutterActivity() {
                 override fun onCancel(arguments: Any?) {
                     shakeListener?.let { sensorManager?.unregisterListener(it) }
                     shakeListener = null
+                }
+            })
+
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, tiltChannelName)
+            .setStreamHandler(object : EventChannel.StreamHandler {
+                override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+                    val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
+                        ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                        ?: return
+                    sensorManager = manager
+                    val listener = object : SensorEventListener {
+                        private var lastEmitMs = 0L
+
+                        override fun onSensorChanged(event: SensorEvent) {
+                            val now = System.currentTimeMillis()
+                            if (now - lastEmitMs < 40L) return
+                            lastEmitMs = now
+                            val nx = (event.values[0] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                            val ny = (event.values[1] / SensorManager.GRAVITY_EARTH).coerceIn(-1f, 1f)
+                            events?.success(listOf(nx.toDouble(), ny.toDouble()))
+                        }
+
+                        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+                    }
+                    tiltListener = listener
+                    manager.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+                }
+
+                override fun onCancel(arguments: Any?) {
+                    tiltListener?.let { sensorManager?.unregisterListener(it) }
+                    tiltListener = null
                 }
             })
     }
@@ -257,6 +332,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pendingWidgetAction = extractLaunchAction(intent)
+        extractLaunchAction(intent)?.let { pendingWidgetAction = it }
+        extractSharedImagePath(intent)?.let { pendingSharedImagePath = it }
     }
 }
