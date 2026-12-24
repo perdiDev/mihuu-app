@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../domain/micro_leak_detector.dart';
 
-class MicroLeakCard extends StatelessWidget {
+class MicroLeakCard extends ConsumerWidget {
   const MicroLeakCard({
     super.key,
     required this.transactions,
@@ -18,12 +21,13 @@ class MicroLeakCard extends StatelessWidget {
   final bool hideAmount;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final report = MicroLeakDetector.detect(transactions);
     if (!report.hasLeak) return const SizedBox.shrink();
 
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final formattedTotal =
         hideAmount ? 'Rp ••••' : CurrencyFormatter.format(report.totalAmount);
 
@@ -54,13 +58,15 @@ class MicroLeakCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Detektor "Bocor Halus"',
+                      isEn ? 'Micro-Leak Detector' : 'Detektor "Bocor Halus"',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Nominal < ${CurrencyFormatter.format(report.thresholdAmount)} yang sering berulang',
+                      isEn
+                          ? 'Frequent small amounts under ${CurrencyFormatter.format(report.thresholdAmount)}'
+                          : 'Nominal < ${CurrencyFormatter.format(report.thresholdAmount)} yang sering berulang',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -80,7 +86,7 @@ class MicroLeakCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            report.buildSummaryMessage(formattedTotal),
+            report.buildSummaryMessage(formattedTotal, isEn: isEn),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
               height: 1.4,

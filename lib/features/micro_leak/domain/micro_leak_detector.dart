@@ -30,11 +30,22 @@ class MicroLeakReport {
 
   bool get hasLeak => transactionCount >= 3 && totalAmount > 0;
 
-  String buildSummaryMessage(String formattedTotal) {
+  String buildSummaryMessage(String formattedTotal, {bool isEn = false}) {
     if (!hasLeak) {
-      return 'Tidak ada kebocoran kecil yang mencolok bulan ini. Mantap!';
+      return isEn
+          ? 'No notable micro-leaks this month. Nice!'
+          : 'Tidak ada kebocoran kecil yang mencolok bulan ini. Mantap!';
     }
     final names = categories.take(3).map((c) => c.categoryName.toLowerCase()).toList();
+    if (isEn) {
+      final label = switch (names.length) {
+        0 => 'Small expenses',
+        1 => '${_cap(names[0])} spending',
+        2 => '${_cap(names[0])} and ${names[1]}',
+        _ => '${_cap(names[0])}, ${names[1]}, and ${names[2]}',
+      };
+      return '$label reached $formattedTotal this month ($transactionCount× small transactions).';
+    }
     final label = switch (names.length) {
       0 => 'Pengeluaran kecil',
       1 => 'Pengeluaran ${names[0]}',
