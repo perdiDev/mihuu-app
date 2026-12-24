@@ -3,12 +3,14 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/recurring_entity.dart';
@@ -17,10 +19,22 @@ import '../providers/recurring_providers.dart';
 class RecurringScreen extends ConsumerWidget {
   const RecurringScreen({super.key});
 
-  static final _dateFmt = DateFormat('d MMM yyyy', 'id_ID');
+  String _periodLabel(RecurringPeriod period, bool isEn) {
+    if (!isEn) return period.label;
+    return switch (period) {
+      RecurringPeriod.daily => 'Daily',
+      RecurringPeriod.weekly => 'Weekly',
+      RecurringPeriod.monthly => 'Monthly',
+      RecurringPeriod.yearly => 'Yearly',
+    };
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
     final listAsync = ref.watch(recurringListProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -30,7 +44,7 @@ class RecurringScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 4, bottom: 12),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Rutin',
+          tooltip: isEn ? 'Add Recurring' : 'Tambah Rutin',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -43,12 +57,14 @@ class RecurringScreen extends ConsumerWidget {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Transaksi Berulang',
-            subtitle: 'Gaji, kos, kuota & langganan otomatis',
+            title: isEn ? 'Recurring Transactions' : 'Transaksi Berulang',
+            subtitle: isEn
+                ? 'Salary, rent, data plans & auto bills'
+                : 'Gaji, kos, kuota & langganan otomatis',
             showBack: true,
             trailing: MihuuIconButton(
               icon: LucideIcons.refreshCw,
-              tooltip: 'Proses yang jatuh tempo',
+              tooltip: isEn ? 'Process due items' : 'Proses yang jatuh tempo',
               onPressed: () async {
                 final count = await ref
                     .read(recurringRepositoryProvider)
@@ -56,9 +72,13 @@ class RecurringScreen extends ConsumerWidget {
                 if (!context.mounted) return;
                 showMihuuToast(
                   context,
-                  count == 0
-                      ? 'Belum ada transaksi berulang yang jatuh tempo.'
-                      : '$count transaksi berulang berhasil dicatat!',
+                  isEn
+                      ? (count == 0
+                          ? 'No recurring transactions are due yet.'
+                          : '$count recurring transactions recorded!')
+                      : (count == 0
+                          ? 'Belum ada transaksi berulang yang jatuh tempo.'
+                          : '$count transaksi berulang berhasil dicatat!'),
                 );
               },
             ),
@@ -66,8 +86,12 @@ class RecurringScreen extends ConsumerWidget {
           Expanded(
             child: listAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat transaksi berulang.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load recurring transactions.'
+                      : 'Gagal memuat transaksi berulang.',
+                ),
               ),
               data: (items) {
                 if (items.isEmpty) {
@@ -93,13 +117,17 @@ class RecurringScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'Belum ada jadwal rutin',
+                            isEn
+                                ? 'No recurring schedules yet'
+                                : 'Belum ada jadwal rutin',
                             style: theme.textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tambahkan gaji bulanan, uang kos, kuota, atau langganan Spotify/Netflix.',
+                            isEn
+                                ? 'Add monthly salary, rent, data plans, or Spotify/Netflix subscriptions.'
+                                : 'Tambahkan gaji bulanan, uang kos, kuota, atau langganan Spotify/Netflix.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -155,7 +183,9 @@ class RecurringScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  '${item.frequency.label} • Berikutnya ${_dateFmt.format(item.nextDueDate)}',
+                                  isEn
+                                      ? '${_periodLabel(item.frequency, true)} • Next ${dateFmt.format(item.nextDueDate)}'
+                                      : '${item.frequency.label} • Berikutnya ${dateFmt.format(item.nextDueDate)}',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -182,7 +212,9 @@ class RecurringScreen extends ConsumerWidget {
                           Column(
                             children: [
                               MihuuChip(
-                                label: item.isActive ? 'Aktif' : 'Jeda',
+                                label: isEn
+                                    ? (item.isActive ? 'Active' : 'Paused')
+                                    : (item.isActive ? 'Aktif' : 'Jeda'),
                                 selected: item.isActive,
                                 onTap: () => ref
                                     .read(recurringRepositoryProvider)
@@ -240,19 +272,29 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save(bool isEn) async {
     final title = _titleCtrl.text.trim();
     final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
     if (title.isEmpty) {
-      setState(() => _error = 'Judul wajib diisi ya.');
+      setState(
+        () => _error = isEn ? 'Title is required.' : 'Judul wajib diisi ya.',
+      );
       return;
     }
     if (amount == null || amount <= 0) {
-      setState(() => _error = 'Nominal harus lebih dari Rp0 ya.');
+      setState(
+        () => _error = isEn
+            ? 'Amount must be greater than Rp0.'
+            : 'Nominal harus lebih dari Rp0 ya.',
+      );
       return;
     }
     if (_categoryId == null || _cardId == null) {
-      setState(() => _error = 'Pilih kategori dan kartu dulu ya.');
+      setState(
+        () => _error = isEn
+            ? 'Please choose a category and card first.'
+            : 'Pilih kategori dan kartu dulu ya.',
+      );
       return;
     }
     setState(() => _saving = true);
@@ -268,8 +310,21 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  String _periodLabel(RecurringPeriod period, bool isEn) {
+    if (!isEn) return period.label;
+    return switch (period) {
+      RecurringPeriod.daily => 'Daily',
+      RecurringPeriod.weekly => 'Weekly',
+      RecurringPeriod.monthly => 'Monthly',
+      RecurringPeriod.yearly => 'Yearly',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final categoriesAsync = ref.watch(categoriesByTypeProvider(_type));
@@ -288,7 +343,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tambah Transaksi Berulang',
+              isEn ? 'Add Recurring Transaction' : 'Tambah Transaksi Berulang',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
@@ -297,7 +352,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
               spacing: 8,
               children: [
                 MihuuChip(
-                  label: 'Pengeluaran',
+                  label: isEn ? 'Expense' : 'Pengeluaran',
                   selected: _type == TransactionKind.expense,
                   onTap: () => setState(() {
                     _type = TransactionKind.expense;
@@ -305,7 +360,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
                   }),
                 ),
                 MihuuChip(
-                  label: 'Pemasukan',
+                  label: isEn ? 'Income' : 'Pemasukan',
                   selected: _type == TransactionKind.income,
                   onTap: () => setState(() {
                     _type = TransactionKind.income;
@@ -317,19 +372,21 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _titleCtrl,
-              label: 'Judul',
-              hint: 'Mis. Uang kos, Spotify, Gaji',
+              label: isEn ? 'Title' : 'Judul',
+              hint: isEn
+                  ? 'e.g. Rent, Spotify, Salary'
+                  : 'Mis. Uang kos, Spotify, Gaji',
             ),
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _amountCtrl,
-              label: 'Nominal (Rp)',
-              hint: 'Mis. 500000',
+              label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
+              hint: isEn ? 'e.g. 500000' : 'Mis. 500000',
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 12),
             Text(
-              'Frekuensi',
+              isEn ? 'Frequency' : 'Frekuensi',
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -341,7 +398,7 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
               runSpacing: 8,
               children: RecurringPeriod.values.map((p) {
                 return MihuuChip(
-                  label: p.label,
+                  label: _periodLabel(p, isEn),
                   selected: _period == p,
                   onTap: () => setState(() => _period = p),
                 );
@@ -399,8 +456,9 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
             ),
             const SizedBox(height: 12),
             MihuuButton(
-              label:
-                  'Mulai: ${DateFormat('d MMM yyyy', 'id_ID').format(_nextDue)}',
+              label: isEn
+                  ? 'Start: ${DateFormat('d MMM yyyy', 'en_US').format(_nextDue)}'
+                  : 'Mulai: ${DateFormat('d MMM yyyy', 'id_ID').format(_nextDue)}',
               icon: LucideIcons.calendar,
               variant: MihuuButtonVariant.secondary,
               alignment: Alignment.centerLeft,
@@ -427,10 +485,10 @@ class _RecurringFormSheetState extends ConsumerState<_RecurringFormSheet> {
             ],
             const SizedBox(height: 16),
             MihuuButton(
-              label: 'Simpan Jadwal',
+              label: isEn ? 'Save Schedule' : 'Simpan Jadwal',
               icon: LucideIcons.check,
               expand: true,
-              onPressed: _saving ? null : _save,
+              onPressed: _saving ? null : () => _save(isEn),
             ),
           ],
         ),
