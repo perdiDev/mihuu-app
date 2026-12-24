@@ -6,6 +6,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
+import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -39,7 +40,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+      final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
       ref.read(soundEffectsServiceProvider).playSoftMeow(enabled: soundEnabled);
     });
   }
@@ -48,9 +49,10 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
     if (!mounted) return;
     setState(() => _confettiCount++);
     final profile = ref.read(userProfileProvider);
+    final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
     ref
         .read(soundEffectsServiceProvider)
-        .playGoalCelebration(enabled: profile.soundEffectsEnabled);
+        .playGoalCelebration(enabled: soundEnabled);
     final isEn = profile.language == AppLanguage.en;
     showMihuuToast(
       context,

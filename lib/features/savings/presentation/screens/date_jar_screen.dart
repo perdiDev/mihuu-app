@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
+import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -38,7 +39,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+      final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
       ref.read(soundEffectsServiceProvider).playSoftMeow(enabled: soundEnabled);
     });
   }
@@ -52,11 +53,12 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
         );
     HapticFeedback.lightImpact();
     final nowDone = next >= profile.dateJarTargetAmount;
+    final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
     if (!wasDone && nowDone && mounted) {
       setState(() => _confettiCount++);
       await ref
           .read(soundEffectsServiceProvider)
-          .playGoalCelebration(enabled: profile.soundEffectsEnabled);
+          .playGoalCelebration(enabled: soundEnabled);
       if (mounted) {
         final isEn = profile.language == AppLanguage.en;
         showMihuuToast(
@@ -69,7 +71,7 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
     } else if (mounted) {
       await ref
           .read(soundEffectsServiceProvider)
-          .playCoinCling(enabled: profile.soundEffectsEnabled);
+          .playCoinCling(enabled: soundEnabled);
     }
   }
 
