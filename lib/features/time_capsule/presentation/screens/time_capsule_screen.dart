@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/time_capsule_entity.dart';
 import '../providers/time_capsule_providers.dart';
 
@@ -18,16 +20,20 @@ class TimeCapsuleScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final capsulesAsync = ref.watch(timeCapsulesProvider);
     final theme = Theme.of(context);
     final now = DateTime.now();
+    final activeDateFmt = isEn ? DateFormat('d MMM yyyy', 'en_US') : _dateFmt;
 
     return MihuuThemedScaffold(
       floatingActionButton: Padding(
         padding: const EdgeInsets.only(right: 4, bottom: 12),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tulis Kapsul Baru',
+          tooltip: isEn ? 'Write New Capsule' : 'Tulis Kapsul Baru',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -39,16 +45,22 @@ class TimeCapsuleScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Kapsul Waktu',
-            subtitle: 'Pesan & target finansial untuk dirimu di masa depan',
+          MihuuHeader(
+            title: isEn ? 'Time Capsule' : 'Kapsul Waktu',
+            subtitle: isEn
+                ? 'Messages & financial goals for your future self'
+                : 'Pesan & target finansial untuk dirimu di masa depan',
             showBack: true,
           ),
           Expanded(
             child: capsulesAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat kapsul waktu.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load time capsules.'
+                      : 'Gagal memuat kapsul waktu.',
+                ),
               ),
               data: (items) {
                 if (items.isEmpty) {
@@ -65,14 +77,18 @@ class TimeCapsuleScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada kapsul waktu',
+                            isEn
+                                ? 'No time capsules yet'
+                                : 'Belum ada kapsul waktu',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tulis pesan untuk 3, 6, atau 12 bulan ke depan. Pesan akan terkunci hingga tanggal dibuka.',
+                            isEn
+                                ? 'Write a note for 3, 6, or 12 months ahead. It stays locked until the unlock date.'
+                                : 'Tulis pesan untuk 3, 6, atau 12 bulan ke depan. Pesan akan terkunci hingga tanggal dibuka.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -93,7 +109,8 @@ class TimeCapsuleScreen extends ConsumerWidget {
                     return _CapsuleCard(
                       capsule: capsule,
                       now: now,
-                      dateFmt: _dateFmt,
+                      dateFmt: activeDateFmt,
+                      isEn: isEn,
                       onDelete: () async {
                         await ref
                             .read(timeCapsuleRepositoryProvider)
@@ -116,12 +133,14 @@ class _CapsuleCard extends StatelessWidget {
     required this.capsule,
     required this.now,
     required this.dateFmt,
+    required this.isEn,
     required this.onDelete,
   });
 
   final TimeCapsuleEntity capsule;
   final DateTime now;
   final DateFormat dateFmt;
+  final bool isEn;
   final VoidCallback onDelete;
 
   @override
@@ -163,8 +182,12 @@ class _CapsuleCard extends StatelessWidget {
                     ),
                     Text(
                       unlocked
-                          ? 'Terbuka sejak ${dateFmt.format(capsule.unlockAt.toLocal())}'
-                          : 'Terkunci • dibuka ${dateFmt.format(capsule.unlockAt.toLocal())} ($daysLeft hari lagi)',
+                          ? (isEn
+                              ? 'Unlocked since ${dateFmt.format(capsule.unlockAt.toLocal())}'
+                              : 'Terbuka sejak ${dateFmt.format(capsule.unlockAt.toLocal())}')
+                          : (isEn
+                              ? 'Locked • opens ${dateFmt.format(capsule.unlockAt.toLocal())} ($daysLeft days left)'
+                              : 'Terkunci • dibuka ${dateFmt.format(capsule.unlockAt.toLocal())} ($daysLeft hari lagi)'),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: unlocked
                             ? theme.colorScheme.primary
@@ -176,7 +199,7 @@ class _CapsuleCard extends StatelessWidget {
               ),
               MihuuIconButton(
                 icon: LucideIcons.trash2,
-                tooltip: 'Hapus',
+                tooltip: isEn ? 'Delete' : 'Hapus',
                 size: 34,
                 iconSize: 16,
                 bordered: false,
@@ -188,7 +211,9 @@ class _CapsuleCard extends StatelessWidget {
           const SizedBox(height: 10),
           if (capsule.targetAmount != null && capsule.targetAmount! > 0) ...[
             Text(
-              'Target finansial: ${CurrencyFormatter.format(capsule.targetAmount!)}',
+              isEn
+                  ? 'Financial goal: ${CurrencyFormatter.format(capsule.targetAmount!)}'
+                  : 'Target finansial: ${CurrencyFormatter.format(capsule.targetAmount!)}',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: theme.colorScheme.primary,
@@ -210,7 +235,9 @@ class _CapsuleCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                'Isi pesan disembunyikan sampai tanggal buka tiba.',
+                isEn
+                    ? 'Message is hidden until the unlock date arrives.'
+                    : 'Isi pesan disembunyikan sampai tanggal buka tiba.',
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontStyle: FontStyle.italic,
@@ -247,6 +274,9 @@ class _TimeCapsuleFormSheetState extends ConsumerState<_TimeCapsuleFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
@@ -261,7 +291,7 @@ class _TimeCapsuleFormSheetState extends ConsumerState<_TimeCapsuleFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Buat Kapsul Waktu Baru',
+              isEn ? 'Create New Time Capsule' : 'Buat Kapsul Waktu Baru',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -272,7 +302,7 @@ class _TimeCapsuleFormSheetState extends ConsumerState<_TimeCapsuleFormSheet> {
               spacing: 8,
               children: [3, 6, 12].map((m) {
                 return MihuuChip(
-                  label: '$m bulan',
+                  label: isEn ? '$m months' : '$m bulan',
                   selected: _monthsAhead == m,
                   onTap: () => setState(() => _monthsAhead = m),
                 );
@@ -281,26 +311,34 @@ class _TimeCapsuleFormSheetState extends ConsumerState<_TimeCapsuleFormSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _titleCtrl,
-              label: 'Judul kapsul',
-              hint: 'Mis. Surat untuk diriku akhir tahun',
+              label: isEn ? 'Capsule title' : 'Judul kapsul',
+              hint: isEn
+                  ? 'e.g. Letter to my year-end self'
+                  : 'Mis. Surat untuk diriku akhir tahun',
             ),
             const SizedBox(height: 10),
             MihuuTextField(
               controller: _messageCtrl,
-              label: 'Pesan untuk dirimu sendiri',
-              hint: 'Tulis harapan dan pengingat keuanganmu...',
+              label: isEn ? 'Message to yourself' : 'Pesan untuk dirimu sendiri',
+              hint: isEn
+                  ? 'Write your financial hopes and reminders...'
+                  : 'Tulis harapan dan pengingat keuanganmu...',
               maxLines: 3,
             ),
             const SizedBox(height: 10),
             MihuuTextField(
               controller: _targetCtrl,
-              label: 'Target finansial (opsional, Rp)',
-              hint: 'Mis. 5000000',
+              label: isEn
+                  ? 'Financial goal (optional, Rp)'
+                  : 'Target finansial (opsional, Rp)',
+              hint: isEn ? 'e.g. 5000000' : 'Mis. 5000000',
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 14),
             MihuuButton(
-              label: 'Kunci Kapsul ($_monthsAhead bulan)',
+              label: isEn
+                  ? 'Lock Capsule ($_monthsAhead months)'
+                  : 'Kunci Kapsul ($_monthsAhead bulan)',
               icon: LucideIcons.lock,
               expand: true,
               onPressed: () async {
