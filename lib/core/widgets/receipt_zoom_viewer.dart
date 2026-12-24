@@ -11,6 +11,7 @@ Future<void> showReceiptZoomViewer(
   required String imagePath,
   required String heroTag,
   String? title,
+  bool isEn = false,
 }) {
   return Navigator.of(context, rootNavigator: true).push<void>(
     PageRouteBuilder<void>(
@@ -22,6 +23,7 @@ Future<void> showReceiptZoomViewer(
         imagePath: imagePath,
         heroTag: heroTag,
         title: title,
+        isEn: isEn,
       ),
       transitionsBuilder: (_, animation, _, child) {
         return FadeTransition(
@@ -42,11 +44,13 @@ class ReceiptZoomViewer extends StatefulWidget {
     required this.imagePath,
     required this.heroTag,
     this.title,
+    this.isEn = false,
   });
 
   final String imagePath;
   final String heroTag;
   final String? title;
+  final bool isEn;
 
   @override
   State<ReceiptZoomViewer> createState() => _ReceiptZoomViewerState();
@@ -173,7 +177,7 @@ class _ReceiptZoomViewerState extends State<ReceiptZoomViewer>
                   const Spacer(),
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Tutup',
+                  tooltip: widget.isEn ? 'Close' : 'Tutup',
                   size: 40,
                   iconSize: 20,
                   color: Colors.white,

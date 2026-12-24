@@ -22,12 +22,21 @@ class RadialSwipeFab extends StatefulWidget {
     required this.onScanReceipt,
     required this.onAddIncome,
     required this.onTransfer,
+    this.scanLabel = 'Scan',
+    this.transferLabel = 'Transfer',
+    this.incomeLabel = 'Masuk',
+    this.semanticsLabel =
+        'Ketuk untuk pengeluaran, tahan dan geser untuk aksi cepat',
   });
 
   final VoidCallback onTapExpense;
   final VoidCallback onScanReceipt;
   final VoidCallback onAddIncome;
   final VoidCallback onTransfer;
+  final String scanLabel;
+  final String transferLabel;
+  final String incomeLabel;
+  final String semanticsLabel;
 
   @override
   State<RadialSwipeFab> createState() => _RadialSwipeFabState();
@@ -121,7 +130,7 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
               bottom: 6,
               child: _RadialBubble(
                 icon: LucideIcons.scanLine,
-                label: 'Scan',
+                label: widget.scanLabel,
                 active: _hoveredAction == RadialFabAction.scanReceipt,
               ),
             ),
@@ -130,7 +139,7 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
               bottom: 76,
               child: _RadialBubble(
                 icon: LucideIcons.arrowLeftRight,
-                label: 'Transfer',
+                label: widget.transferLabel,
                 active: _hoveredAction == RadialFabAction.transfer,
               ),
             ),
@@ -139,7 +148,7 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
               bottom: 72,
               child: _RadialBubble(
                 icon: LucideIcons.trendingUp,
-                label: 'Masuk',
+                label: widget.incomeLabel,
                 active: _hoveredAction == RadialFabAction.income,
               ),
             ),
@@ -152,7 +161,7 @@ class _RadialSwipeFabState extends State<RadialSwipeFab> {
             onLongPressCancel: _onLongPressCancel,
             child: Semantics(
               button: true,
-              label: 'Ketuk: Pengeluaran. Tahan dan geser: Aksi cepat',
+              label: widget.semanticsLabel,
               child: AnimatedScale(
                 scale: _isDragging ? 1.08 : 1.0,
                 duration: const Duration(milliseconds: 140),

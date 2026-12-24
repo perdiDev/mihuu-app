@@ -11,7 +11,8 @@ Future<DateTime?> showMihuuDatePicker({
   required DateTime initialDate,
   required DateTime firstDate,
   required DateTime lastDate,
-  String title = 'Pilih tanggal',
+  String? title,
+  bool isEn = false,
 }) {
   final ds = MihuuDesignSystem.of(context);
   return showModalBottomSheet<DateTime>(
@@ -26,7 +27,8 @@ Future<DateTime?> showMihuuDatePicker({
       initialDate: initialDate,
       firstDate: DateTime(firstDate.year, firstDate.month, firstDate.day),
       lastDate: DateTime(lastDate.year, lastDate.month, lastDate.day),
-      title: title,
+      title: title ?? (isEn ? 'Select date' : 'Pilih tanggal'),
+      isEn: isEn,
     ),
   );
 }
@@ -37,20 +39,24 @@ class _MihuuDatePickerSheet extends StatefulWidget {
     required this.firstDate,
     required this.lastDate,
     required this.title,
+    required this.isEn,
   });
 
   final DateTime initialDate;
   final DateTime firstDate;
   final DateTime lastDate;
   final String title;
+  final bool isEn;
 
   @override
   State<_MihuuDatePickerSheet> createState() => _MihuuDatePickerSheetState();
 }
 
 class _MihuuDatePickerSheetState extends State<_MihuuDatePickerSheet> {
-  static final _monthYearFormat = DateFormat('MMMM yyyy', 'id_ID');
-  static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static final _monthYearFormatId = DateFormat('MMMM yyyy', 'id_ID');
+  static final _monthYearFormatEn = DateFormat('MMMM yyyy', 'en_US');
+  static const _weekdaysId = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const _weekdaysEn = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
   late DateTime _displayedMonth;
 
@@ -122,7 +128,7 @@ class _MihuuDatePickerSheetState extends State<_MihuuDatePickerSheet> {
                   ),
                 ),
                 MihuuChip(
-                  label: 'Hari ini',
+                  label: widget.isEn ? 'Today' : 'Hari ini',
                   selected: _isSameDay(widget.initialDate, today),
                   onTap: () => Navigator.of(context).pop(
                     DateTime(
@@ -137,7 +143,7 @@ class _MihuuDatePickerSheetState extends State<_MihuuDatePickerSheet> {
                 const SizedBox(width: 4),
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Tutup',
+                  tooltip: widget.isEn ? 'Close' : 'Tutup',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -148,25 +154,26 @@ class _MihuuDatePickerSheetState extends State<_MihuuDatePickerSheet> {
               children: [
                 MihuuIconButton(
                   icon: LucideIcons.chevronLeft,
-                  tooltip: 'Bulan sebelumnya',
+                  tooltip: widget.isEn ? 'Previous month' : 'Bulan sebelumnya',
                   onPressed: _canGoPrev ? () => _changeMonth(-1) : null,
                 ),
                 Text(
-                  _monthYearFormat.format(_displayedMonth),
+                  (widget.isEn ? _monthYearFormatEn : _monthYearFormatId)
+                      .format(_displayedMonth),
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
                 MihuuIconButton(
                   icon: LucideIcons.chevronRight,
-                  tooltip: 'Bulan berikutnya',
+                  tooltip: widget.isEn ? 'Next month' : 'Bulan berikutnya',
                   onPressed: _canGoNext ? () => _changeMonth(1) : null,
                 ),
               ],
             ),
             const SizedBox(height: 10),
             Row(
-              children: _weekdays
+              children: (widget.isEn ? _weekdaysEn : _weekdaysId)
                   .map(
                     (day) => Expanded(
                       child: Center(

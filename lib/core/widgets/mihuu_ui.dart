@@ -350,6 +350,7 @@ class MihuuHeader extends StatelessWidget {
     this.subtitle,
     this.showBack = false,
     this.onBack,
+    this.backTooltip = 'Kembali',
     this.leading,
     this.trailing,
     this.padding = const EdgeInsets.fromLTRB(20, 12, 20, 10),
@@ -361,6 +362,7 @@ class MihuuHeader extends StatelessWidget {
   final String? subtitle;
   final bool showBack;
   final VoidCallback? onBack;
+  final String backTooltip;
   final Widget? leading;
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
@@ -386,7 +388,7 @@ class MihuuHeader extends StatelessWidget {
                 icon: LucideIcons.chevronLeft,
                 iconSize: 18,
                 size: 38,
-                tooltip: 'Kembali',
+                tooltip: backTooltip,
                 onPressed: onBack ?? () => Navigator.of(context).maybePop(),
               ),
               const SizedBox(width: 12),

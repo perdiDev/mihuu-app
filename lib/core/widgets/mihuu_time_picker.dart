@@ -11,7 +11,8 @@ import 'mihuu_ui.dart';
 Future<TimeOfDay?> showMihuuTimePicker({
   required BuildContext context,
   required TimeOfDay initialTime,
-  String title = 'Pilih waktu',
+  String? title,
+  bool isEn = false,
 }) {
   final ds = MihuuDesignSystem.of(context);
   return showModalBottomSheet<TimeOfDay>(
@@ -24,7 +25,8 @@ Future<TimeOfDay?> showMihuuTimePicker({
     ),
     builder: (_) => _MihuuTimePickerSheet(
       initialTime: initialTime,
-      title: title,
+      title: title ?? (isEn ? 'Select time' : 'Pilih waktu'),
+      isEn: isEn,
     ),
   );
 }
@@ -33,21 +35,29 @@ class _MihuuTimePickerSheet extends StatefulWidget {
   const _MihuuTimePickerSheet({
     required this.initialTime,
     required this.title,
+    required this.isEn,
   });
 
   final TimeOfDay initialTime;
   final String title;
+  final bool isEn;
 
   @override
   State<_MihuuTimePickerSheet> createState() => _MihuuTimePickerSheetState();
 }
 
 class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
-  static const _quickPresets = <(String, int, int)>[
+  static const _quickPresetsId = <(String, int, int)>[
     ('Pagi', 8, 0),
     ('Siang', 12, 0),
     ('Sore', 17, 0),
     ('Malam', 20, 0),
+  ];
+  static const _quickPresetsEn = <(String, int, int)>[
+    ('Morning', 8, 0),
+    ('Noon', 12, 0),
+    ('Afternoon', 17, 0),
+    ('Evening', 20, 0),
   ];
 
   late int _selectedHour;
@@ -141,7 +151,7 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
                 const SizedBox(width: 8),
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Tutup',
+                  tooltip: widget.isEn ? 'Close' : 'Tutup',
                   onPressed: () => Navigator.of(context).pop(),
                 ),
               ],
@@ -152,12 +162,14 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
               child: Row(
                 children: [
                   MihuuChip(
-                    label: 'Sekarang',
+                    label: widget.isEn ? 'Now' : 'Sekarang',
                     selected: _selectedHour == now.hour &&
                         _selectedMinute == now.minute,
                     onTap: () => _jumpToTime(now.hour, now.minute),
                   ),
-                  for (final preset in _quickPresets) ...[
+                  for (final preset in (widget.isEn
+                      ? _quickPresetsEn
+                      : _quickPresetsId)) ...[
                     const SizedBox(width: 8),
                     MihuuChip(
                       label: preset.$1,
@@ -255,7 +267,7 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
               children: [
                 Expanded(
                   child: MihuuButton(
-                    label: 'Batal',
+                    label: widget.isEn ? 'Cancel' : 'Batal',
                     variant: MihuuButtonVariant.secondary,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -264,7 +276,7 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
                 Expanded(
                   flex: 2,
                   child: MihuuButton(
-                    label: 'Pilih waktu',
+                    label: widget.isEn ? 'Select time' : 'Pilih waktu',
                     variant: MihuuButtonVariant.primary,
                     onPressed: () => Navigator.of(context).pop(
                       TimeOfDay(hour: _selectedHour, minute: _selectedMinute),
