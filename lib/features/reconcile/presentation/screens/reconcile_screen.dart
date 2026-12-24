@@ -1,0 +1,248 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/currency_formatter.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../domain/reconcile_calculation.dart';
+
+class ReconcileScreen extends ConsumerStatefulWidget {
+  const ReconcileScreen({super.key});
+
+  @override
+  ConsumerState<ReconcileScreen> createState() => _ReconcileScreenState();
+}
+
+class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
+  final _actualCtrl = TextEditingController();
+  int? _selectedCardId;
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _actualCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cardsAsync = ref.watch(cardBalanceSummariesProvider);
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+
+    return MihuuThemedScaffold(
+      body: Column(
+        children: [
+          const MihuuHeader(
+            title: 'Cek Selisih Saldo',
+            subtitle: 'Cocokkan catatan dengan uang asli di dompet',
+            showBack: true,
+          ),
+          Expanded(
+            child: cardsAsync.when(
+              loading: () => const Center(child: MihuuLoader()),
+              error: (_, _) => const Center(
+                child: Text('Gagal memuat daftar dompet.'),
+              ),
+              data: (balances) {
+                if (balances.isEmpty) {
+                  return const Center(
+                    child: Text('Tambahkan dompet atau kartu dulu ya.'),
+                  );
+                }
+
+                final selected = balances.firstWhere(
+                  (b) => b.card.id == _selectedCardId,
+                  orElse: () => balances.first,
+                );
+                final recorded = selected.currentBalance;
+                final parsedActual = int.tryParse(
+                  _actualCtrl.text.replaceAll(RegExp(r'\D'), ''),
+                );
+                final calc = parsedActual == null
+                    ? null
+                    : ReconcileCalculation.compute(
+                        recordedBalance: recorded,
+                        actualBalance: parsedActual,
+                      );
+
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+                  children: [
+                    Text(
+                      'Pilih Dompet / Rekening',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: balances.map((b) {
+                        return MihuuChip(
+                          label: b.card.name,
+                          selected: b.card.id == selected.card.id,
+                          onTap: () => setState(() {
+                            _selectedCardId = b.card.id;
+                          }),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 16),
+                    MihuuSurfaceCard(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Saldo di catatan (${selected.card.name})',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            CurrencyFormatter.format(recorded),
+                            style: theme.textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    MihuuTextField(
+                      controller: _actualCtrl,
+                      label: 'Nominal uang asli saat ini (Rp)',
+                      hint: 'Mis. 250000',
+                      textCapitalization: TextCapitalization.none,
+                      onChanged: (_) => setState(() {}),
+                    ),
+                    if (calc != null) ...[
+                      const SizedBox(height: 16),
+                      MihuuSurfaceCard(
+                        padding: const EdgeInsets.all(16),
+                        borderColor: calc.isBalanced
+                            ? ds.incomeColor.withValues(alpha: 0.5)
+                            : theme.colorScheme.primary.withValues(alpha: 0.45),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(
+                                  calc.isBalanced
+                                      ? LucideIcons.circleCheck
+                                      : LucideIcons.scale,
+                                  color: calc.isBalanced
+                                      ? ds.incomeColor
+                                      : (calc.isSurplus
+                                          ? ds.incomeColor
+                                          : ds.expenseColor),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  calc.isBalanced
+                                      ? 'Saldo sudah cocok!'
+                                      : calc.isSurplus
+                                          ? 'Ada lebih ${CurrencyFormatter.format(calc.absoluteDifference)}'
+                                          : 'Ada selisih kurang ${CurrencyFormatter.format(calc.absoluteDifference)}',
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              calc.isBalanced
+                                  ? 'Catatan keuanganmu sama persis dengan uang asli.'
+                                  : calc.isSurplus
+                                      ? 'Catat selisih ini sebagai pemasukan penyesuaian agar saldo akurat.'
+                                      : 'Catat selisih ini sebagai pengeluaran lupa catat agar saldo akurat.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            if (!calc.isBalanced) ...[
+                              const SizedBox(height: 14),
+                              MihuuButton(
+                                label: _isSaving
+                                    ? 'Menyimpan...'
+                                    : 'Catat sebagai Lupa Catat / Penyesuaian',
+                                icon: LucideIcons.check,
+                                expand: true,
+                                onPressed: _isSaving
+                                    ? null
+                                    : () => _recordAdjustment(
+                                          context: context,
+                                          cardId: selected.card.id,
+                                          calc: calc,
+                                        ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _recordAdjustment({
+    required BuildContext context,
+    required int cardId,
+    required ReconcileCalculation calc,
+  }) async {
+    setState(() => _isSaving = true);
+    try {
+      final isIncome = calc.isSurplus;
+      final kind = isIncome ? TransactionKind.income : TransactionKind.expense;
+      final categories = await ref
+          .read(transactionRepositoryProvider)
+          .watchCategoriesByType(kind)
+          .first;
+      final categoryId = categories.isNotEmpty
+          ? categories.last.id
+          : throw StateError('Kategori penyesuaian tidak ditemukan.');
+
+      await ref.read(transactionRepositoryProvider).saveTransaction(
+            title: isIncome ? 'Penyesuaian Saldo (+)' : 'Lupa Catat / Selisih',
+            amount: calc.absoluteDifference,
+            type: kind,
+            categoryId: categoryId,
+            cardId: cardId,
+            occurredAt: DateTime.now().toUtc(),
+            note:
+                'Penyesuaian cepat: catatan ${CurrencyFormatter.format(calc.recordedBalance)} → asli ${CurrencyFormatter.format(calc.actualBalance)}',
+            tag: 'rekonsiliasi',
+          );
+
+      if (!context.mounted) return;
+      _actualCtrl.clear();
+      showMihuuToast(context, 'Saldo berhasil disesuaikan!');
+      setState(() {});
+    } on Exception catch (e) {
+      if (context.mounted) {
+        showMihuuToast(context, 'Gagal menyesuaikan saldo: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+}
