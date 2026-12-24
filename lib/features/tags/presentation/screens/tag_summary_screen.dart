@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/widgets/transaction_list_tile.dart';
@@ -24,6 +26,9 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final now = DateTime.now();
     final txAsync = ref.watch(
       monthlyTransactionsProvider(year: now.year, month: now.month),
@@ -35,19 +40,23 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Tag & Hashtag',
-            subtitle: 'Ringkasan pengeluaran lintas kategori bulan ini',
+          MihuuHeader(
+            title: isEn ? 'Tags & Hashtags' : 'Tag & Hashtag',
+            subtitle: isEn
+                ? 'Cross-category spending summary this month'
+                : 'Ringkasan pengeluaran lintas kategori bulan ini',
             showBack: true,
           ),
           Expanded(
             child: txAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
+              error: (_, _) => Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'Maaf, data tag belum bisa dimuat.',
+                    isEn
+                        ? 'Sorry, tag data could not be loaded.'
+                        : 'Maaf, data tag belum bisa dimuat.',
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -68,14 +77,18 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada hashtag bulan ini',
+                            isEn
+                                ? 'No hashtags this month yet'
+                                : 'Belum ada hashtag bulan ini',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tambahkan #jastip, #diskon, atau #barengteman saat mencatat transaksi.',
+                            isEn
+                                ? 'Add #promo, #discount, or #friends when logging a transaction.'
+                                : 'Tambahkan #jastip, #diskon, atau #barengteman saat mencatat transaksi.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -131,7 +144,9 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    '${item.transactionCount} transaksi',
+                                    isEn
+                                        ? '${item.transactionCount} transactions'
+                                        : '${item.transactionCount} transaksi',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -151,7 +166,9 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      'Keluar: ${CurrencyFormatter.format(item.totalExpense)}',
+                                      isEn
+                                          ? 'Out: ${CurrencyFormatter.format(item.totalExpense)}'
+                                          : 'Keluar: ${CurrencyFormatter.format(item.totalExpense)}',
                                       style:
                                           theme.textTheme.labelMedium?.copyWith(
                                         color: ds.expenseColor,
@@ -164,7 +181,9 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                                   ),
                                   if (item.totalIncome > 0)
                                     Text(
-                                      'Masuk: ${CurrencyFormatter.format(item.totalIncome)}',
+                                      isEn
+                                          ? 'In: ${CurrencyFormatter.format(item.totalIncome)}'
+                                          : 'Masuk: ${CurrencyFormatter.format(item.totalIncome)}',
                                       style:
                                           theme.textTheme.labelMedium?.copyWith(
                                         color: ds.incomeColor,
@@ -195,9 +214,12 @@ class _TagSummaryScreenState extends ConsumerState<TagSummaryScreen> {
                               onDelete: () async {
                                 final confirmed = await showMihuuConfirmDialog(
                                   context,
-                                  title: 'Hapus transaksi?',
-                                  message:
-                                      'Transaksi "${tx.title}" akan dihapus.',
+                                  title: isEn
+                                      ? 'Delete transaction?'
+                                      : 'Hapus transaksi?',
+                                  message: isEn
+                                      ? 'Transaction "${tx.title}" will be deleted.'
+                                      : 'Transaksi "${tx.title}" akan dihapus.',
                                 );
                                 if (!confirmed || !context.mounted) return;
                                 await ref
