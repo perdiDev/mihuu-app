@@ -29,7 +29,9 @@ Final audit gate to ensure code changes are clean, architecture-compliant, and v
    - Check `lib/features/*/presentation/` for forbidden direct Drift imports (`package:drift`, `app_database`) or raw SQL.
 5. **Money safety audit:**
    - Scan changed Dart files for `double` or `num` used in fields/variables named `amount`, `price`, `total`, `subtotal`, `discount`, `tax`, `balance`, `income`, `expense`, or `rupiah`. All currency values must be `int`.
-6. **Anti-AI-Slop & diff hygiene audit:**
+6. **UI minimalism audit:**
+   - Confirm new/modified presentation files use custom Mihuu primitives (`lib/core/widgets/mihuu_ui.dart`) instead of raw base Material chrome (`AppBar`, `NavigationBar`, `FloatingActionButton`, `FilledButton`, `OutlinedButton`, `TextButton`, `ChoiceChip`, `AlertDialog`, default `SnackBar`, `InkWell` ripple).
+7. **Anti-AI-Slop & diff hygiene audit:**
    - Inspect `git status` and `git diff --stat` to confirm only task-relevant files were touched.
    - Scan modified files for leftover `TODO`, `FIXME`, `print(`, empty `catch` blocks, or unused code/imports.
-7. **Report concisely:** Summarize pass/fail status for each gate and list any residual risk or untested edge case.
+8. **Report concisely:** Summarize pass/fail status for each gate and list any residual risk or untested edge case.
