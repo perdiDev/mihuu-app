@@ -1,18 +1,28 @@
 import 'package:drift/drift.dart';
 
+import 'cards_table.dart';
 import 'categories_table.dart';
 
 @TableIndex(name: 'idx_transactions_occurred_at', columns: {#occurredAt})
 @TableIndex(name: 'idx_transactions_category_id', columns: {#categoryId})
+@TableIndex(name: 'idx_transactions_card_id', columns: {#cardId})
 @TableIndex(name: 'idx_transactions_type', columns: {#type})
+@TableIndex(name: 'idx_transactions_deleted_at', columns: {#deletedAt})
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text().withLength(min: 1, max: 200)();
   IntColumn get amount => integer()();
   TextColumn get type => textEnum<TransactionType>()();
   IntColumn get categoryId => integer().references(Categories, #id)();
+  IntColumn get cardId => integer().references(Cards, #id)();
   DateTimeColumn get occurredAt => dateTime()();
   TextColumn get note => text().nullable()();
+  TextColumn get tag => text().nullable()();
+  TextColumn get imagePath => text().nullable()();
+  TextColumn get mood => text().nullable()();
+  BoolColumn get isWorthIt => boolean().withDefault(const Constant(false))();
+  TextColumn get postPurchaseRating => text().nullable()();
+  DateTimeColumn get deletedAt => dateTime().nullable()();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
 
   @override
