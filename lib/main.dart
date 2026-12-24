@@ -20,7 +20,10 @@ import 'features/settings/presentation/providers/user_profile_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   _installErrorLogHooks();
-  await initializeDateFormatting('id_ID');
+  await Future.wait([
+    initializeDateFormatting('id_ID'),
+    initializeDateFormatting('en_US'),
+  ]);
   final prefs = await SharedPreferences.getInstance();
   runApp(
     ProviderScope(
@@ -93,6 +96,9 @@ class _MihuuAppState extends ConsumerState<MihuuApp> {
     final reduceMotion = ref.watch(
       userProfileProvider.select((s) => s.reduceMotion),
     );
+    final language = ref.watch(
+      userProfileProvider.select((s) => s.language),
+    );
     final lightTheme = MihuuTheme.buildTheme(
       themeState.activePreset,
       customization: themeState.activeCustomization,
@@ -114,6 +120,7 @@ class _MihuuAppState extends ConsumerState<MihuuApp> {
     return MaterialApp.router(
       title: 'Mihuu',
       debugShowCheckedModeBanner: false,
+      locale: Locale(language.storageKey),
       theme: lightTheme,
       darkTheme: darkTheme,
       themeMode: themeMode,
