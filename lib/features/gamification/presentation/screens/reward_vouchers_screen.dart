@@ -3,10 +3,12 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/reward_voucher.dart';
 import '../providers/gamification_providers.dart';
 import '../providers/reward_voucher_provider.dart';
@@ -18,6 +20,10 @@ class RewardVouchersScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final activeDateFmt = isEn ? DateFormat('d MMM yyyy', 'en_US') : _dateFormat;
     final streakAsync = ref.watch(streakBadgeSummaryProvider);
     final claimedMap = ref.watch(claimedVouchersProvider);
     final theme = Theme.of(context);
@@ -26,16 +32,22 @@ class RewardVouchersScreen extends ConsumerWidget {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Kupon Hadiah',
-            subtitle: 'Hadiah kecil buat kamu yang rajin hemat',
+          MihuuHeader(
+            title: isEn ? 'Reward Vouchers' : 'Kupon Hadiah',
+            subtitle: isEn
+                ? 'Little treats for your saving habit'
+                : 'Hadiah kecil buat kamu yang rajin hemat',
             showBack: true,
           ),
           Expanded(
             child: streakAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Kupon belum bisa dimuat. Coba lagi nanti ya.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load vouchers. Please try again later.'
+                      : 'Kupon belum bisa dimuat. Coba lagi nanti ya.',
+                ),
               ),
               data: (summary) {
                 final vouchers = defaultRewardVouchers
@@ -78,14 +90,18 @@ class RewardVouchersScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '$unlockedCount dari ${vouchers.length} kupon terbuka',
+                                  isEn
+                                      ? '$unlockedCount of ${vouchers.length} vouchers unlocked'
+                                      : '$unlockedCount dari ${vouchers.length} kupon terbuka',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Kalau sudah terbuka, ketuk Klaim lalu tunjukkan layar ini ya!',
+                                  isEn
+                                      ? 'Once unlocked, tap Claim and show this screen!'
+                                      : 'Kalau sudah terbuka, ketuk Klaim lalu tunjukkan layar ini ya!',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -100,11 +116,12 @@ class RewardVouchersScreen extends ConsumerWidget {
                     for (final voucher in vouchers) ...[
                       _VoucherTicketCard(
                         voucher: voucher,
+                        isEn: isEn,
                         claimedDateLabel: voucher.claimedAt == null
                             ? null
-                            : _dateFormat.format(voucher.claimedAt!.toLocal()),
+                            : activeDateFmt.format(voucher.claimedAt!.toLocal()),
                         onClaim: () =>
-                            _confirmClaim(context, ref, voucher, ds),
+                            _confirmClaim(context, ref, voucher, ds, isEn: isEn),
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -122,20 +139,27 @@ class RewardVouchersScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     RewardVoucher voucher,
-    MihuuDesignSystem ds,
-  ) async {
+    MihuuDesignSystem ds, {
+    required bool isEn,
+  }) async {
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: 'Klaim ${voucher.title}?',
-      message:
-          'Tunjukkan kupon ini setelah diklaim sebagai bukti hadiah spesialmu!',
-      confirmLabel: 'Klaim Sekarang',
+      title: isEn ? 'Claim ${voucher.title}?' : 'Klaim ${voucher.title}?',
+      message: isEn
+          ? 'Show this voucher after claiming as proof of your special reward!'
+          : 'Tunjukkan kupon ini setelah diklaim sebagai bukti hadiah spesialmu!',
+      confirmLabel: isEn ? 'Claim Now' : 'Klaim Sekarang',
       destructive: false,
     );
     if (!confirmed || !context.mounted) return;
     await ref.read(claimedVouchersProvider.notifier).claim(voucher.id);
     if (context.mounted) {
-      showMihuuToast(context, '${voucher.title} berhasil diklaim!');
+      showMihuuToast(
+        context,
+        isEn
+            ? '${voucher.title} claimed!'
+            : '${voucher.title} berhasil diklaim!',
+      );
     }
   }
 }
@@ -143,11 +167,13 @@ class RewardVouchersScreen extends ConsumerWidget {
 class _VoucherTicketCard extends StatelessWidget {
   const _VoucherTicketCard({
     required this.voucher,
+    required this.isEn,
     required this.claimedDateLabel,
     required this.onClaim,
   });
 
   final RewardVoucher voucher;
+  final bool isEn;
   final String? claimedDateLabel;
   final VoidCallback onClaim;
 
@@ -216,7 +242,9 @@ class _VoucherTicketCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 5),
                           Text(
-                            'Diklaim • $claimedDateLabel',
+                            isEn
+                                ? 'Claimed • $claimedDateLabel'
+                                : 'Diklaim • $claimedDateLabel',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: ds.incomeColor,
                               fontWeight: FontWeight.w700,
@@ -227,7 +255,7 @@ class _VoucherTicketCard extends StatelessWidget {
                     )
                   else if (voucher.isUnlocked)
                     MihuuButton(
-                      label: 'Klaim Kupon',
+                      label: isEn ? 'Claim Voucher' : 'Klaim Kupon',
                       icon: LucideIcons.ticket,
                       height: 36,
                       padding: const EdgeInsets.symmetric(horizontal: 14),

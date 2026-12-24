@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/gamification_providers.dart';
 
 class BadgesScreen extends ConsumerWidget {
@@ -14,6 +16,9 @@ class BadgesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final summaryAsync = ref.watch(streakBadgeSummaryProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -21,16 +26,22 @@ class BadgesScreen extends ConsumerWidget {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Streak & Lencana',
-            subtitle: 'Apresiasi kecil biar makin semangat mencatat',
+          MihuuHeader(
+            title: isEn ? 'Streak & Badges' : 'Streak & Lencana',
+            subtitle: isEn
+                ? 'Small rewards to keep you motivated'
+                : 'Apresiasi kecil biar makin semangat mencatat',
             showBack: true,
           ),
           Expanded(
             child: summaryAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Lencana belum bisa dimuat.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load badges.'
+                      : 'Lencana belum bisa dimuat.',
+                ),
               ),
               data: (summary) => ListView(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
@@ -58,14 +69,18 @@ class BadgesScreen extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                '${summary.currentStreak} hari berturut-turut',
+                                isEn
+                                    ? '${summary.currentStreak} days in a row'
+                                    : '${summary.currentStreak} hari berturut-turut',
                                 style: theme.textTheme.titleMedium?.copyWith(
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Rekor terbaik: ${summary.longestStreak} hari • ${summary.unlockedCount}/${summary.badges.length} lencana terbuka',
+                                isEn
+                                    ? 'Best streak: ${summary.longestStreak} days • ${summary.unlockedCount}/${summary.badges.length} badges unlocked'
+                                    : 'Rekor terbaik: ${summary.longestStreak} hari • ${summary.unlockedCount}/${summary.badges.length} lencana terbuka',
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -106,13 +121,17 @@ class BadgesScreen extends ConsumerWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Kupon Hadiah Spesial',
+                                  isEn
+                                      ? 'Special Reward Vouchers'
+                                      : 'Kupon Hadiah Spesial',
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
-                                  'Cek & klaim kupon yang sudah terbuka!',
+                                  isEn
+                                      ? 'Check & claim your unlocked vouchers!'
+                                      : 'Cek & klaim kupon yang sudah terbuka!',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
