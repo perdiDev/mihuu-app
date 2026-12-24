@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';

@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -179,7 +179,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      component.label,
+                      component.localizedLabel(isEn: isEn),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),
@@ -187,8 +187,8 @@ class _ComponentFeedbackCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       isEn
-                          ? 'Haptic: ${setting.haptic.label} • Sound: ${setting.sound.label}'
-                          : 'Getaran: ${setting.haptic.label} • Suara: ${setting.sound.label}',
+                          ? 'Haptic ${setting.haptic.localizedLabel(isEn: true)} • Sound ${setting.sound.localizedLabel(isEn: true)}'
+                          : 'Getaran ${setting.haptic.label} • Suara ${setting.sound.label}',
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
@@ -219,7 +219,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
             children: [
               for (final haptic in HapticStrength.values)
                 MihuuChip(
-                  label: haptic.label,
+                  label: haptic.localizedLabel(isEn: isEn),
                   selected: setting.haptic == haptic,
                   onTap: () => onSelectHaptic(haptic),
                 ),
@@ -240,7 +240,7 @@ class _ComponentFeedbackCard extends StatelessWidget {
             children: [
               for (final sound in FeedbackSound.values)
                 MihuuChip(
-                  label: sound.label,
+                  label: sound.localizedLabel(isEn: isEn),
                   selected: setting.sound == sound,
                   onTap: () => onSelectSound(sound),
                 ),

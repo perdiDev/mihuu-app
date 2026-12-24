@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/contrast_helper.dart';
 import '../../../../core/theme/mihuu_theme.dart';
@@ -62,6 +62,7 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
       title: isEn
           ? 'Choose ${_selectedSlot.label}'
           : 'Pilih ${_selectedSlot.label}',
+      isEn: isEn,
       onChanged: (color) => _applyColor(color),
     );
 

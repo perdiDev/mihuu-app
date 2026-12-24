@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/services/sound_effects_service.dart';
+import '../../../../core/services/feedback_config.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
@@ -21,8 +21,13 @@ class SettingsGeneralScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(userProfileProvider);
+    final feedbackConfig = ref.watch(feedbackConfigProvider);
     final demoMode = ref.watch(demoModeProvider);
     final strings = AppStrings.of(profile.language);
+    final isEn = profile.language.isEnglish;
+    final feedbackSubtitle = isEn
+        ? 'Sound ${feedbackConfig.masterSoundEnabled ? 'On' : 'Off'} • Haptics ${feedbackConfig.masterHapticEnabled ? 'On' : 'Off'}'
+        : 'Suara ${feedbackConfig.masterSoundEnabled ? 'Aktif' : 'Nonaktif'} • Getar ${feedbackConfig.masterHapticEnabled ? 'Aktif' : 'Nonaktif'}';
 
     return MihuuThemedScaffold(
       body: Column(
@@ -112,33 +117,12 @@ class SettingsGeneralScreen extends ConsumerWidget {
                 SettingsSectionLabel(strings.sectionFeedback),
                 SettingsGroupCard(
                   children: [
-                    SettingsToggleTile(
-                      icon: profile.soundEffectsEnabled
+                    SettingsRowTile(
+                      icon: feedbackConfig.masterSoundEnabled
                           ? LucideIcons.volume2
                           : LucideIcons.volumeX,
-                      title: strings.soundTitle,
-                      subtitle:
-                          strings.soundSubtitle(profile.soundEffectsEnabled),
-                      valueLabel: profile.soundEffectsEnabled
-                          ? strings.active
-                          : strings.muted,
-                      selected: profile.soundEffectsEnabled,
-                      onToggle: () async {
-                        final next = !profile.soundEffectsEnabled;
-                        await ref
-                            .read(userProfileProvider.notifier)
-                            .setSoundEffectsEnabled(next);
-                        if (next) {
-                          await ref
-                              .read(soundEffectsServiceProvider)
-                              .playCoinCling(enabled: true);
-                        }
-                      },
-                    ),
-                    SettingsRowTile(
-                      icon: LucideIcons.slidersHorizontal,
                       title: strings.feedbackCustomizeTitle,
-                      subtitle: strings.feedbackCustomizeSubtitle,
+                      subtitle: feedbackSubtitle,
                       onTap: () => context.push('/pengaturan/feedback'),
                     ),
                     SettingsToggleTile(

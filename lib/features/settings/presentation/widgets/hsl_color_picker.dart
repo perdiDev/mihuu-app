@@ -10,17 +10,20 @@ class HslColorPickerSheet extends StatefulWidget {
     required this.initialColor,
     required this.title,
     required this.onChanged,
+    this.isEn = false,
   });
 
   final Color initialColor;
   final String title;
   final ValueChanged<Color> onChanged;
+  final bool isEn;
 
   static Future<Color?> show(
     BuildContext context, {
     required Color initialColor,
     required String title,
     required ValueChanged<Color> onChanged,
+    bool isEn = false,
   }) {
     return showModalBottomSheet<Color>(
       context: context,
@@ -31,6 +34,7 @@ class HslColorPickerSheet extends StatefulWidget {
         initialColor: initialColor,
         title: title,
         onChanged: onChanged,
+        isEn: isEn,
       ),
     );
   }
@@ -104,7 +108,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Pratinjau Warna',
+                        widget.isEn ? 'Color Preview' : 'Pratinjau Warna',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.bodyMedium?.copyWith(
@@ -126,7 +130,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
               ),
               const SizedBox(height: 16),
               _HslSliderRow(
-                label: 'Corak (Hue)',
+                label: widget.isEn ? 'Hue' : 'Corak (Hue)',
                 valueText: '${_hsl.hue.round()}°',
                 value: _hsl.hue,
                 min: 0,
@@ -146,7 +150,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
               ),
               const SizedBox(height: 10),
               _HslSliderRow(
-                label: 'Kepekatan',
+                label: widget.isEn ? 'Saturation' : 'Kepekatan',
                 valueText: '${(_hsl.saturation * 100).round()}%',
                 value: _hsl.saturation,
                 min: 0,
@@ -161,7 +165,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
               ),
               const SizedBox(height: 10),
               _HslSliderRow(
-                label: 'Kecerahan',
+                label: widget.isEn ? 'Lightness' : 'Kecerahan',
                 valueText: '${(_hsl.lightness * 100).round()}%',
                 value: _hsl.lightness,
                 min: 0.08,
@@ -180,7 +184,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
                 children: [
                   Expanded(
                     child: MihuuButton(
-                      label: 'Batal',
+                      label: widget.isEn ? 'Cancel' : 'Batal',
                       variant: MihuuButtonVariant.secondary,
                       height: 46,
                       expand: true,
@@ -190,7 +194,7 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: MihuuButton(
-                      label: 'Pakai Warna',
+                      label: widget.isEn ? 'Use Color' : 'Pakai Warna',
                       height: 46,
                       expand: true,
                       onPressed: () => Navigator.of(context).pop(previewColor),

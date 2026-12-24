@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -67,7 +67,7 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                         children: [
                           for (final action in DashboardModules.allQuickActions)
                             MihuuChip(
-                              label: action.label,
+                              label: action.localizedLabel(isEn: isEn),
                               selected: pinned.contains(action.id),
                               onTap: () {
                                 HapticFeedback.selectionClick();
@@ -194,7 +194,7 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    meta.label,
+                                    meta.localizedLabel(isEn: isEn),
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                       color: isVisible
@@ -203,7 +203,7 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   Text(
-                                    meta.description,
+                                    meta.localizedDescription(isEn: isEn),
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
