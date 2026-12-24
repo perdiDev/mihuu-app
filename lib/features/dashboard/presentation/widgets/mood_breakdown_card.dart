@@ -1,21 +1,26 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/spending_mood.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/widgets/spending_mood_icon_helper.dart';
 
-class MoodBreakdownCard extends StatelessWidget {
+class MoodBreakdownCard extends ConsumerWidget {
   const MoodBreakdownCard({super.key, required this.transactions});
 
   final List<TransactionEntity> transactions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final totals = <SpendingMood, int>{};
     var totalWithMood = 0;
 
@@ -51,14 +56,14 @@ class MoodBreakdownCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Suasana Hati Pengeluaran',
+                    s.moodBreakdownTitle,
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Pilih mood saat mencatat pengeluaran untuk lihat porsi "Lapar Mata" bulan ini.',
+                    s.moodBreakdownEmpty,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -80,7 +85,7 @@ class MoodBreakdownCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Suasana Hati Pengeluaran',
+            s.moodBreakdownTitle,
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w700,
             ),

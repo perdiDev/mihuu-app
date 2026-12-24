@@ -1,20 +1,25 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../domain/usecases/compute_spending_clock_usecase.dart';
 
-class SpendingClockCard extends StatelessWidget {
+class SpendingClockCard extends ConsumerWidget {
   const SpendingClockCard({super.key, required this.transactions});
 
   final List<TransactionEntity> transactions;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final data = const ComputeSpendingClockUseCase()(transactions);
     final theme = Theme.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     var maxBucketAmount = 1;
     for (final b in data.buckets) {
       if (b.totalAmount > maxBucketAmount) maxBucketAmount = b.totalAmount;
@@ -34,7 +39,7 @@ class SpendingClockCard extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                'Peta Jam Rawan Jajan',
+                s.spendingClockTitle,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -43,7 +48,12 @@ class SpendingClockCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            data.insightMessage,
+            s.spendingClockInsight(
+              totalTransactions: data.totalTransactions,
+              peakBucketRawLabel: data.peakBucket?.label,
+              peakRangeLabel: data.peakBucket?.rangeLabel,
+              peakHour: data.peakHour,
+            ),
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -61,7 +71,7 @@ class SpendingClockCard extends StatelessWidget {
                     Row(
                       children: [
                         Text(
-                          '${bucket.label} (${bucket.rangeLabel})',
+                          '${s.spendingClockBucketLabel(bucket.label)} (${bucket.rangeLabel})',
                           style: theme.textTheme.labelSmall?.copyWith(
                             fontWeight:
                                 isPeak ? FontWeight.w800 : FontWeight.w600,

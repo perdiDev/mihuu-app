@@ -1,10 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/usecases/low_balance_encouragement.dart';
 
-class LowBalanceEncouragementCard extends StatelessWidget {
+class LowBalanceEncouragementCard extends ConsumerWidget {
   const LowBalanceEncouragementCard({
     super.key,
     required this.balance,
@@ -19,7 +22,7 @@ class LowBalanceEncouragementCard extends StatelessWidget {
   final bool enabled;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final now = DateTime.now();
     if (!enabled ||
         !LowBalanceEncouragement.shouldShow(
@@ -32,6 +35,8 @@ class LowBalanceEncouragementCard extends StatelessWidget {
     }
 
     final theme = Theme.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final daysLeft = LowBalanceEncouragement.daysUntilPayday(
       now: now,
       paydayDay: paydayDay,
@@ -62,7 +67,7 @@ class LowBalanceEncouragementCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  LowBalanceEncouragement.messageFor(now),
+                  s.lowBalanceEncouragementMessage(now.day),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontWeight: FontWeight.w600,
                     height: 1.35,
@@ -70,7 +75,7 @@ class LowBalanceEncouragementCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  'Kurang lebih $daysLeft hari lagi menuju tanggal gajian ($paydayDay).',
+                  s.lowBalanceDaysLeft(daysLeft, paydayDay),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

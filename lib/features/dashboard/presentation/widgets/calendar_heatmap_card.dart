@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../domain/entities/calendar_heatmap_data.dart';
 
-class CalendarHeatmapCard extends StatefulWidget {
+class CalendarHeatmapCard extends ConsumerStatefulWidget {
   const CalendarHeatmapCard({
     super.key,
     required this.year,
@@ -22,12 +25,11 @@ class CalendarHeatmapCard extends StatefulWidget {
   final bool weekStartsOnMonday;
 
   @override
-  State<CalendarHeatmapCard> createState() => _CalendarHeatmapCardState();
+  ConsumerState<CalendarHeatmapCard> createState() =>
+      _CalendarHeatmapCardState();
 }
 
-class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
-  static const _weekdaysMon = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
-  static const _weekdaysSun = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+class _CalendarHeatmapCardState extends ConsumerState<CalendarHeatmapCard> {
   int? _selectedDay;
 
   @override
@@ -43,6 +45,10 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final language = ref.watch(
+      userProfileProvider.select((p) => p.language),
+    );
+    final s = AppStrings.of(language);
     final data = buildCalendarHeatmap(
       year: widget.year,
       month: widget.month,
@@ -50,7 +56,7 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
       weekStartsOnMonday: widget.weekStartsOnMonday,
     );
     final weekdays =
-        widget.weekStartsOnMonday ? _weekdaysMon : _weekdaysSun;
+        widget.weekStartsOnMonday ? s.calWeekdaysMon : s.calWeekdaysSun;
 
     final noSpendBg =
         isDark ? const Color(0xFF1F4736) : const Color(0xFFD8F3E5);
@@ -86,7 +92,7 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Kalender No-Spend Day',
+                  s.calHeatmapTitle,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -100,7 +106,7 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '${data.noSpendDayCount} hari hijau',
+                  s.calHeatmapGreenDays(data.noSpendDayCount),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: noSpendFg,
                     fontWeight: FontWeight.w700,
@@ -186,9 +192,21 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
             spacing: 12,
             runSpacing: 6,
             children: [
-              _LegendDot(color: noSpendBg, border: noSpendFg, label: 'No-Spend'),
-              _LegendDot(color: normalBg, border: normalFg, label: 'Normal'),
-              _LegendDot(color: highBg, border: highFg, label: 'Besar'),
+              _LegendDot(
+                color: noSpendBg,
+                border: noSpendFg,
+                label: s.calLegendNoSpend,
+              ),
+              _LegendDot(
+                color: normalBg,
+                border: normalFg,
+                label: s.calLegendNormal,
+              ),
+              _LegendDot(
+                color: highBg,
+                border: highFg,
+                label: s.calLegendHigh,
+              ),
             ],
           ),
           if (selectedInfo != null) ...[
@@ -205,10 +223,13 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
               ),
               child: Text(
                 selectedInfo.level == DaySpendLevel.future
-                    ? 'Tanggal ${selectedInfo.day}: belum tiba.'
+                    ? s.calDayFuture(selectedInfo.day)
                     : selectedInfo.expense == 0
-                        ? 'Tanggal ${selectedInfo.day}: Yeay, hari tanpa jajan! (No-Spend Day)'
-                        : 'Tanggal ${selectedInfo.day}: Pengeluaran ${CurrencyFormatter.format(selectedInfo.expense)}',
+                        ? s.calDayNoSpend(selectedInfo.day)
+                        : s.calDayExpense(
+                            selectedInfo.day,
+                            CurrencyFormatter.format(selectedInfo.expense),
+                          ),
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurface,

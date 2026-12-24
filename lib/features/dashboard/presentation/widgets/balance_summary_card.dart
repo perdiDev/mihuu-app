@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
@@ -17,7 +18,7 @@ class BalanceSummaryCard extends ConsumerWidget {
     required this.balance,
     required this.totalIncome,
     required this.totalExpense,
-    this.title = 'Saldo Bulan Ini',
+    this.title,
     this.badgeIcon,
     this.accentColor,
     this.enableTiltSheen = true,
@@ -29,7 +30,7 @@ class BalanceSummaryCard extends ConsumerWidget {
   final int balance;
   final int totalIncome;
   final int totalExpense;
-  final String title;
+  final String? title;
   final IconData? badgeIcon;
   final Color? accentColor;
   final bool enableTiltSheen;
@@ -49,6 +50,10 @@ class BalanceSummaryCard extends ConsumerWidget {
     final reduceMotion = ref.watch(
       userProfileProvider.select((state) => state.reduceMotion),
     );
+    final language = ref.watch(
+      userProfileProvider.select((state) => state.language),
+    );
+    final s = AppStrings.of(language);
     final totalFlow = totalIncome + totalExpense;
     final incomeRatio = totalFlow > 0 ? totalIncome / totalFlow : 0.0;
     final resolvedAccent = accentColor ?? theme.colorScheme.primary;
@@ -81,7 +86,7 @@ class BalanceSummaryCard extends ConsumerWidget {
               ],
               Expanded(
                 child: Text(
-                  title,
+                  title ?? s.dashBalanceThisMonth,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelMedium?.copyWith(
@@ -131,7 +136,7 @@ class BalanceSummaryCard extends ConsumerWidget {
               const SizedBox(width: 8),
               MihuuIconButton(
                 icon: isHidden ? LucideIcons.eyeOff : LucideIcons.eye,
-                tooltip: isHidden ? 'Tampilkan saldo' : 'Sembunyikan saldo',
+                tooltip: isHidden ? s.dashShowBalance : s.dashHideBalance,
                 size: 36,
                 iconSize: 18,
                 bordered: false,
@@ -166,7 +171,7 @@ class BalanceSummaryCard extends ConsumerWidget {
                         pressedScale: 0.96,
                         onTap: onTapIncome,
                         child: _FlowStat(
-                          label: 'Pemasukan',
+                          label: s.dashIncome,
                           amount: totalIncome,
                           isIncome: true,
                           hidden: isHidden,
@@ -176,7 +181,7 @@ class BalanceSummaryCard extends ConsumerWidget {
                         ),
                       )
                     : _FlowStat(
-                        label: 'Pemasukan',
+                        label: s.dashIncome,
                         amount: totalIncome,
                         isIncome: true,
                         hidden: isHidden,
@@ -197,7 +202,7 @@ class BalanceSummaryCard extends ConsumerWidget {
                         pressedScale: 0.96,
                         onTap: onTapExpense,
                         child: _FlowStat(
-                          label: 'Pengeluaran',
+                          label: s.dashExpense,
                           amount: totalExpense,
                           isIncome: false,
                           hidden: isHidden,
@@ -207,7 +212,7 @@ class BalanceSummaryCard extends ConsumerWidget {
                         ),
                       )
                     : _FlowStat(
-                        label: 'Pengeluaran',
+                        label: s.dashExpense,
                         amount: totalExpense,
                         isIncome: false,
                         hidden: isHidden,

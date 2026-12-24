@@ -1,17 +1,23 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 
-class DashboardEmptyState extends StatelessWidget {
+class DashboardEmptyState extends ConsumerWidget {
   const DashboardEmptyState({super.key, required this.onAddFirst});
 
   final VoidCallback onAddFirst;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final s = AppStrings.of(
+      ref.watch(userProfileProvider.select((p) => p.language)),
+    );
 
     return MihuuSurfaceCard(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -36,7 +42,7 @@ class DashboardEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Text(
-            'Bulan ini masih kosong nih~',
+            s.homeEmptyTitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.w700,
@@ -44,7 +50,7 @@ class DashboardEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Catat pemasukan atau pengeluaran pertamamu biar dompet makin terpantau.',
+            s.homeEmptySubtitle,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
@@ -53,7 +59,7 @@ class DashboardEmptyState extends StatelessWidget {
           ),
           const SizedBox(height: 22),
           MihuuButton(
-            label: 'Catat Sekarang',
+            label: s.homeRecordNow,
             icon: LucideIcons.pencil,
             variant: MihuuButtonVariant.soft,
             height: 44,

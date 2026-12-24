@@ -1,20 +1,23 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/entities/dashboard_analytics.dart';
 
-class CategoryBreakdownCard extends StatefulWidget {
+class CategoryBreakdownCard extends ConsumerStatefulWidget {
   const CategoryBreakdownCard({
     super.key,
     required this.breakdown,
@@ -27,11 +30,11 @@ class CategoryBreakdownCard extends StatefulWidget {
   final bool hideAmount;
 
   @override
-  State<CategoryBreakdownCard> createState() => _CategoryBreakdownCardState();
+  ConsumerState<CategoryBreakdownCard> createState() =>
+      _CategoryBreakdownCardState();
 }
 
-class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
-  static final _dateFmt = DateFormat('d MMM', 'id_ID');
+class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
   int? _selectedCategoryId;
 
   void _toggleCategory(int categoryId) {
@@ -79,6 +82,11 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(
+      userProfileProvider.select((p) => p.language),
+    );
+    final s = AppStrings.of(language);
+    final dateFmt = DateFormat('d MMM', language.localeCode);
     final selectedItem = _selectedCategoryId == null
         ? null
         : widget.breakdown
@@ -106,7 +114,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
             children: [
               Expanded(
                 child: Text(
-                  'Pengeluaran per Kategori',
+                  s.catBreakdownTitle,
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w700,
                   ),
@@ -114,7 +122,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
               ),
               if (selectedItem != null)
                 MihuuChip(
-                  label: 'Semua ×',
+                  label: s.catBreakdownAllChip,
                   selected: true,
                   onTap: () => setState(() => _selectedCategoryId = null),
                 ),
@@ -123,7 +131,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
           if (widget.breakdown.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              'Ketuk irisan grafik atau kategori untuk menyaring transaksi.',
+              s.catBreakdownHint,
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -204,7 +212,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
             const SizedBox(height: 14),
           if (widget.breakdown.isEmpty)
             Text(
-              'Belum ada pengeluaran di bulan ini.',
+              s.catBreakdownEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -218,6 +226,9 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
                 dimmed: _selectedCategoryId != null &&
                     widget.breakdown[i].categoryId != _selectedCategoryId,
                 hideAmount: widget.hideAmount,
+                txCountLabel: s.catBreakdownTxCount(
+                  widget.breakdown[i].transactionCount,
+                ),
                 onTap: () => _toggleCategory(widget.breakdown[i].categoryId),
               ),
               if (i < widget.breakdown.length - 1)
@@ -248,7 +259,11 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
                       const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          '${selectedItem.categoryName} • ${selectedItem.sharePercent}% (${filteredTx.length} catatan)',
+                          s.catBreakdownFilterSummary(
+                            selectedItem.categoryName,
+                            selectedItem.sharePercent,
+                            filteredTx.length,
+                          ),
                           style: theme.textTheme.labelMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
@@ -272,7 +287,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
                   const SizedBox(height: 10),
                   if (filteredTx.isEmpty)
                     Text(
-                      'Tidak ada detail transaksi untuk kategori ini.',
+                      s.catBreakdownNoDetail,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -296,7 +311,7 @@ class _CategoryBreakdownCardState extends State<CategoryBreakdownCard> {
                                     ),
                                   ),
                                   Text(
-                                    _dateFmt.format(filteredTx[i].occurredAt),
+                                    dateFmt.format(filteredTx[i].occurredAt),
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -419,6 +434,7 @@ class _BreakdownRow extends StatelessWidget {
     required this.selected,
     required this.dimmed,
     required this.hideAmount,
+    required this.txCountLabel,
     required this.onTap,
   });
 
@@ -426,6 +442,7 @@ class _BreakdownRow extends StatelessWidget {
   final bool selected;
   final bool dimmed;
   final bool hideAmount;
+  final String txCountLabel;
   final VoidCallback onTap;
 
   @override
@@ -485,7 +502,7 @@ class _BreakdownRow extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${item.transactionCount} transaksi',
+                          txCountLabel,
                           style: theme.textTheme.labelSmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),

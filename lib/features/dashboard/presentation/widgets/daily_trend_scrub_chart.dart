@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -34,7 +35,6 @@ class DailyTrendScrubChart extends ConsumerStatefulWidget {
 }
 
 class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
-  static final _dateFmt = DateFormat('d MMM', 'id_ID');
   int? _activeDayIndex;
 
   List<int> _buildDailyExpenses() {
@@ -66,6 +66,9 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((s) => s.language));
+    final s = AppStrings.of(language);
+    final dateFmt = DateFormat('d MMM', language.localeCode);
     final outdoorMode = ref.watch(
       userProfileProvider.select((s) => s.outdoorContrastMode),
     );
@@ -96,7 +99,7 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Tren Pengeluaran Harian',
+                      s.dailyTrendTitle,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -104,8 +107,8 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
                     const SizedBox(height: 2),
                     Text(
                       activeDate != null
-                          ? _dateFmt.format(activeDate)
-                          : 'Geser jari pada grafik untuk cek tiap hari',
+                          ? dateFmt.format(activeDate)
+                          : s.dailyTrendHint,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: activeDate != null
                             ? theme.colorScheme.primary
@@ -169,6 +172,7 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
                       averageLineColor:
                           theme.colorScheme.primary.withValues(alpha: 0.65),
                       todayLineColor: theme.colorScheme.primary,
+                      todayLabel: s.dailyTrendToday,
                       dotBorderColor: ds.cardBackground,
                     ),
                   ),
@@ -215,8 +219,8 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
                 const SizedBox(width: 6),
                 Text(
                   widget.hideAmount
-                      ? 'Garis rata-rata: Rp ••••/hari'
-                      : 'Rata-rata: ${CurrencyFormatter.format(avgExpense)}/hari',
+                      ? s.dailyTrendAvgHidden
+                      : s.dailyTrendAvg(CurrencyFormatter.format(avgExpense)),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -245,6 +249,7 @@ class _TrendLinePainter extends CustomPainter {
     required this.gridColor,
     required this.averageLineColor,
     required this.todayLineColor,
+    required this.todayLabel,
     required this.dotBorderColor,
   });
 
@@ -259,6 +264,7 @@ class _TrendLinePainter extends CustomPainter {
   final Color gridColor;
   final Color averageLineColor;
   final Color todayLineColor;
+  final String todayLabel;
   final Color dotBorderColor;
 
   @override
@@ -362,7 +368,7 @@ class _TrendLinePainter extends CustomPainter {
       }
       final tp = TextPainter(
         text: TextSpan(
-          text: 'Hari ini',
+          text: todayLabel,
           style: TextStyle(
             fontSize: 9.5,
             fontWeight: FontWeight.w800,

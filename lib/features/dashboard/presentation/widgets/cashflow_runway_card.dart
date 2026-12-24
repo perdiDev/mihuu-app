@@ -1,7 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -29,6 +31,10 @@ class CashflowRunwayCard extends ConsumerWidget {
     final isHidden = ref.watch(
       userProfileProvider.select((s) => s.balanceHidden),
     );
+    final language = ref.watch(
+      userProfileProvider.select((s) => s.language),
+    );
+    final s = AppStrings.of(language);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
@@ -46,6 +52,26 @@ class CashflowRunwayCard extends ConsumerWidget {
         final days = runway.daysRemaining;
         final isLow = days != null && days <= 7;
         final accent = isLow ? ds.expenseColor : theme.colorScheme.primary;
+        final dateFmt = DateFormat('d MMMM', language.localeCode);
+        final String localizedMessage;
+        if (!runway.hasData) {
+          localizedMessage = runway.totalExpenseInWindow <= 0
+              ? s.runwayNoDataMessage(runway.windowDays)
+              : s.runwayTinyExpenseMessage;
+        } else if (currentBalance <= 0) {
+          localizedMessage = s.runwayEmptyBalanceMessage;
+        } else if (days == null || days <= 0) {
+          localizedMessage = s.runwayZeroDaysMessage;
+        } else if (days > 365) {
+          localizedMessage = s.runwayMoreThanYearMessage;
+        } else {
+          final emptyDate = runway.estimatedEmptyDate ??
+              todayStart.add(Duration(days: days.clamp(0, 3650)));
+          localizedMessage = s.runwayDaysLeftMessage(
+            days,
+            dateFmt.format(emptyDate),
+          );
+        }
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -75,7 +101,7 @@ class CashflowRunwayCard extends ConsumerWidget {
                       Row(
                         children: [
                           Text(
-                            'Prediksi Umur Saldo',
+                            s.runwayTitle,
                             style: theme.textTheme.labelMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: accent,
@@ -85,8 +111,8 @@ class CashflowRunwayCard extends ConsumerWidget {
                           if (runway.hasData)
                             Text(
                               isHidden
-                                  ? 'Rp ••••/hr'
-                                  : '${CurrencyFormatter.format(runway.dailyAverageExpense)}/hr',
+                                  ? 'Rp ••••${s.runwayPerDay}'
+                                  : '${CurrencyFormatter.format(runway.dailyAverageExpense)}${s.runwayPerDay}',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w600,
@@ -100,8 +126,8 @@ class CashflowRunwayCard extends ConsumerWidget {
                       const SizedBox(height: 4),
                       Text(
                         isHidden && runway.hasData
-                            ? 'Saldo sedang disensor. Goyang HP atau ketuk mata untuk melihat prediksi.'
-                            : runway.message,
+                            ? s.runwayHiddenMessage
+                            : localizedMessage,
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurface,
                           height: 1.35,

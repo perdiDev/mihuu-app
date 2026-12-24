@@ -3,11 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/month_year_grid_picker.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/usecases/compute_month_comparison.dart';
 
@@ -27,8 +29,6 @@ class MonthCompareCard extends ConsumerStatefulWidget {
 }
 
 class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
-  static final _shortMonthFmt = DateFormat('MMM yyyy', 'id_ID');
-
   late DateTime _baseMonth;
   late DateTime _compareMonth;
 
@@ -61,6 +61,9 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
+    final shortMonthFmt = DateFormat('MMM yyyy', language.localeCode);
     final baseAsync = ref.watch(
       monthlyTransactionsProvider(
         year: _baseMonth.year,
@@ -95,7 +98,7 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
               ),
               const SizedBox(width: 8),
               Text(
-                'Bandingkan Dua Bulan',
+                s.monthCompareTitle,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -107,8 +110,8 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
             children: [
               Expanded(
                 child: _MonthPillButton(
-                  label: _shortMonthFmt.format(_baseMonth),
-                  caption: 'Bulan Acuan',
+                  label: shortMonthFmt.format(_baseMonth),
+                  caption: s.monthCompareBase,
                   onTap: () => _pickMonth(isBase: true),
                 ),
               ),
@@ -122,8 +125,8 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
               ),
               Expanded(
                 child: _MonthPillButton(
-                  label: _shortMonthFmt.format(_compareMonth),
-                  caption: 'Pembanding',
+                  label: shortMonthFmt.format(_compareMonth),
+                  caption: s.monthCompareTarget,
                   onTap: () => _pickMonth(isBase: false),
                 ),
               ),
@@ -141,6 +144,7 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
               baseTotal: result.baseExpense,
               compareTotal: result.compareExpense,
               hideAmount: widget.hideAmount,
+              s: s,
             ),
             if (result.categoryDeltas.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -189,7 +193,7 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
                 ),
             ] else
               Text(
-                'Belum ada pengeluaran untuk dibandingkan di kedua bulan ini.',
+                s.monthCompareEmpty,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -270,12 +274,14 @@ class _TotalDeltaBanner extends StatelessWidget {
     required this.baseTotal,
     required this.compareTotal,
     required this.hideAmount,
+    required this.s,
   });
 
   final int diff;
   final int baseTotal;
   final int compareTotal;
   final bool hideAmount;
+  final AppStrings s;
 
   @override
   Widget build(BuildContext context) {
@@ -304,10 +310,13 @@ class _TotalDeltaBanner extends StatelessWidget {
           Expanded(
             child: Text(
               hideAmount
-                  ? 'Selisih pengeluaran disembunyikan'
+                  ? s.monthCompareHidden
                   : (diff == 0
-                      ? 'Pengeluaran kedua bulan sama persis'
-                      : '${isMore ? 'Naik' : 'Turun'} ${CurrencyFormatter.format(diff.abs())}'),
+                      ? s.monthCompareEqual
+                      : s.monthCompareDiff(
+                          isMore,
+                          CurrencyFormatter.format(diff.abs()),
+                        )),
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: accent,

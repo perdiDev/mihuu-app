@@ -1,15 +1,18 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/widgets/transaction_list_tile.dart';
 import '../../../transactions/presentation/widgets/transaction_peek_dialog.dart';
 
-class RecentTransactionsSection extends StatelessWidget {
+class RecentTransactionsSection extends ConsumerWidget {
   const RecentTransactionsSection({
     super.key,
     required this.transactions,
@@ -27,26 +30,27 @@ class RecentTransactionsSection extends StatelessWidget {
   final bool compact;
   final bool hideAmount;
 
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
-
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static String _formatDateLabel(DateTime date) {
+  static String _formatDateLabel(DateTime date, AppStrings s) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final yesterday = today.subtract(const Duration(days: 1));
     final target = DateTime(date.year, date.month, date.day);
 
-    if (target == today) return 'Hari ini';
-    if (target == yesterday) return 'Kemarin';
-    return _dateFormat.format(date);
+    if (target == today) return s.today;
+    if (target == yesterday) return s.yesterday;
+    return DateFormat('d MMM yyyy', s.language.localeCode).format(date);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final s = AppStrings.of(
+      ref.watch(userProfileProvider.select((p) => p.language)),
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -56,7 +60,7 @@ class RecentTransactionsSection extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                'Transaksi Terakhir',
+                s.homeRecentTransactions,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                 ),
@@ -78,7 +82,7 @@ class RecentTransactionsSection extends StatelessWidget {
               ),
               const Spacer(),
               MihuuButton(
-                label: 'Lihat Semua',
+                label: s.homeSeeAll,
                 trailingIcon: LucideIcons.chevronRight,
                 variant: MihuuButtonVariant.ghost,
                 height: 36,
@@ -106,7 +110,7 @@ class RecentTransactionsSection extends StatelessWidget {
                     color: theme.colorScheme.surfaceContainerHighest
                         .withValues(alpha: 0.25),
                     child: Text(
-                      _formatDateLabel(transactions[i].occurredAt),
+                      _formatDateLabel(transactions[i].occurredAt, s),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w700,

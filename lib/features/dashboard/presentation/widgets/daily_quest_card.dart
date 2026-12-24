@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
@@ -17,6 +18,7 @@ class DailyQuestCard extends ConsumerWidget {
     final now = DateTime.now();
     final quest = DailyMicroQuest.forDate(now);
     final profile = ref.watch(userProfileProvider);
+    final s = AppStrings.of(profile.language);
     final done = profile.isQuestCompletedToday(now);
     final theme = Theme.of(context);
 
@@ -36,7 +38,7 @@ class DailyQuestCard extends ConsumerWidget {
                 if (context.mounted) {
                   showMihuuToast(
                     context,
-                    'Mantap! Misi harian selesai hari ini.',
+                    s.dailyQuestToast,
                   );
                 }
               },
@@ -68,7 +70,7 @@ class DailyQuestCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      done ? 'Misi Harian Selesai' : 'Misi Harian Ringan',
+                      done ? s.dailyQuestDone : s.dailyQuestPending,
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: done
                             ? const Color(0xFF3E9C6A)
@@ -78,14 +80,14 @@ class DailyQuestCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      quest.title,
+                      s.dailyQuestItem(quest.id).title,
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         decoration: done ? TextDecoration.lineThrough : null,
                       ),
                     ),
                     Text(
-                      quest.subtitle,
+                      s.dailyQuestItem(quest.id).subtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
