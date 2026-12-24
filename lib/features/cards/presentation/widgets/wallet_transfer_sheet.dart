@@ -3,10 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/card_entity.dart';
@@ -70,20 +72,33 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
   }
 
   Future<void> _submit(List<CardEntity> cards) async {
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final fromCard = cards.where((c) => c.id == _fromCardId).firstOrNull;
     final toCard = cards.where((c) => c.id == _toCardId).firstOrNull;
     final amount = _parseAmount();
 
     if (fromCard == null || toCard == null) {
-      setState(() => _error = 'Pilih dompet asal dan tujuan dulu ya.');
+      setState(
+        () => _error = isEn
+            ? 'Choose both source and destination wallets first.'
+            : 'Pilih dompet asal dan tujuan dulu ya.',
+      );
       return;
     }
     if (fromCard.id == toCard.id) {
-      setState(() => _error = 'Dompet asal dan tujuan tidak boleh sama.');
+      setState(
+        () => _error = isEn
+            ? 'Source and destination wallets cannot be the same.'
+            : 'Dompet asal dan tujuan tidak boleh sama.',
+      );
       return;
     }
     if (amount <= 0) {
-      setState(() => _error = 'Masukkan nominal transfer lebih dari Rp0.');
+      setState(
+        () => _error = isEn
+            ? 'Enter a transfer amount greater than Rp0.'
+            : 'Masukkan nominal transfer lebih dari Rp0.',
+      );
       return;
     }
 
@@ -103,7 +118,9 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
         if (!mounted) return;
         setState(() {
           _saving = false;
-          _error = 'Kategori transaksi belum siap.';
+          _error = isEn
+              ? 'Transaction categories are not ready yet.'
+              : 'Kategori transaksi belum siap.';
         });
         return;
       }
@@ -146,13 +163,17 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
       Navigator.of(context).pop();
       showMihuuToast(
         context,
-        'Transfer ${CurrencyFormatter.format(amount)} berhasil dicatat!',
+        isEn
+            ? 'Transfer of ${CurrencyFormatter.format(amount)} recorded!'
+            : 'Transfer ${CurrencyFormatter.format(amount)} berhasil dicatat!',
       );
     } on Exception catch (_) {
       if (!mounted) return;
       setState(() {
         _saving = false;
-        _error = 'Transfer belum berhasil disimpan. Coba lagi ya.';
+        _error = isEn
+            ? 'Transfer could not be saved yet. Try again.'
+            : 'Transfer belum berhasil disimpan. Coba lagi ya.';
       });
     }
   }
@@ -215,6 +236,7 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final cardsAsync = ref.watch(cardsListProvider);
     final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
@@ -235,9 +257,15 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
             height: 180,
             child: Center(child: MihuuLoader(size: 24)),
           ),
-          error: (_, _) => const SizedBox(
+          error: (_, _) => SizedBox(
             height: 120,
-            child: Center(child: Text('Daftar dompet belum bisa dimuat.')),
+            child: Center(
+              child: Text(
+                isEn
+                    ? 'Could not load wallet list yet.'
+                    : 'Daftar dompet belum bisa dimuat.',
+              ),
+            ),
           ),
           data: (cards) {
             if (cards.length < 2) {
@@ -252,14 +280,18 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Butuh minimal 2 dompet',
+                    isEn
+                        ? 'Needs at least 2 wallets'
+                        : 'Butuh minimal 2 dompet',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'Tambahkan satu kartu atau dompet lagi supaya bisa pindah saldo dengan mudah.',
+                    isEn
+                        ? 'Add one more card or wallet so you can move balances easily.'
+                        : 'Tambahkan satu kartu atau dompet lagi supaya bisa pindah saldo dengan mudah.',
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
@@ -267,7 +299,7 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                   ),
                   const SizedBox(height: 16),
                   MihuuButton(
-                    label: 'Mengerti',
+                    label: isEn ? 'Got it' : 'Mengerti',
                     expand: true,
                     onPressed: () => Navigator.of(context).pop(),
                   ),
@@ -310,7 +342,7 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Transfer Antar Dompet',
+                        isEn ? 'Wallet Transfer' : 'Transfer Antar Dompet',
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w800,
                           letterSpacing: -0.4,
@@ -319,7 +351,7 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                     ),
                     MihuuIconButton(
                       icon: LucideIcons.x,
-                      tooltip: 'Tutup',
+                      tooltip: isEn ? 'Close' : 'Tutup',
                       size: 36,
                       iconSize: 18,
                       onPressed: () => Navigator.of(context).pop(),
@@ -333,12 +365,14 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                     Column(
                       children: [
                         _WalletSelectorCard(
-                          label: 'Dari',
+                          label: isEn ? 'From' : 'Dari',
                           card: fromCard,
                           onTap: () async {
                             final picked = await _pickWallet(
                               cards: cards,
-                              title: 'Pilih Dompet Asal',
+                              title: isEn
+                                  ? 'Choose Source Wallet'
+                                  : 'Pilih Dompet Asal',
                               selectedId: _fromCardId,
                             );
                             if (picked != null && mounted) {
@@ -351,12 +385,14 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                         ),
                         const SizedBox(height: 10),
                         _WalletSelectorCard(
-                          label: 'Ke',
+                          label: isEn ? 'To' : 'Ke',
                           card: toCard,
                           onTap: () async {
                             final picked = await _pickWallet(
                               cards: cards,
-                              title: 'Pilih Dompet Tujuan',
+                              title: isEn
+                                  ? 'Choose Destination Wallet'
+                                  : 'Pilih Dompet Tujuan',
                               selectedId: _toCardId,
                             );
                             if (picked != null && mounted) {
@@ -472,8 +508,8 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                 const SizedBox(height: 12),
                 MihuuTextField(
                   controller: _noteCtrl,
-                  label: 'Catatan (opsional)',
-                  hint: 'Mis. Top up e-wallet',
+                  label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
+                  hint: isEn ? 'e.g. Top up e-wallet' : 'Mis. Top up e-wallet',
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 8),
@@ -487,7 +523,9 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                 ],
                 const SizedBox(height: 18),
                 MihuuButton(
-                  label: _saving ? 'Menyimpan...' : 'Catat Transfer',
+                  label: _saving
+                      ? (isEn ? 'Saving...' : 'Menyimpan...')
+                      : (isEn ? 'Record Transfer' : 'Catat Transfer'),
                   icon: LucideIcons.arrowLeftRight,
                   expand: true,
                   onPressed: _saving ? null : () => _submit(cards),

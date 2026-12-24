@@ -1,14 +1,17 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/card_entity.dart';
 import 'card_icon_helper.dart';
 
-class CardVisualTile extends StatelessWidget {
+class CardVisualTile extends ConsumerWidget {
   const CardVisualTile({
     super.key,
     required this.summary,
@@ -21,9 +24,10 @@ class CardVisualTile extends StatelessWidget {
   final VoidCallback onDelete;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final card = summary.card;
     final accent = Color(card.colorHex);
     final balance = summary.currentBalance;
@@ -115,7 +119,7 @@ class CardVisualTile extends StatelessWidget {
                                   ),
                                   const SizedBox(width: 3),
                                   Text(
-                                    'Tersembunyi',
+                                    isEn ? 'Hidden' : 'Tersembunyi',
                                     style: theme.textTheme.labelSmall?.copyWith(
                                       fontSize: 10,
                                       color: theme.colorScheme.onSurfaceVariant,
@@ -140,7 +144,7 @@ class CardVisualTile extends StatelessWidget {
                 ),
                 MihuuIconButton(
                   icon: LucideIcons.trash2,
-                  tooltip: 'Hapus kartu',
+                  tooltip: isEn ? 'Delete card' : 'Hapus kartu',
                   size: 34,
                   iconSize: 17,
                   bordered: false,
@@ -152,7 +156,7 @@ class CardVisualTile extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Text(
-              'Saldo saat ini',
+              isEn ? 'Current balance' : 'Saldo saat ini',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -174,7 +178,7 @@ class CardVisualTile extends StatelessWidget {
               children: [
                 Expanded(
                   child: _MiniStat(
-                    label: 'Masuk',
+                    label: isEn ? 'Income' : 'Masuk',
                     value: CurrencyFormatter.format(summary.totalIncome),
                     color: ds.incomeColor,
                   ),
@@ -182,7 +186,7 @@ class CardVisualTile extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: _MiniStat(
-                    label: 'Keluar',
+                    label: isEn ? 'Expense' : 'Keluar',
                     value: CurrencyFormatter.format(summary.totalExpense),
                     color: ds.expenseColor,
                   ),

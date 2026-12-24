@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/card_entity.dart';
 import '../../domain/repositories/card_repository.dart';
 import '../providers/card_providers.dart';
@@ -69,11 +71,16 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
   }
 
   Future<void> _save() async {
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final rawBalance = _balanceController.text.replaceAll(RegExp(r'[^0-9]'), '');
     final initialBalance =
         rawBalance.isEmpty ? 0 : RupiahInputFormatter.parse(rawBalance);
     if (initialBalance == null || initialBalance < 0) {
-      setState(() => _errorMessage = 'Saldo awal tidak valid ya.');
+      setState(
+        () => _errorMessage = isEn
+            ? 'Starting balance is not valid.'
+            : 'Saldo awal tidak valid ya.',
+      );
       return;
     }
 
@@ -107,6 +114,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final isEditing = widget.existing != null;
     final radius = (ds.buttonRadius * 0.85).clamp(12.0, 16.0);
 
@@ -114,8 +122,12 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
       body: Column(
         children: [
           MihuuHeader(
-            title: isEditing ? 'Edit kartu' : 'Tambah kartu',
-            subtitle: 'Atur dompet, rekening, atau tabunganmu',
+            title: isEditing
+                ? (isEn ? 'Edit card' : 'Edit kartu')
+                : (isEn ? 'Add card' : 'Tambah kartu'),
+            subtitle: isEn
+                ? 'Manage your wallet, bank account, or savings'
+                : 'Atur dompet, rekening, atau tabunganmu',
             showBack: true,
           ),
           Expanded(
@@ -126,14 +138,16 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                 children: [
                   MihuuTextField(
                     controller: _nameController,
-                    label: 'Nama kartu',
-                    hint: 'Mis. BCA, GoPay, Dana Darurat',
+                    label: isEn ? 'Card name' : 'Nama kartu',
+                    hint: isEn
+                        ? 'e.g. BCA, GoPay, Emergency Fund'
+                        : 'Mis. BCA, GoPay, Dana Darurat',
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.next,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Jenis kartu',
+                    isEn ? 'Card type' : 'Jenis kartu',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -163,7 +177,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                   Padding(
                     padding: const EdgeInsets.only(left: 2, bottom: 6),
                     child: Text(
-                      'Saldo awal (Rp)',
+                      isEn ? 'Starting balance (Rp)' : 'Saldo awal (Rp)',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -207,7 +221,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Ikon kartu',
+                    isEn ? 'Card icon' : 'Ikon kartu',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -228,7 +242,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Warna aksen',
+                    isEn ? 'Accent color' : 'Warna aksen',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       fontWeight: FontWeight.w600,
@@ -311,14 +325,18 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Dompet Tersembunyi (Hidden Stash)',
+                                  isEn
+                                      ? 'Hidden Stash Wallet'
+                                      : 'Dompet Tersembunyi (Hidden Stash)',
                                   style: theme.textTheme.labelLarge?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  'Saldo tidak dijumlahkan ke Total Saldo utama di Beranda.',
+                                  isEn
+                                      ? 'Balance is excluded from the main Total Balance on Home.'
+                                      : 'Saldo tidak dijumlahkan ke Total Saldo utama di Beranda.',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
@@ -342,7 +360,9 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
                   ),
                   const SizedBox(height: 24),
                   MihuuButton(
-                    label: isEditing ? 'Simpan perubahan' : 'Tambah kartu',
+                    label: isEditing
+                        ? (isEn ? 'Save changes' : 'Simpan perubahan')
+                        : (isEn ? 'Add card' : 'Tambah kartu'),
                     expand: true,
                     height: 50,
                     onPressed: _isSaving ? null : _save,

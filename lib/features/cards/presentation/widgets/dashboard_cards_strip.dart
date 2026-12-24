@@ -3,10 +3,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/card_providers.dart';
 import 'card_icon_helper.dart';
 
@@ -16,6 +18,7 @@ class DashboardCardsStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cardsAsync = ref.watch(cardBalanceSummariesProvider);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
@@ -28,7 +31,7 @@ class DashboardCardsStrip extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Kartu Saya',
+                  isEn ? 'My Cards' : 'Kartu Saya',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                     letterSpacing: -0.3,
@@ -41,7 +44,7 @@ class DashboardCardsStrip extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Kelola',
+                      isEn ? 'Manage' : 'Kelola',
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: theme.colorScheme.primary,
                         fontWeight: FontWeight.w700,
@@ -71,7 +74,7 @@ class DashboardCardsStrip extends ConsumerWidget {
               return Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 child: MihuuButton(
-                  label: 'Tambah kartu pertama',
+                  label: isEn ? 'Add first card' : 'Tambah kartu pertama',
                   icon: LucideIcons.creditCard,
                   variant: MihuuButtonVariant.secondary,
                   expand: true,
@@ -104,7 +107,7 @@ class DashboardCardsStrip extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Tambah',
+                              isEn ? 'Add' : 'Tambah',
                               style: theme.textTheme.labelSmall?.copyWith(
                                 color: theme.colorScheme.primary,
                                 fontWeight: FontWeight.w700,
