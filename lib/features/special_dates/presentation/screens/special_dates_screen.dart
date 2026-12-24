@@ -2,17 +2,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/special_date_entity.dart';
 import '../providers/special_dates_providers.dart';
 
 class SpecialDatesScreen extends ConsumerWidget {
   const SpecialDatesScreen({super.key});
 
-  static const _months = [
+  static const _monthsId = [
     'Jan',
     'Feb',
     'Mar',
@@ -27,8 +29,37 @@ class SpecialDatesScreen extends ConsumerWidget {
     'Des',
   ];
 
+  static const _monthsEn = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+
+  static String _kindLabel(SpecialDateKind kind, bool isEn) {
+    if (!isEn) return kind.label;
+    return switch (kind) {
+      SpecialDateKind.birthday => 'Birthday',
+      SpecialDateKind.anniversary => 'Anniversary',
+      SpecialDateKind.graduation => 'Graduation',
+      SpecialDateKind.other => 'Special Date',
+    };
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final months = isEn ? _monthsEn : _monthsId;
     final datesAsync = ref.watch(specialDatesProvider);
     final theme = Theme.of(context);
     final now = DateTime.now();
@@ -38,7 +69,7 @@ class SpecialDatesScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 4, bottom: 12),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Tanggal Spesial',
+          tooltip: isEn ? 'Add Special Date' : 'Tambah Tanggal Spesial',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -50,16 +81,22 @@ class SpecialDatesScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Tanggal Spesial',
-            subtitle: 'Banner perayaan otomatis muncul di Beranda',
+          MihuuHeader(
+            title: isEn ? 'Special Dates' : 'Tanggal Spesial',
+            subtitle: isEn
+                ? 'Celebration banners appear automatically on Home'
+                : 'Banner perayaan otomatis muncul di Beranda',
             showBack: true,
           ),
           Expanded(
             child: datesAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat tanggal spesial.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Failed to load special dates.'
+                      : 'Gagal memuat tanggal spesial.',
+                ),
               ),
               data: (items) {
                 if (items.isEmpty) {
@@ -76,14 +113,18 @@ class SpecialDatesScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada tanggal spesial',
+                            isEn
+                                ? 'No special dates yet'
+                                : 'Belum ada tanggal spesial',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tambahkan ulang tahun, anniversary, atau wisuda beserta pesan khususmu.',
+                            isEn
+                                ? 'Add birthdays, anniversaries, or graduations with your custom message.'
+                                : 'Tambahkan ulang tahun, anniversary, atau wisuda beserta pesan khususmu.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -127,7 +168,7 @@ class SpecialDatesScreen extends ConsumerWidget {
                                   ),
                                 ),
                                 Text(
-                                  _months[(item.month - 1).clamp(0, 11)],
+                                  months[(item.month - 1).clamp(0, 11)],
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: theme.colorScheme.primary,
                                     fontWeight: FontWeight.w600,
@@ -159,8 +200,10 @@ class SpecialDatesScreen extends ConsumerWidget {
                                 const SizedBox(height: 4),
                                 Text(
                                   isToday
-                                      ? 'Hari ini!'
-                                      : '${item.kind.label} • $daysLeft hari lagi',
+                                      ? (isEn ? 'Today!' : 'Hari ini!')
+                                      : (isEn
+                                          ? '${_kindLabel(item.kind, isEn)} • $daysLeft days left'
+                                          : '${item.kind.label} • $daysLeft hari lagi'),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: isToday
                                         ? theme.colorScheme.primary
@@ -173,7 +216,7 @@ class SpecialDatesScreen extends ConsumerWidget {
                           ),
                           MihuuIconButton(
                             icon: LucideIcons.trash2,
-                            tooltip: 'Hapus',
+                            tooltip: isEn ? 'Delete' : 'Hapus',
                             size: 36,
                             iconSize: 17,
                             bordered: false,
@@ -221,6 +264,9 @@ class _SpecialDateFormSheetState extends ConsumerState<_SpecialDateFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Container(
@@ -235,7 +281,7 @@ class _SpecialDateFormSheetState extends ConsumerState<_SpecialDateFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tambah Tanggal Spesial',
+              isEn ? 'Add Special Date' : 'Tambah Tanggal Spesial',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -247,7 +293,7 @@ class _SpecialDateFormSheetState extends ConsumerState<_SpecialDateFormSheet> {
               runSpacing: 8,
               children: SpecialDateKind.values.map((kind) {
                 return MihuuChip(
-                  label: kind.label,
+                  label: SpecialDatesScreen._kindLabel(kind, isEn),
                   selected: _kind == kind,
                   onTap: () => setState(() => _kind = kind),
                 );
@@ -256,19 +302,25 @@ class _SpecialDateFormSheetState extends ConsumerState<_SpecialDateFormSheet> {
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _titleCtrl,
-              label: 'Judul perayaan',
-              hint: 'Mis. Selamat Ulang Tahun Sayang!',
+              label: isEn ? 'Celebration title' : 'Judul perayaan',
+              hint: isEn
+                  ? 'e.g. Happy Birthday!'
+                  : 'Mis. Selamat Ulang Tahun Sayang!',
             ),
             const SizedBox(height: 10),
             MihuuTextField(
               controller: _messageCtrl,
-              label: 'Pesan khusus di Beranda',
-              hint: 'Tulis ucapan hangat yang akan muncul hari itu',
+              label: isEn ? 'Custom Home message' : 'Pesan khusus di Beranda',
+              hint: isEn
+                  ? 'Write a warm note to show on that day'
+                  : 'Tulis ucapan hangat yang akan muncul hari itu',
               maxLines: 2,
             ),
             const SizedBox(height: 12),
             MihuuButton(
-              label: 'Tanggal: ${_selectedDate.day}/${_selectedDate.month}',
+              label: isEn
+                  ? 'Date: ${_selectedDate.day}/${_selectedDate.month}'
+                  : 'Tanggal: ${_selectedDate.day}/${_selectedDate.month}',
               icon: LucideIcons.calendar,
               variant: MihuuButtonVariant.soft,
               expand: true,
@@ -286,7 +338,7 @@ class _SpecialDateFormSheetState extends ConsumerState<_SpecialDateFormSheet> {
             ),
             const SizedBox(height: 14),
             MihuuButton(
-              label: 'Simpan Tanggal',
+              label: isEn ? 'Save Date' : 'Simpan Tanggal',
               icon: LucideIcons.check,
               expand: true,
               onPressed: () async {
