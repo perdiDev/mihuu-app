@@ -16,6 +16,7 @@ Future<void> showRealityCheckSheet(
   final priceCtrl =
       TextEditingController(text: profile.realityCheckUnitPrice.toString());
   var enabled = profile.realityCheckEnabled;
+  final isEn = profile.language.isEnglish;
 
   return showModalBottomSheet<void>(
     context: context,
@@ -51,7 +52,9 @@ Future<void> showRealityCheckSheet(
                         ),
                       ),
                       MihuuChip(
-                        label: enabled ? 'Aktif' : 'Mati',
+                        label: enabled
+                            ? (isEn ? 'On' : 'Aktif')
+                            : (isEn ? 'Off' : 'Mati'),
                         selected: enabled,
                         onTap: () => setSheetState(() => enabled = !enabled),
                       ),
@@ -75,19 +78,21 @@ Future<void> showRealityCheckSheet(
                   const SizedBox(height: 12),
                   MihuuTextField(
                     controller: labelCtrl,
-                    label: 'Satuan favorit',
-                    hint: 'Mis. gelas es kopi',
+                    label: isEn ? 'Favorite unit' : 'Satuan favorit',
+                    hint: isEn ? 'e.g. iced coffee cup' : 'Mis. gelas es kopi',
                   ),
                   const SizedBox(height: 10),
                   MihuuTextField(
                     controller: priceCtrl,
-                    label: 'Harga 1 satuan (Rp)',
+                    label: isEn
+                        ? 'Price per 1 unit (Rp)'
+                        : 'Harga 1 satuan (Rp)',
                     hint: '20000',
                     textCapitalization: TextCapitalization.none,
                   ),
                   const SizedBox(height: 16),
                   MihuuButton(
-                    label: 'Simpan Pengaturan',
+                    label: isEn ? 'Save Settings' : 'Simpan Pengaturan',
                     icon: LucideIcons.check,
                     expand: true,
                     onPressed: () async {

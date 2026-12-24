@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/contrast_helper.dart';
 import '../../../../core/theme/mihuu_theme.dart';
 import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 import 'hsl_color_picker.dart';
 import 'theme_palette_catalog.dart';
 
@@ -52,10 +54,14 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
         .customizationFor(widget.preset);
     final initial = _currentSlotColor(presetTheme, _selectedSlot);
     final previousHex = initial.toARGB32();
+    final isEn =
+        ref.read(userProfileProvider).language == AppLanguage.en;
     final picked = await HslColorPickerSheet.show(
       context,
       initialColor: initial,
-      title: 'Pilih ${_selectedSlot.label}',
+      title: isEn
+          ? 'Choose ${_selectedSlot.label}'
+          : 'Pilih ${_selectedSlot.label}',
       onChanged: (color) => _applyColor(color),
     );
 
@@ -75,15 +81,22 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
     await ref.read(appThemeProvider.notifier).resetPresetColors(widget.preset);
     if (!mounted) return;
 
+    final isEn =
+        ref.read(userProfileProvider).language == AppLanguage.en;
     showMihuuToast(
       context,
-      'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
+      isEn
+          ? 'Original colors for ${widget.preset.displayName} restored.'
+          : 'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final themeState = ref.watch(appThemeProvider);
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final customization = themeState.customizationFor(widget.preset);
     final hasCustomColors = !customization.isEmpty;
 
@@ -113,13 +126,15 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sesuaikan Warna',
+                      isEn ? 'Customize Colors' : 'Sesuaikan Warna',
                       style: outerText.titleMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
-                      'Khusus untuk tema ${widget.preset.displayName}',
+                      isEn
+                          ? 'For ${widget.preset.displayName} theme only'
+                          : 'Khusus untuk tema ${widget.preset.displayName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: outerText.bodySmall?.copyWith(
@@ -140,7 +155,7 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    'Kustom',
+                    isEn ? 'Custom' : 'Kustom',
                     style: outerText.labelSmall?.copyWith(
                       color: outerScheme.onSecondaryContainer,
                       fontWeight: FontWeight.w600,
@@ -191,7 +206,7 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               MihuuButton(
-                label: 'Pilih Bebas',
+                label: isEn ? 'Custom Pick' : 'Pilih Bebas',
                 icon: LucideIcons.slidersHorizontal,
                 variant: MihuuButtonVariant.secondary,
                 height: 40,
@@ -199,7 +214,7 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
                 onPressed: () => _openHslPicker(presetTheme),
               ),
               MihuuButton(
-                label: 'Reset Warna Asli',
+                label: isEn ? 'Reset Original Colors' : 'Reset Warna Asli',
                 icon: LucideIcons.refreshCw,
                 variant: MihuuButtonVariant.ghost,
                 height: 40,

@@ -2,11 +2,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../domain/entities/changelog_entry.dart';
+import '../providers/user_profile_provider.dart';
 
 const _kSeenVersionKey = 'mihuu_last_seen_changelog_version';
 
@@ -39,6 +41,9 @@ class WhatsNewCard extends ConsumerWidget {
     final visible = ref.watch(whatsNewVisibleProvider);
     if (!visible) return const SizedBox.shrink();
 
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final entry = MihuuChangelog.latest;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -76,7 +81,7 @@ class WhatsNewCard extends ConsumerWidget {
                 ),
                 MihuuIconButton(
                   icon: LucideIcons.x,
-                  tooltip: 'Tutup',
+                  tooltip: isEn ? 'Close' : 'Tutup',
                   size: 30,
                   iconSize: 15,
                   bordered: false,
@@ -137,7 +142,7 @@ class WhatsNewCard extends ConsumerWidget {
             Align(
               alignment: Alignment.centerRight,
               child: MihuuButton(
-                label: 'Siap, Terima Kasih',
+                label: isEn ? 'Got It, Thanks!' : 'Siap, Terima Kasih',
                 variant: MihuuButtonVariant.soft,
                 height: 36,
                 padding: const EdgeInsets.symmetric(horizontal: 14),

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../providers/user_profile_provider.dart';
@@ -12,6 +13,7 @@ Future<void> showNicknameSheet(
   String current,
 ) {
   final controller = TextEditingController(text: current);
+  final strings = AppStrings.of(ref.read(userProfileProvider).language);
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
@@ -31,7 +33,7 @@ Future<void> showNicknameSheet(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Nama Panggilan',
+              strings.nicknameTitle,
               style: Theme.of(sheetContext)
                   .textTheme
                   .titleMedium
@@ -40,12 +42,12 @@ Future<void> showNicknameSheet(
             const SizedBox(height: 12),
             MihuuTextField(
               controller: controller,
-              label: 'Mau dipanggil apa di Beranda?',
-              hint: 'Mis. Sayang, Alya, Bestie',
+              label: strings.nicknameFieldLabel,
+              hint: strings.nicknameFieldHint,
             ),
             const SizedBox(height: 16),
             MihuuButton(
-              label: 'Simpan Panggilan',
+              label: strings.nicknameSave,
               icon: LucideIcons.check,
               expand: true,
               onPressed: () async {

@@ -1,11 +1,14 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 
 /// Concise backup status pill shown at the top of SettingsScreen.
-class BackupFreshnessPill extends StatelessWidget {
+class BackupFreshnessPill extends ConsumerWidget {
   const BackupFreshnessPill({
     super.key,
     required this.lastBackupAt,
@@ -16,9 +19,11 @@ class BackupFreshnessPill extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
     final now = DateTime.now().toUtc();
 
     final int? daysAgo =
@@ -27,12 +32,12 @@ class BackupFreshnessPill extends StatelessWidget {
     final accent = isStale ? const Color(0xFFD9822B) : ds.incomeColor;
     final icon = isStale ? LucideIcons.cloudAlert : LucideIcons.shieldCheck;
     final label = daysAgo == null
-        ? 'Belum pernah backup • Ketuk untuk amankan data'
+        ? s.backupFreshnessNever
         : (daysAgo == 0
-            ? 'Data aman • Backup hari ini'
+            ? s.backupFreshnessToday
             : (isStale
-                ? 'Sudah $daysAgo hari belum backup • Yuk ekspor'
-                : 'Data aman • Backup $daysAgo hari lalu'));
+                ? s.backupFreshnessStale(daysAgo)
+                : s.backupFreshnessSafe(daysAgo)));
 
     return MihuuPressable(
       onTap: onTap,

@@ -249,6 +249,7 @@ class SettingsReminderCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    final isEn = profile.language.isEnglish;
     final timeStr =
         '${profile.reminderHour.toString().padLeft(2, '0')}:${profile.reminderMinute.toString().padLeft(2, '0')}';
 
@@ -270,7 +271,7 @@ class SettingsReminderCard extends ConsumerWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Pengingat Harian Lucu',
+                      isEn ? 'Cute Daily Reminder' : 'Pengingat Harian Lucu',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                       ),
@@ -278,8 +279,12 @@ class SettingsReminderCard extends ConsumerWidget {
                     const SizedBox(height: 1),
                     Text(
                       profile.reminderEnabled
-                          ? 'Aktif setiap jam $timeStr'
-                          : 'Nonaktif — biar nggak lupa catat jajan',
+                          ? (isEn
+                              ? 'Active every day at $timeStr'
+                              : 'Aktif setiap jam $timeStr')
+                          : (isEn
+                              ? 'Off — so you never forget to log spending'
+                              : 'Nonaktif — biar nggak lupa catat jajan'),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -289,7 +294,9 @@ class SettingsReminderCard extends ConsumerWidget {
               ),
               const SizedBox(width: 10),
               MihuuChip(
-                label: profile.reminderEnabled ? 'Aktif' : 'Mati',
+                label: profile.reminderEnabled
+                    ? (isEn ? 'On' : 'Aktif')
+                    : (isEn ? 'Off' : 'Mati'),
                 selected: profile.reminderEnabled,
                 onTap: () async {
                   final next = !profile.reminderEnabled;
@@ -349,7 +356,7 @@ class SettingsReminderCard extends ConsumerWidget {
                 ),
                 const Spacer(),
                 MihuuButton(
-                  label: 'Tes',
+                  label: isEn ? 'Test' : 'Tes',
                   variant: MihuuButtonVariant.soft,
                   height: 34,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -358,7 +365,12 @@ class SettingsReminderCard extends ConsumerWidget {
                         .read(notificationServiceProvider)
                         .showTestNotification(nickname: profile.nickname);
                     if (context.mounted) {
-                      showMihuuToast(context, 'Notifikasi tes dikirim!');
+                      showMihuuToast(
+                        context,
+                        isEn
+                            ? 'Test notification sent!'
+                            : 'Notifikasi tes dikirim!',
+                      );
                     }
                   },
                 ),

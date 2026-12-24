@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/app_theme_state.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -9,6 +11,7 @@ import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
 import '../../../../core/theme/widgets/mihuu_pattern_painter.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../providers/user_profile_provider.dart';
 
 class ThemePreviewCard extends StatelessWidget {
   const ThemePreviewCard({
@@ -132,7 +135,7 @@ class ThemePreviewCard extends StatelessWidget {
   }
 }
 
-class _MiniBalanceSection extends StatelessWidget {
+class _MiniBalanceSection extends ConsumerWidget {
   const _MiniBalanceSection({
     required this.isLarge,
     required this.sampleBalance,
@@ -142,9 +145,11 @@ class _MiniBalanceSection extends StatelessWidget {
   final int sampleBalance;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final s = AppStrings.of(language);
 
     return MihuuBalanceFrame(
       margin: EdgeInsets.zero,
@@ -157,7 +162,7 @@ class _MiniBalanceSection extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Saldo Bulan Ini',
+            s.dashboardBalanceThisMonth,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: (isLarge ? textTheme.labelMedium : textTheme.labelSmall)
