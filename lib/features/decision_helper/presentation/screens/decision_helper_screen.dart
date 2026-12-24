@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -12,6 +13,7 @@ import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../budget/presentation/providers/budget_providers.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/safe_to_spend_calculator.dart';
 
 class DecisionHelperScreen extends ConsumerStatefulWidget {
@@ -143,6 +145,9 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final now = DateTime.now();
     final budgetAsync = ref.watch(
       monthlyBudgetSummaryProvider(year: now.year, month: now.month),
@@ -168,9 +173,11 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
+          MihuuHeader(
             title: 'Mihuu Coin Flip',
-            subtitle: 'Bingung jajan atau tahan? Biar Mihuu bantu pilihin',
+            subtitle: isEn
+                ? 'Torn between buying or holding? Let Mihuu help decide'
+                : 'Bingung jajan atau tahan? Biar Mihuu bantu pilihin',
             showBack: true,
           ),
           Expanded(
@@ -205,7 +212,9 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Sisa Safe-to-Spend hari ini',
+                              isEn
+                                  ? 'Safe-to-Spend left today'
+                                  : 'Sisa Safe-to-Spend hari ini',
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -233,7 +242,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                   children: [
                     Expanded(
                       child: MihuuChip(
-                        label: 'Lempar Koin',
+                        label: isEn ? 'Flip Coin' : 'Lempar Koin',
                         icon: LucideIcons.coins,
                         selected: _tabIndex == 0,
                         onTap: () => setState(() => _tabIndex = 0),
@@ -242,7 +251,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                     const SizedBox(width: 8),
                     Expanded(
                       child: MihuuChip(
-                        label: 'Roda Jajan',
+                        label: isEn ? 'Snack Wheel' : 'Roda Jajan',
                         icon: LucideIcons.disc3,
                         selected: _tabIndex == 1,
                         onTap: () => setState(() => _tabIndex = 1),
@@ -254,8 +263,10 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                 if (_tabIndex == 0) ...[
                   MihuuTextField(
                     controller: _priceCtrl,
-                    label: 'Perkiraan harga jajanan (opsional)',
-                    hint: 'Mis. 28000',
+                    label: isEn
+                        ? 'Estimated snack price (optional)'
+                        : 'Perkiraan harga jajanan (opsional)',
+                    hint: isEn ? 'e.g. 28000' : 'Mis. 28000',
                     textCapitalization: TextCapitalization.none,
                   ),
                   const SizedBox(height: 24),
@@ -299,8 +310,10 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                                     _isFlipping
                                         ? '...'
                                         : !showFace
-                                            ? 'LEMPAR!'
-                                            : (_coinResult! ? 'BELI' : 'TAHAN'),
+                                            ? (isEn ? 'FLIP!' : 'LEMPAR!')
+                                            : (_coinResult!
+                                                ? (isEn ? 'BUY' : 'BELI')
+                                                : (isEn ? 'HOLD' : 'TAHAN')),
                                     style: theme.textTheme.titleMedium?.copyWith(
                                       fontWeight: FontWeight.w900,
                                       color: color,
@@ -332,7 +345,9 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                     ),
                   const SizedBox(height: 16),
                   MihuuButton(
-                    label: _isFlipping ? 'Sedang berputar...' : 'Lempar Koin!',
+                    label: _isFlipping
+                        ? (isEn ? 'Flipping...' : 'Sedang berputar...')
+                        : (isEn ? 'Flip Coin!' : 'Lempar Koin!'),
                     icon: LucideIcons.sparkles,
                     expand: true,
                     onPressed: _isFlipping ? null : () => _flipCoin(safeToSpend),
@@ -384,7 +399,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                       child: Column(
                         children: [
                           Text(
-                            'Pilihan hari ini:',
+                            isEn ? 'Today\'s pick:' : 'Pilihan hari ini:',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -402,7 +417,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                     ),
                   const SizedBox(height: 14),
                   MihuuButton(
-                    label: 'Putar Roda!',
+                    label: isEn ? 'Spin Wheel!' : 'Putar Roda!',
                     icon: LucideIcons.play,
                     expand: true,
                     onPressed: _spinWheel,
@@ -413,15 +428,15 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                       Expanded(
                         child: MihuuTextField(
                           controller: _optionCtrl,
-                          label: 'Tambah pilihan',
-                          hint: 'Mis. Ramen, Soto',
+                          label: isEn ? 'Add option' : 'Tambah pilihan',
+                          hint: isEn ? 'e.g. Ramen, Soup' : 'Mis. Ramen, Soto',
                         ),
                       ),
                       const SizedBox(width: 8),
                       MihuuIconButton(
                         icon: LucideIcons.plus,
                         size: 48,
-                        tooltip: 'Tambah',
+                        tooltip: isEn ? 'Add' : 'Tambah',
                         onPressed: _addOption,
                       ),
                     ],
