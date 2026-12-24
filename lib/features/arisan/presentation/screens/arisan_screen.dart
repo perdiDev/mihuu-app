@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/arisan_group_entity.dart';
 import '../providers/arisan_providers.dart';
 
@@ -16,6 +18,9 @@ class ArisanScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final groupsAsync = ref.watch(arisanGroupsProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -28,22 +33,28 @@ class ArisanScreen extends ConsumerWidget {
         ),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Arisan',
-          onPressed: () => _showAddGroupSheet(context, ref),
+          tooltip: isEn ? 'Add Arisan' : 'Tambah Arisan',
+          onPressed: () => _showAddGroupSheet(context, ref, isEn),
         ),
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Arisan & Iuran',
-            subtitle: 'Pantau setoran rutin & status giliran',
+          MihuuHeader(
+            title: isEn ? 'Arisan & Dues' : 'Arisan & Iuran',
+            subtitle: isEn
+                ? 'Track routine contributions & turn status'
+                : 'Pantau setoran rutin & status giliran',
             showBack: true,
           ),
           Expanded(
             child: groupsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Data arisan belum bisa dimuat.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load arisan data.'
+                      : 'Data arisan belum bisa dimuat.',
+                ),
               ),
               data: (groups) {
                 if (groups.isEmpty) {
@@ -61,7 +72,9 @@ class ArisanScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada grup arisan atau iuran',
+                            isEn
+                                ? 'No arisan or dues groups yet'
+                                : 'Belum ada grup arisan atau iuran',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
@@ -69,7 +82,9 @@ class ArisanScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Catat jadwal setoran bulanan bersama teman atau keluarga di sini.',
+                            isEn
+                                ? 'Track monthly contribution schedules with friends or family here.'
+                                : 'Catat jadwal setoran bulanan bersama teman atau keluarga di sini.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -77,10 +92,13 @@ class ArisanScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 16),
                           MihuuButton(
-                            label: 'Buat Grup Pertama',
+                            label: isEn
+                                ? 'Create First Group'
+                                : 'Buat Grup Pertama',
                             icon: LucideIcons.plus,
                             variant: MihuuButtonVariant.soft,
-                            onPressed: () => _showAddGroupSheet(context, ref),
+                            onPressed: () =>
+                                _showAddGroupSheet(context, ref, isEn),
                           ),
                         ],
                       ),
@@ -108,7 +126,9 @@ class ArisanScreen extends ConsumerWidget {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              'Total yang sudah masuk',
+                              isEn
+                                  ? 'Total contributed'
+                                  : 'Total yang sudah masuk',
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -127,7 +147,7 @@ class ArisanScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
                     for (final group in groups) ...[
-                      _ArisanGroupCard(group: group),
+                      _ArisanGroupCard(group: group, isEn: isEn),
                       const SizedBox(height: 10),
                     ],
                   ],
@@ -140,7 +160,11 @@ class ArisanScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _showAddGroupSheet(BuildContext context, WidgetRef ref) {
+  Future<void> _showAddGroupSheet(
+    BuildContext context,
+    WidgetRef ref,
+    bool isEn,
+  ) {
     final nameCtrl = TextEditingController();
     final amountCtrl = TextEditingController();
     final membersCtrl = TextEditingController(text: '10');
@@ -168,7 +192,7 @@ class ArisanScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Tambah Arisan / Iuran',
+                  isEn ? 'Add Arisan / Dues' : 'Tambah Arisan / Iuran',
                   style: Theme.of(sheetCtx)
                       .textTheme
                       .titleMedium
@@ -177,13 +201,17 @@ class ArisanScreen extends ConsumerWidget {
                 const SizedBox(height: 12),
                 MihuuTextField(
                   controller: nameCtrl,
-                  label: 'Nama grup',
-                  hint: 'Mis. Arisan Keluarga / Iuran Kos',
+                  label: isEn ? 'Group name' : 'Nama grup',
+                  hint: isEn
+                      ? 'e.g. Family Arisan / House Dues'
+                      : 'Mis. Arisan Keluarga / Iuran Kos',
                 ),
                 const SizedBox(height: 10),
                 MihuuTextField(
                   controller: amountCtrl,
-                  label: 'Nominal setoran (Rp)',
+                  label: isEn
+                      ? 'Contribution amount (Rp)'
+                      : 'Nominal setoran (Rp)',
                   hint: '100.000',
                   keyboardType: TextInputType.number,
                   inputFormatters: const [RupiahInputFormatter()],
@@ -194,7 +222,7 @@ class ArisanScreen extends ConsumerWidget {
                     Expanded(
                       child: MihuuTextField(
                         controller: membersCtrl,
-                        label: 'Anggota',
+                        label: isEn ? 'Members' : 'Anggota',
                         hint: '10',
                         keyboardType: TextInputType.number,
                       ),
@@ -203,7 +231,7 @@ class ArisanScreen extends ConsumerWidget {
                     Expanded(
                       child: MihuuTextField(
                         controller: cyclesCtrl,
-                        label: 'Total putaran',
+                        label: isEn ? 'Total rounds' : 'Total putaran',
                         hint: '10',
                         keyboardType: TextInputType.number,
                       ),
@@ -212,7 +240,7 @@ class ArisanScreen extends ConsumerWidget {
                     Expanded(
                       child: MihuuTextField(
                         controller: dueDayCtrl,
-                        label: 'Tgl bayar',
+                        label: isEn ? 'Due day' : 'Tgl bayar',
                         hint: '10',
                         keyboardType: TextInputType.number,
                       ),
@@ -222,12 +250,14 @@ class ArisanScreen extends ConsumerWidget {
                 const SizedBox(height: 10),
                 MihuuTextField(
                   controller: notesCtrl,
-                  label: 'Catatan (opsional)',
-                  hint: 'Transfer ke rekening bendahara',
+                  label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
+                  hint: isEn
+                      ? 'Transfer to treasurer account'
+                      : 'Transfer ke rekening bendahara',
                 ),
                 const SizedBox(height: 16),
                 MihuuButton(
-                  label: 'Simpan Grup',
+                  label: isEn ? 'Save Group' : 'Simpan Grup',
                   icon: LucideIcons.check,
                   expand: true,
                   onPressed: () async {
@@ -245,7 +275,9 @@ class ArisanScreen extends ConsumerWidget {
                     if (name.isEmpty || amount <= 0) {
                       showMihuuToast(
                         sheetCtx,
-                        'Isi nama grup dan nominal setoran yang valid ya.',
+                        isEn
+                            ? 'Enter a valid group name and contribution amount.'
+                            : 'Isi nama grup dan nominal setoran yang valid ya.',
                       );
                       return;
                     }
@@ -271,9 +303,10 @@ class ArisanScreen extends ConsumerWidget {
 }
 
 class _ArisanGroupCard extends ConsumerWidget {
-  const _ArisanGroupCard({required this.group});
+  const _ArisanGroupCard({required this.group, required this.isEn});
 
   final ArisanGroupEntity group;
+  final bool isEn;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -299,7 +332,9 @@ class _ArisanGroupCard extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${CurrencyFormatter.format(group.contributionAmount)}/bln • Tgl ${group.dueDay} • ${group.memberCount} orang',
+                      isEn
+                          ? '${CurrencyFormatter.format(group.contributionAmount)}/mo • Day ${group.dueDay} • ${group.memberCount} members'
+                          : '${CurrencyFormatter.format(group.contributionAmount)}/bln • Tgl ${group.dueDay} • ${group.memberCount} orang',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -308,7 +343,9 @@ class _ArisanGroupCard extends ConsumerWidget {
                 ),
               ),
               MihuuChip(
-                label: group.hasReceivedTurn ? 'Sudah Dapat' : 'Belum Dapat',
+                label: isEn
+                    ? (group.hasReceivedTurn ? 'Received' : 'Pending')
+                    : (group.hasReceivedTurn ? 'Sudah Dapat' : 'Belum Dapat'),
                 selected: group.hasReceivedTurn,
                 onTap: () => ref
                     .read(arisanRepositoryProvider)
@@ -339,7 +376,9 @@ class _ArisanGroupCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${group.paidCycles}/${group.totalCycles} setoran • Masuk ${CurrencyFormatter.format(group.totalContributed)}',
+                  isEn
+                      ? '${group.paidCycles}/${group.totalCycles} paid • Total ${CurrencyFormatter.format(group.totalContributed)}'
+                      : '${group.paidCycles}/${group.totalCycles} setoran • Masuk ${CurrencyFormatter.format(group.totalContributed)}',
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -355,7 +394,9 @@ class _ArisanGroupCard extends ConsumerWidget {
             children: [
               Expanded(
                 child: MihuuButton(
-                  label: group.isCompleted ? 'Selesai' : 'Catat Setoran +1',
+                  label: isEn
+                      ? (group.isCompleted ? 'Completed' : 'Log Payment +1')
+                      : (group.isCompleted ? 'Selesai' : 'Catat Setoran +1'),
                   icon: group.isCompleted
                       ? LucideIcons.circleCheck
                       : LucideIcons.plus,
@@ -372,7 +413,9 @@ class _ArisanGroupCard extends ConsumerWidget {
                           if (context.mounted) {
                             showMihuuToast(
                               context,
-                              'Setoran ${group.name} tercatat!',
+                              isEn
+                                  ? 'Payment for ${group.name} recorded!'
+                                  : 'Setoran ${group.name} tercatat!',
                             );
                           }
                         },
@@ -381,15 +424,19 @@ class _ArisanGroupCard extends ConsumerWidget {
               const SizedBox(width: 8),
               MihuuIconButton(
                 icon: LucideIcons.trash2,
-                tooltip: 'Hapus grup',
+                tooltip: isEn ? 'Delete group' : 'Hapus grup',
                 size: 38,
                 iconSize: 17,
                 color: ds.expenseColor,
                 onPressed: () async {
                   final ok = await showMihuuConfirmDialog(
                     context,
-                    title: 'Hapus "${group.name}"?',
-                    message: 'Catatan progres arisan ini akan dihapus.',
+                    title: isEn
+                        ? 'Delete "${group.name}"?'
+                        : 'Hapus "${group.name}"?',
+                    message: isEn
+                        ? 'This arisan progress record will be removed.'
+                        : 'Catatan progres arisan ini akan dihapus.',
                   );
                   if (ok) {
                     await ref
