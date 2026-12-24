@@ -9,6 +9,7 @@ import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/financial_tip.dart';
+import '../../domain/entities/financial_tips_en.dart';
 
 class FinancialTipsScreen extends ConsumerStatefulWidget {
   const FinancialTipsScreen({super.key});
@@ -53,7 +54,10 @@ class _FinancialTipsScreenState extends ConsumerState<FinancialTipsScreen> {
               itemCount: offlineFinancialTips.length,
               onPageChanged: (index) => setState(() => _currentIndex = index),
               itemBuilder: (context, index) {
-                final tip = offlineFinancialTips[index];
+                final tip = localizedFinancialTip(
+                  offlineFinancialTips[index],
+                  isEn: isEn,
+                );
                 return Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
