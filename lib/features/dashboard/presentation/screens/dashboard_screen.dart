@@ -19,6 +19,8 @@ import '../../../../core/widgets/mihuu_error_state.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/radial_swipe_fab.dart';
 import '../../../backup/data/backup_repository.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../cards/presentation/widgets/card_icon_helper.dart';
 import '../../../cards/presentation/widgets/dashboard_cards_strip.dart';
 import '../../../gamification/presentation/providers/gamification_providers.dart';
 import '../../../post_purchase/presentation/widgets/post_purchase_checkin_card.dart';
@@ -36,11 +38,11 @@ import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/screens/transactions_history_screen.dart';
+import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 import '../../../weekly_report/domain/weekly_report_calculator.dart';
 import '../../domain/entities/dashboard_module_config.dart';
 import '../providers/dashboard_providers.dart';
-import '../widgets/balance_summary_card.dart';
 import '../widgets/cashflow_runway_card.dart';
 import '../widgets/command_palette_sheet.dart';
 import '../widgets/daily_quest_card.dart';
@@ -48,6 +50,7 @@ import '../widgets/dashboard_empty_state.dart';
 import '../widgets/low_balance_encouragement_card.dart';
 import '../widgets/mihuu_cat_mascot.dart';
 import '../widgets/recent_transactions_section.dart';
+import '../widgets/stacked_balance_card_deck.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
@@ -256,6 +259,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
     final demoMode = ref.watch(demoModeProvider);
     final realSummaryAsync = ref.watch(currentMonthDashboardSummaryProvider);
+    final monthlyTxAsync = ref.watch(
+      monthlyTransactionsProvider(
+        year: DateTime.now().year,
+        month: DateTime.now().month,
+      ),
+    );
+    final cardSummaries = demoMode
+        ? const []
+        : (ref.watch(cardBalanceSummariesProvider).value ?? const []);
+    final selectedCardId = ref.watch(selectedDashboardCardProvider);
+    final computeSummary = ref.watch(computeDashboardSummaryUseCaseProvider);
     final profile = ref.watch(userProfileProvider);
     final streakAsync = ref.watch(streakBadgeSummaryProvider);
     final endingTrials = ref.watch(endingSoonTrialsProvider);
@@ -268,8 +282,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final theme = Theme.of(context);
     final isZen = profile.zenModeEnabled;
 
-    final fabBottomOffset =
-        MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4;
+    final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
+    final fabBottomOffset = MihuuBottomNav.visualHeight + bottomSafeArea + 4;
+    final fabHiddenOffset = bottomSafeArea + 12;
 
     return PopScope(
       canPop: false,
@@ -286,8 +301,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         SystemNavigator.pop();
       },
       child: MihuuThemedScaffold(
-      floatingActionButton: Padding(
-        padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
+      floatingActionButton: MihuuDynamicFabPosition(
+        visibleBottom: fabBottomOffset,
+        hiddenBottom: fabHiddenOffset,
         child: RadialSwipeFab(
           onTapExpense: () => showTransactionFormSheet(
             context,
@@ -316,6 +332,60 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           },
         ),
         data: (summary) {
+          final allMonthlyTransactions = demoMode
+              ? summary.recentTransactions
+              : (monthlyTxAsync.value ?? const <TransactionEntity>[]);
+
+          final deckItems = <BalanceDeckItem>[
+            BalanceDeckItem(
+              id: null,
+              title: 'Saldo Bulan Ini',
+              monthLabel: monthLabel,
+              balance: summary.balance,
+              totalIncome: summary.totalIncome,
+              totalExpense: summary.totalExpense,
+              badgeIcon: LucideIcons.layers,
+            ),
+            for (final cs in cardSummaries)
+              () {
+                var cardIncome = 0;
+                var cardExpense = 0;
+                for (final tx in allMonthlyTransactions) {
+                  if (tx.cardId != cs.card.id) continue;
+                  if (tx.type == TransactionKind.income) {
+                    cardIncome += tx.amount;
+                  } else {
+                    cardExpense += tx.amount;
+                  }
+                }
+                return BalanceDeckItem(
+                  id: cs.card.id,
+                  title: cs.card.name,
+                  monthLabel: monthLabel,
+                  balance: cs.currentBalance,
+                  totalIncome: cardIncome,
+                  totalExpense: cardExpense,
+                  badgeIcon: cardIconFromKey(cs.card.iconKey),
+                  accentColor: Color(cs.card.colorHex),
+                );
+              }(),
+          ];
+
+          final matchedIndex = selectedCardId == null
+              ? 0
+              : deckItems.indexWhere((item) => item.id == selectedCardId);
+          final activeDeckIndex = matchedIndex >= 0 ? matchedIndex : 0;
+          final activeDeckItem = deckItems[activeDeckIndex];
+          final activeCardId = activeDeckItem.id;
+
+          final visibleRecentTransactions = activeCardId == null
+              ? summary.recentTransactions
+              : computeSummary(
+                  allMonthlyTransactions
+                      .where((tx) => tx.cardId == activeCardId)
+                      .toList(growable: false),
+                ).recentTransactions;
+
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
             _homeWidgetService.updateBalanceWidget(
@@ -417,7 +487,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         ),
                         const SizedBox(width: 8),
                         MihuuIconButton(
-                          icon: LucideIcons.piggyBank,
+                          icon: LucideIcons.coins,
                           tooltip: 'Celengan Target',
                           size: 38,
                           iconSize: 18,
@@ -440,18 +510,31 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               DashboardModules.cardBalance => Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Builder(
-                    builder: (cardCtx) => MihuuPressable(
-                      pressedScale: 0.985,
-                      onTap: () => pushMihuuContainerTransform<void>(
-                        cardCtx,
-                        builder: (_) => const TransactionsHistoryScreen(),
-                      ),
-                      child: BalanceSummaryCard(
-                        monthLabel: monthLabel,
-                        balance: summary.balance,
-                        totalIncome: summary.totalIncome,
-                        totalExpense: summary.totalExpense,
-                      ),
+                    builder: (cardCtx) => StackedBalanceCardDeck(
+                      items: deckItems,
+                      selectedIndex: activeDeckIndex,
+                      reduceMotion: profile.reduceMotion,
+                      onSelectedIndexChanged: (nextIndex) {
+                        if (nextIndex < 0 || nextIndex >= deckItems.length) {
+                          return;
+                        }
+                        ref
+                            .read(selectedDashboardCardProvider.notifier)
+                            .select(deckItems[nextIndex].id);
+                      },
+                      onTapCard: () {
+                        if (activeCardId != null) {
+                          ref
+                              .read(historyFilterProvider.notifier)
+                              .filterByCard(activeCardId);
+                        } else {
+                          ref.read(historyFilterProvider.notifier).clear();
+                        }
+                        pushMihuuContainerTransform<void>(
+                          cardCtx,
+                          builder: (_) => const TransactionsHistoryScreen(),
+                        );
+                      },
                     ),
                   ),
                 ),
@@ -483,21 +566,103 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   padding: EdgeInsets.only(bottom: 24),
                   child: DashboardCardsStrip(),
                 ),
-              DashboardModules.cardRecentTx => summary
-                      .recentTransactions.isEmpty
-                  ? DashboardEmptyState(
-                      onAddFirst: () => showTransactionFormSheet(context),
-                    )
-                  : RecentTransactionsSection(
-                      transactions: summary.recentTransactions,
-                      compact: profile.compactDensity,
-                      hideAmount: profile.balanceHidden,
-                      onSeeAll: () => context.push('/riwayat'),
-                      onTapTransaction: (tx) =>
-                          showTransactionFormSheet(context, existing: tx),
-                      onDeleteTransaction: (tx) =>
-                          _confirmDelete(context, ref, tx),
+              DashboardModules.cardRecentTx => AnimatedSize(
+                  duration: profile.reduceMotion
+                      ? Duration.zero
+                      : const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: profile.reduceMotion
+                        ? Duration.zero
+                        : const Duration(milliseconds: 240),
+                    switchInCurve: Curves.easeOutCubic,
+                    switchOutCurve: Curves.easeInCubic,
+                    transitionBuilder: (child, animation) => FadeTransition(
+                      opacity: animation,
+                      child: SlideTransition(
+                        position: Tween<Offset>(
+                          begin: const Offset(0, 0.04),
+                          end: Offset.zero,
+                        ).animate(animation),
+                        child: child,
+                      ),
                     ),
+                    child: activeCardId == null &&
+                            visibleRecentTransactions.isEmpty
+                        ? KeyedSubtree(
+                            key: const ValueKey<int?>(null),
+                            child: DashboardEmptyState(
+                              onAddFirst: () =>
+                                  showTransactionFormSheet(context),
+                            ),
+                          )
+                        : visibleRecentTransactions.isEmpty
+                            ? KeyedSubtree(
+                                key: ValueKey<int?>(activeCardId),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  child: MihuuSurfaceCard(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 20,
+                                      vertical: 22,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          activeDeckItem.badgeIcon ??
+                                              LucideIcons.creditCard,
+                                          size: 20,
+                                          color: activeDeckItem.accentColor ??
+                                              theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            'Belum ada transaksi di kartu ${activeDeckItem.title} bulan ini.',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : KeyedSubtree(
+                                key: ValueKey<int?>(activeCardId),
+                                child: RecentTransactionsSection(
+                                  transactions: visibleRecentTransactions,
+                                  compact: profile.compactDensity,
+                                  hideAmount: profile.balanceHidden,
+                                  onSeeAll: () {
+                                    if (activeCardId != null) {
+                                      ref
+                                          .read(historyFilterProvider.notifier)
+                                          .filterByCard(activeCardId);
+                                    } else {
+                                      ref
+                                          .read(historyFilterProvider.notifier)
+                                          .clear();
+                                    }
+                                    context.push('/riwayat');
+                                  },
+                                  onTapTransaction: (tx) =>
+                                      showTransactionDetailSheet(
+                                    context,
+                                    transaction: tx,
+                                  ),
+                                  onDeleteTransaction: (tx) =>
+                                      _confirmDelete(context, ref, tx),
+                                ),
+                              ),
+                  ),
+                ),
               _ => null,
             };
           }
@@ -731,7 +896,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           child: Row(
                             children: [
                               Text(
-                                'Saldo',
+                                activeCardId == null
+                                    ? 'Saldo'
+                                    : activeDeckItem.title,
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                   fontWeight: FontWeight.w600,
@@ -743,7 +910,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                                   profile.balanceHidden
                                       ? 'Rp ••••'
                                       : CurrencyFormatter.format(
-                                          summary.balance,
+                                          activeDeckItem.balance,
                                         ),
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
@@ -888,7 +1055,7 @@ class _PinnedQuickActionsBar extends StatelessWidget {
         'capsule' => LucideIcons.lock,
         'quick_inbox' => LucideIcons.inbox,
         'arisan' => LucideIcons.users,
-        'savings' => LucideIcons.piggyBank,
+        'savings' => LucideIcons.coins,
         'reconcile' => LucideIcons.scale,
         'price_book' => LucideIcons.tag,
         _ => LucideIcons.zap,

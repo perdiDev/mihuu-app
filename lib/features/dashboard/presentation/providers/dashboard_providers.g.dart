@@ -111,6 +111,59 @@ final class ComputeDashboardAnalyticsUseCaseProvider
 String _$computeDashboardAnalyticsUseCaseHash() =>
     r'7171b880bcef9aeeec2574d0816a45ef882f92ff';
 
+@ProviderFor(SelectedDashboardCard)
+final selectedDashboardCardProvider = SelectedDashboardCardProvider._();
+
+final class SelectedDashboardCardProvider
+    extends $NotifierProvider<SelectedDashboardCard, int?> {
+  SelectedDashboardCardProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'selectedDashboardCardProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$selectedDashboardCardHash();
+
+  @$internal
+  @override
+  SelectedDashboardCard create() => SelectedDashboardCard();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int?>(value),
+    );
+  }
+}
+
+String _$selectedDashboardCardHash() =>
+    r'fb74582a0c5da13df32b15f86a3395cc1b65b44a';
+
+abstract class _$SelectedDashboardCard extends $Notifier<int?> {
+  int? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<int?, int?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<int?, int?>,
+              int?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(currentMonthDashboardSummary)
 final currentMonthDashboardSummaryProvider =
     CurrentMonthDashboardSummaryProvider._();

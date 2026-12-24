@@ -19,6 +19,21 @@ ComputeDashboardAnalyticsUseCase computeDashboardAnalyticsUseCase(Ref ref) {
 }
 
 @riverpod
+class SelectedDashboardCard extends _$SelectedDashboardCard {
+  @override
+  int? build() => null;
+
+  void select(int? cardId) {
+    if (state == cardId) return;
+    state = cardId;
+  }
+
+  void clear() {
+    state = null;
+  }
+}
+
+@riverpod
 AsyncValue<DashboardSummary> currentMonthDashboardSummary(Ref ref) {
   final now = DateTime.now();
   final transactionsAsync = ref.watch(

@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,22 @@ class RecentTransactionsSection extends StatelessWidget {
   final ValueChanged<TransactionEntity> onDeleteTransaction;
   final bool compact;
   final bool hideAmount;
+
+  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
+
+  static bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  static String _formatDateLabel(DateTime date) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final yesterday = today.subtract(const Duration(days: 1));
+    final target = DateTime(date.year, date.month, date.day);
+
+    if (target == today) return 'Hari ini';
+    if (target == yesterday) return 'Kemarin';
+    return _dateFormat.format(date);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +95,24 @@ class RecentTransactionsSection extends StatelessWidget {
           child: Column(
             children: [
               for (var i = 0; i < transactions.length; i++) ...[
+                if (i == 0 ||
+                    !_isSameDay(
+                      transactions[i - 1].occurredAt,
+                      transactions[i].occurredAt,
+                    ))
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                    color: theme.colorScheme.surfaceContainerHighest
+                        .withValues(alpha: 0.25),
+                    child: Text(
+                      _formatDateLabel(transactions[i].occurredAt),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
                 TransactionListTile(
                   transaction: transactions[i],
                   onTap: () => onTapTransaction(transactions[i]),
@@ -98,7 +133,11 @@ class RecentTransactionsSection extends StatelessWidget {
                   compact: compact,
                   hideAmount: hideAmount,
                 ),
-                if (i < transactions.length - 1)
+                if (i < transactions.length - 1 &&
+                    _isSameDay(
+                      transactions[i].occurredAt,
+                      transactions[i + 1].occurredAt,
+                    ))
                   Divider(
                     height: 1,
                     thickness: 1,

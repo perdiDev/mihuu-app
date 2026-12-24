@@ -17,12 +17,20 @@ class BalanceSummaryCard extends ConsumerWidget {
     required this.balance,
     required this.totalIncome,
     required this.totalExpense,
+    this.title = 'Saldo Bulan Ini',
+    this.badgeIcon,
+    this.accentColor,
+    this.enableTiltSheen = true,
   });
 
   final String monthLabel;
   final int balance;
   final int totalIncome;
   final int totalExpense;
+  final String title;
+  final IconData? badgeIcon;
+  final Color? accentColor;
+  final bool enableTiltSheen;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -39,23 +47,46 @@ class BalanceSummaryCard extends ConsumerWidget {
     );
     final totalFlow = totalIncome + totalExpense;
     final incomeRatio = totalFlow > 0 ? totalIncome / totalFlow : 0.0;
+    final resolvedAccent = accentColor ?? theme.colorScheme.primary;
 
     return MihuuBalanceFrame(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+      enableTiltSheen: enableTiltSheen,
       reduceMotion: reduceMotion,
+      accentTint: accentColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Text(
-                'Saldo Bulan Ini',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w600,
+              if (badgeIcon != null) ...[
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: resolvedAccent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(
+                    badgeIcon,
+                    size: 13,
+                    color: resolvedAccent,
+                  ),
+                ),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -109,14 +140,13 @@ class BalanceSummaryCard extends ConsumerWidget {
               ),
             ],
           ),
-          if (totalFlow > 0) ...[
-            const SizedBox(height: 18),
-            _CashflowRatioBar(
-              incomeRatio: incomeRatio,
-              incomeColor: ds.incomeColor,
-              expenseColor: ds.expenseColor,
-            ),
-          ],
+          const SizedBox(height: 18),
+          _CashflowRatioBar(
+            incomeRatio: incomeRatio,
+            hasFlow: totalFlow > 0,
+            incomeColor: ds.incomeColor,
+            expenseColor: ds.expenseColor,
+          ),
           const SizedBox(height: 16),
           Divider(
             height: 1,
@@ -165,16 +195,31 @@ class BalanceSummaryCard extends ConsumerWidget {
 class _CashflowRatioBar extends StatelessWidget {
   const _CashflowRatioBar({
     required this.incomeRatio,
+    required this.hasFlow,
     required this.incomeColor,
     required this.expenseColor,
   });
 
   final double incomeRatio;
+  final bool hasFlow;
   final Color incomeColor;
   final Color expenseColor;
 
   @override
   Widget build(BuildContext context) {
+    if (!hasFlow) {
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(999),
+        child: SizedBox(
+          height: 6,
+          width: double.infinity,
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
+          ),
+        ),
+      );
+    }
+
     final incomeFlex = (incomeRatio * 100).round().clamp(0, 100);
     final expenseFlex = 100 - incomeFlex;
 

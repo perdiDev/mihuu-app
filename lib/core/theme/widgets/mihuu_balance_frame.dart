@@ -16,6 +16,7 @@ class MihuuBalanceFrame extends ConsumerStatefulWidget {
     this.padding = const EdgeInsets.all(20),
     this.enableTiltSheen = true,
     this.reduceMotion = false,
+    this.accentTint,
   });
 
   final Widget child;
@@ -23,6 +24,7 @@ class MihuuBalanceFrame extends ConsumerStatefulWidget {
   final EdgeInsetsGeometry padding;
   final bool enableTiltSheen;
   final bool reduceMotion;
+  final Color? accentTint;
 
   @override
   ConsumerState<MihuuBalanceFrame> createState() => _MihuuBalanceFrameState();
@@ -85,15 +87,28 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
     final showSheen =
         widget.enableTiltSheen && !widget.reduceMotion && !_powerSave;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final tint = widget.accentTint;
+    final gradient = tint != null
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color.lerp(ds.heroGradientStart, tint, isDark ? 0.24 : 0.14)!,
+              Color.lerp(ds.heroGradientEnd, tint, isDark ? 0.34 : 0.22)!,
+            ],
+          )
+        : (ds.heroGradientStart == ds.heroGradientEnd
+            ? null
+            : LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [ds.heroGradientStart, ds.heroGradientEnd],
+              ));
+
     final cardContent = MihuuSurfaceCard(
       padding: widget.padding,
-      gradient: ds.heroGradientStart == ds.heroGradientEnd
-          ? null
-          : LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [ds.heroGradientStart, ds.heroGradientEnd],
-            ),
+      gradient: gradient,
       child: widget.child,
     );
 
