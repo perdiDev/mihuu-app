@@ -2,14 +2,28 @@ import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
 
+class TransactionSplitWithCategoryRow {
+  const TransactionSplitWithCategoryRow({
+    required this.split,
+    required this.category,
+  });
+
+  final TransactionSplit split;
+  final Category category;
+}
+
 class TransactionWithCategoryRow {
   const TransactionWithCategoryRow({
     required this.transaction,
     required this.category,
+    required this.card,
+    this.splits = const [],
   });
 
   final Transaction transaction;
   final Category category;
+  final Card card;
+  final List<TransactionSplitWithCategoryRow> splits;
 }
 
 class TransactionLocalDataSource {
@@ -23,29 +37,94 @@ class TransactionLocalDataSource {
   }) {
     final start = DateTime(year, month);
     final nextMonthStart = DateTime(year, month + 1);
+    return watchTransactionsInRange(start: start, end: nextMonthStart);
+  }
 
+  Stream<List<TransactionWithCategoryRow>> watchTransactionsInRange({
+    required DateTime start,
+    required DateTime end,
+  }) {
     final query = _db.select(_db.transactions).join([
       innerJoin(
         _db.categories,
         _db.categories.id.equalsExp(_db.transactions.categoryId),
       ),
+      innerJoin(
+        _db.cards,
+        _db.cards.id.equalsExp(_db.transactions.cardId),
+      ),
     ])
       ..where(
-        _db.transactions.occurredAt.isBiggerOrEqualValue(start) &
-            _db.transactions.occurredAt.isSmallerThanValue(nextMonthStart),
+        _db.transactions.deletedAt.isNull() &
+            _db.transactions.occurredAt.isBiggerOrEqualValue(start) &
+            _db.transactions.occurredAt.isSmallerThanValue(end),
       )
       ..orderBy([
         OrderingTerm.desc(_db.transactions.occurredAt),
         OrderingTerm.desc(_db.transactions.id),
       ]);
 
-    return query.watch().map((rows) {
+    return _watchJoinedWithSplits(query);
+  }
+
+  Stream<List<TransactionWithCategoryRow>> watchTrashTransactions() {
+    final query = _db.select(_db.transactions).join([
+      innerJoin(
+        _db.categories,
+        _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
+      innerJoin(
+        _db.cards,
+        _db.cards.id.equalsExp(_db.transactions.cardId),
+      ),
+    ])
+      ..where(_db.transactions.deletedAt.isNotNull())
+      ..orderBy([
+        OrderingTerm.desc(_db.transactions.deletedAt),
+        OrderingTerm.desc(_db.transactions.id),
+      ]);
+
+    return _watchJoinedWithSplits(query);
+  }
+
+  Stream<List<TransactionWithCategoryRow>> _watchJoinedWithSplits(
+    JoinedSelectStatement<HasResultSet, dynamic> query,
+  ) {
+    return query.watch().asyncMap((rows) async {
+      final txIds = rows.map((r) => r.readTable(_db.transactions).id).toList();
+      final splitsByTx = <int, List<TransactionSplitWithCategoryRow>>{};
+
+      if (txIds.isNotEmpty) {
+        final splitQuery = _db.select(_db.transactionSplits).join([
+          innerJoin(
+            _db.categories,
+            _db.categories.id.equalsExp(_db.transactionSplits.categoryId),
+          ),
+        ])
+          ..where(_db.transactionSplits.transactionId.isIn(txIds))
+          ..orderBy([OrderingTerm.asc(_db.transactionSplits.id)]);
+
+        final splitRows = await splitQuery.get();
+        for (final splitRow in splitRows) {
+          final split = splitRow.readTable(_db.transactionSplits);
+          final cat = splitRow.readTable(_db.categories);
+          splitsByTx.putIfAbsent(split.transactionId, () => []).add(
+                TransactionSplitWithCategoryRow(split: split, category: cat),
+              );
+        }
+      }
+
       return rows
           .map(
-            (row) => TransactionWithCategoryRow(
-              transaction: row.readTable(_db.transactions),
-              category: row.readTable(_db.categories),
-            ),
+            (row) {
+              final tx = row.readTable(_db.transactions);
+              return TransactionWithCategoryRow(
+                transaction: tx,
+                category: row.readTable(_db.categories),
+                card: row.readTable(_db.cards),
+                splits: splitsByTx[tx.id] ?? const [],
+              );
+            },
           )
           .toList();
     });
@@ -63,19 +142,50 @@ class TransactionLocalDataSource {
     required int amount,
     required TransactionType type,
     required int categoryId,
+    required int cardId,
     required DateTime occurredAt,
     String? note,
+    String? tag,
+    String? imagePath,
+    String? mood,
+    bool isWorthIt = false,
+    List<({int categoryId, int amount, String? note})> splits = const [],
   }) {
-    return _db.into(_db.transactions).insert(
-          TransactionsCompanion.insert(
-            title: title,
-            amount: amount,
-            type: type,
-            categoryId: categoryId,
-            occurredAt: occurredAt,
-            note: Value(note),
-          ),
-        );
+    return _db.transaction(() async {
+      final txId = await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              title: title,
+              amount: amount,
+              type: type,
+              categoryId: categoryId,
+              cardId: cardId,
+              occurredAt: occurredAt,
+              note: Value(note),
+              tag: Value(tag),
+              imagePath: Value(imagePath),
+              mood: Value(mood),
+              isWorthIt: Value(isWorthIt),
+            ),
+          );
+      if (splits.isNotEmpty) {
+        await _db.batch((b) {
+          b.insertAll(
+            _db.transactionSplits,
+            splits
+                .map(
+                  (s) => TransactionSplitsCompanion.insert(
+                    transactionId: txId,
+                    categoryId: s.categoryId,
+                    amount: s.amount,
+                    note: Value(s.note),
+                  ),
+                )
+                .toList(),
+          );
+        });
+      }
+      return txId;
+    });
   }
 
   Future<int> updateTransaction({
@@ -84,24 +194,217 @@ class TransactionLocalDataSource {
     required int amount,
     required TransactionType type,
     required int categoryId,
+    required int cardId,
     required DateTime occurredAt,
     String? note,
+    String? tag,
+    String? imagePath,
+    String? mood,
+    bool? isWorthIt,
+    List<({int categoryId, int amount, String? note})> splits = const [],
   }) {
+    return _db.transaction(() async {
+      final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
+      final updatedCount = await query.write(
+        TransactionsCompanion(
+          title: Value(title),
+          amount: Value(amount),
+          type: Value(type),
+          categoryId: Value(categoryId),
+          cardId: Value(cardId),
+          occurredAt: Value(occurredAt),
+          note: Value(note),
+          tag: Value(tag),
+          imagePath: Value(imagePath),
+          mood: Value(mood),
+          isWorthIt: isWorthIt == null ? const Value.absent() : Value(isWorthIt),
+        ),
+      );
+      if (updatedCount > 0) {
+        await (_db.delete(_db.transactionSplits)
+              ..where((s) => s.transactionId.equals(id)))
+            .go();
+        if (splits.isNotEmpty) {
+          await _db.batch((b) {
+            b.insertAll(
+              _db.transactionSplits,
+              splits
+                  .map(
+                    (s) => TransactionSplitsCompanion.insert(
+                      transactionId: id,
+                      categoryId: s.categoryId,
+                      amount: s.amount,
+                      note: Value(s.note),
+                    ),
+                  )
+                  .toList(),
+            );
+          });
+        }
+      }
+      return updatedCount;
+    });
+  }
+
+  Future<int> setTransactionWorthIt(int id, {required bool isWorthIt}) {
     final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
     return query.write(
-      TransactionsCompanion(
-        title: Value(title),
-        amount: Value(amount),
-        type: Value(type),
-        categoryId: Value(categoryId),
-        occurredAt: Value(occurredAt),
-        note: Value(note),
-      ),
+      TransactionsCompanion(isWorthIt: Value(isWorthIt)),
+    );
+  }
+
+  Future<int> setPostPurchaseRating(int id, {required String rating}) {
+    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
+    return query.write(
+      TransactionsCompanion(postPurchaseRating: Value(rating)),
     );
   }
 
   Future<int> deleteTransaction(int id) {
+    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
+    return query.write(
+      TransactionsCompanion(deletedAt: Value(DateTime.now().toUtc())),
+    );
+  }
+
+  Future<int> restoreTransaction(int id) {
+    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
+    return query.write(
+      const TransactionsCompanion(deletedAt: Value(null)),
+    );
+  }
+
+  Future<int> permanentlyDeleteTransaction(int id) {
     final query = _db.delete(_db.transactions)..where((t) => t.id.equals(id));
     return query.go();
+  }
+
+  Future<int> purgeExpiredTrash({int retentionDays = 30}) {
+    final cutoff =
+        DateTime.now().toUtc().subtract(Duration(days: retentionDays));
+    final query = _db.delete(_db.transactions)
+      ..where(
+        (t) => t.deletedAt.isNotNull() & t.deletedAt.isSmallerOrEqualValue(cutoff),
+      );
+    return query.go();
+  }
+
+  Future<List<TransactionWithCategoryRow>> findRecentDuplicates({
+    required int amount,
+    required int categoryId,
+    required DateTime referenceTime,
+    int withinMinutes = 15,
+  }) async {
+    final window = Duration(minutes: withinMinutes);
+    final windowStart = referenceTime.subtract(window);
+    final windowEnd = referenceTime.add(window);
+    final query = _db.select(_db.transactions).join([
+      innerJoin(
+        _db.categories,
+        _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
+      innerJoin(
+        _db.cards,
+        _db.cards.id.equalsExp(_db.transactions.cardId),
+      ),
+    ])
+      ..where(
+        _db.transactions.deletedAt.isNull() &
+            _db.transactions.amount.equals(amount) &
+            _db.transactions.categoryId.equals(categoryId) &
+            _db.transactions.createdAt.isBiggerOrEqualValue(
+              DateTime.now().toUtc().subtract(window),
+            ) |
+            (_db.transactions.deletedAt.isNull() &
+                _db.transactions.amount.equals(amount) &
+                _db.transactions.categoryId.equals(categoryId) &
+                _db.transactions.occurredAt.isBiggerOrEqualValue(windowStart) &
+                _db.transactions.occurredAt.isSmallerOrEqualValue(windowEnd)),
+      )
+      ..orderBy([OrderingTerm.desc(_db.transactions.occurredAt)]);
+
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => TransactionWithCategoryRow(
+            transaction: row.readTable(_db.transactions),
+            category: row.readTable(_db.categories),
+            card: row.readTable(_db.cards),
+          ),
+        )
+        .toList();
+  }
+
+  /// Safely merges [sourceCategoryId] into [targetCategoryId] in one DB
+  /// transaction, moving transactions, splits, budgets, recurring rules, and
+  /// templates before deleting the source category.
+  Future<int> mergeCategories({
+    required int sourceCategoryId,
+    required int targetCategoryId,
+  }) {
+    return _db.transaction(() async {
+      final movedTx = await (_db.update(_db.transactions)
+            ..where((t) => t.categoryId.equals(sourceCategoryId)))
+          .write(TransactionsCompanion(categoryId: Value(targetCategoryId)));
+
+      await (_db.update(_db.transactionSplits)
+            ..where((s) => s.categoryId.equals(sourceCategoryId)))
+          .write(
+        TransactionSplitsCompanion(categoryId: Value(targetCategoryId)),
+      );
+
+      await (_db.update(_db.recurringTransactions)
+            ..where((r) => r.categoryId.equals(sourceCategoryId)))
+          .write(
+        RecurringTransactionsCompanion(categoryId: Value(targetCategoryId)),
+      );
+
+      await (_db.update(_db.transactionTemplates)
+            ..where((t) => t.categoryId.equals(sourceCategoryId)))
+          .write(
+        TransactionTemplatesCompanion(categoryId: Value(targetCategoryId)),
+      );
+
+      // Handle unique (categoryId, year, month) constraint on Budgets.
+      final sourceBudgets = await (_db.select(_db.budgets)
+            ..where((b) => b.categoryId.equals(sourceCategoryId)))
+          .get();
+      for (final sb in sourceBudgets) {
+        final targetBudget = await (_db.select(_db.budgets)
+              ..where(
+                (b) =>
+                    b.categoryId.equals(targetCategoryId) &
+                    b.year.equals(sb.year) &
+                    b.month.equals(sb.month),
+              ))
+            .getSingleOrNull();
+        if (targetBudget != null) {
+          await (_db.update(_db.budgets)
+                ..where((b) => b.id.equals(targetBudget.id)))
+              .write(
+            BudgetsCompanion(
+              limitAmount: Value(targetBudget.limitAmount + sb.limitAmount),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
+          await (_db.delete(_db.budgets)..where((b) => b.id.equals(sb.id)))
+              .go();
+        } else {
+          await (_db.update(_db.budgets)..where((b) => b.id.equals(sb.id)))
+              .write(
+            BudgetsCompanion(
+              categoryId: Value(targetCategoryId),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
+        }
+      }
+
+      await (_db.delete(_db.categories)
+            ..where((c) => c.id.equals(sourceCategoryId)))
+          .go();
+
+      return movedTx;
+    });
   }
 }
