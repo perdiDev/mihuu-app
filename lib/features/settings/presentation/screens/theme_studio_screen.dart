@@ -141,52 +141,355 @@ class _FontFamilySelector extends StatelessWidget {
   final MihuuFontFamily selectedFont;
   final ValueChanged<MihuuFontFamily> onSelect;
 
+  void _openFontDrawer(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _FontPickerSheet(
+        initialFont: selectedFont,
+        onSelect: onSelect,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
-    return MihuuSurfaceCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Font Aplikasi',
-            style: textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
+    return GestureDetector(
+      onTap: () => _openFontDrawer(context),
+      child: MihuuSurfaceCard(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colorScheme.primaryContainer,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'Aa',
+                style: TextStyle(
+                  fontFamily: selectedFont.familyName,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: colorScheme.primary,
+                ),
+              ),
             ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            'Semua font tersimpan offline di perangkat',
-            style: textTheme.bodySmall?.copyWith(
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Font Aplikasi',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${selectedFont.displayName} • ${MihuuFontFamily.values.length} pilihan',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontFamily: selectedFont.familyName,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(
+              LucideIcons.chevronRight,
+              size: 18,
               color: colorScheme.onSurfaceVariant,
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final font in MihuuFontFamily.values)
-                MihuuChip(
-                  label: font.displayName,
-                  icon: LucideIcons.type,
-                  selected: selectedFont == font,
-                  onTap: () => onSelect(font),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Text(
-            selectedFont.subtitle,
-            style: textTheme.labelSmall?.copyWith(
-              color: colorScheme.primary,
-              fontWeight: FontWeight.w600,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FontPickerSheet extends StatefulWidget {
+  const _FontPickerSheet({
+    required this.initialFont,
+    required this.onSelect,
+  });
+
+  final MihuuFontFamily initialFont;
+  final ValueChanged<MihuuFontFamily> onSelect;
+
+  @override
+  State<_FontPickerSheet> createState() => _FontPickerSheetState();
+}
+
+class _FontPickerSheetState extends State<_FontPickerSheet> {
+  late MihuuFontFamily _selectedFont;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedFont = widget.initialFont;
+  }
+
+  void _handleSelect(MihuuFontFamily font) {
+    if (_selectedFont == font) return;
+    setState(() => _selectedFont = font);
+    widget.onSelect(font);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final maxHeight = MediaQuery.of(context).size.height * 0.8;
+
+    return Container(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      decoration: BoxDecoration(
+        color: colorScheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 10),
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: colorScheme.outlineVariant,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pilih Font Aplikasi',
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Semua font tersimpan offline di perangkat',
+                          style: textTheme.bodySmall?.copyWith(
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        'Selesai',
+                        style: textTheme.labelLarge?.copyWith(
+                          color: colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: colorScheme.surfaceContainerHighest.withValues(
+                    alpha: 0.45,
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: colorScheme.outlineVariant.withValues(alpha: 0.6),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pratinjau: ${_selectedFont.displayName}',
+                      style: textTheme.labelSmall?.copyWith(
+                        color: colorScheme.primary,
+                        fontWeight: FontWeight.w700,
+                        fontFamily: _selectedFont.familyName,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Saldo Bulan Ini',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: colorScheme.onSurfaceVariant,
+                        fontFamily: _selectedFont.familyName,
+                      ),
+                    ),
+                    Text(
+                      'Rp 2.450.000',
+                      style: textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        fontFamily: _selectedFont.familyName,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Kopi susu • Catatan keuangan harian Mihuu',
+                      style: textTheme.bodySmall?.copyWith(
+                        fontFamily: _selectedFont.familyName,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Divider(
+              height: 1,
+              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
+            ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                itemCount: MihuuFontFamily.values.length,
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
+                itemBuilder: (context, index) {
+                  final font = MihuuFontFamily.values[index];
+                  final selected = _selectedFont == font;
+                  return _FontOptionTile(
+                    font: font,
+                    selected: selected,
+                    onTap: () => _handleSelect(font),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FontOptionTile extends StatelessWidget {
+  const _FontOptionTile({
+    required this.font,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final MihuuFontFamily font;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final bgColor = selected
+        ? colorScheme.primaryContainer.withValues(alpha: 0.65)
+        : colorScheme.surfaceContainerHighest.withValues(alpha: 0.35);
+    final borderColor = selected
+        ? colorScheme.primary
+        : colorScheme.outlineVariant.withValues(alpha: 0.6);
+
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: borderColor,
+            width: selected ? 1.5 : 1,
           ),
-        ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: selected
+                    ? colorScheme.primary.withValues(alpha: 0.14)
+                    : colorScheme.surface,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                'Aa',
+                style: TextStyle(
+                  fontFamily: font.familyName,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: selected
+                      ? colorScheme.primary
+                      : colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    font.displayName,
+                    style: TextStyle(
+                      fontFamily: font.familyName,
+                      fontSize: 14,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: colorScheme.onSurface,
+                    ),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    font.subtitle,
+                    style: TextStyle(
+                      fontFamily: font.familyName,
+                      fontSize: 12,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            if (selected)
+              Icon(
+                LucideIcons.circleCheck,
+                size: 20,
+                color: colorScheme.primary,
+              ),
+          ],
+        ),
       ),
     );
   }
