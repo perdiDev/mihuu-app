@@ -2,12 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/reconcile_calculation.dart';
@@ -32,6 +34,9 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final cardsAsync = ref.watch(cardBalanceSummariesProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -39,21 +44,29 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
     return MihuuThemedScaffold(
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Cek Selisih Saldo',
-            subtitle: 'Cocokkan catatan dengan uang asli di dompet',
+          MihuuHeader(
+            title: isEn ? 'Balance Reconciliation' : 'Cek Selisih Saldo',
+            subtitle: isEn
+                ? 'Match records with the actual cash in your wallet'
+                : 'Cocokkan catatan dengan uang asli di dompet',
             showBack: true,
           ),
           Expanded(
             child: cardsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat daftar dompet.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn ? 'Failed to load wallets.' : 'Gagal memuat daftar dompet.',
+                ),
               ),
               data: (balances) {
                 if (balances.isEmpty) {
-                  return const Center(
-                    child: Text('Tambahkan dompet atau kartu dulu ya.'),
+                  return Center(
+                    child: Text(
+                      isEn
+                          ? 'Add a wallet or card first.'
+                          : 'Tambahkan dompet atau kartu dulu ya.',
+                    ),
                   );
                 }
 
@@ -76,7 +89,9 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
                   children: [
                     Text(
-                      'Pilih Dompet / Rekening',
+                      isEn
+                          ? 'Select Wallet / Account'
+                          : 'Pilih Dompet / Rekening',
                       style: theme.textTheme.labelMedium?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: theme.colorScheme.onSurfaceVariant,
@@ -103,7 +118,9 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Saldo di catatan (${selected.card.name})',
+                            isEn
+                                ? 'Recorded balance (${selected.card.name})'
+                                : 'Saldo di catatan (${selected.card.name})',
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -122,8 +139,10 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                     const SizedBox(height: 14),
                     MihuuTextField(
                       controller: _actualCtrl,
-                      label: 'Nominal uang asli saat ini (Rp)',
-                      hint: 'Mis. 250000',
+                      label: isEn
+                          ? 'Actual balance right now (Rp)'
+                          : 'Nominal uang asli saat ini (Rp)',
+                      hint: isEn ? 'e.g. 250000' : 'Mis. 250000',
                       textCapitalization: TextCapitalization.none,
                       onChanged: (_) => setState(() {}),
                     ),
@@ -152,10 +171,16 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                                 const SizedBox(width: 8),
                                 Text(
                                   calc.isBalanced
-                                      ? 'Saldo sudah cocok!'
+                                      ? (isEn
+                                          ? 'Balance matches!'
+                                          : 'Saldo sudah cocok!')
                                       : calc.isSurplus
-                                          ? 'Ada lebih ${CurrencyFormatter.format(calc.absoluteDifference)}'
-                                          : 'Ada selisih kurang ${CurrencyFormatter.format(calc.absoluteDifference)}',
+                                          ? (isEn
+                                              ? 'Surplus of ${CurrencyFormatter.format(calc.absoluteDifference)}'
+                                              : 'Ada lebih ${CurrencyFormatter.format(calc.absoluteDifference)}')
+                                          : (isEn
+                                              ? 'Shortage of ${CurrencyFormatter.format(calc.absoluteDifference)}'
+                                              : 'Ada selisih kurang ${CurrencyFormatter.format(calc.absoluteDifference)}'),
                                   style: theme.textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -165,10 +190,16 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                             const SizedBox(height: 6),
                             Text(
                               calc.isBalanced
-                                  ? 'Catatan keuanganmu sama persis dengan uang asli.'
+                                  ? (isEn
+                                      ? 'Your records match your actual cash exactly.'
+                                      : 'Catatan keuanganmu sama persis dengan uang asli.')
                                   : calc.isSurplus
-                                      ? 'Catat selisih ini sebagai pemasukan penyesuaian agar saldo akurat.'
-                                      : 'Catat selisih ini sebagai pengeluaran lupa catat agar saldo akurat.',
+                                      ? (isEn
+                                          ? 'Log this difference as adjustment income to keep your balance accurate.'
+                                          : 'Catat selisih ini sebagai pemasukan penyesuaian agar saldo akurat.')
+                                      : (isEn
+                                          ? 'Log this difference as an unrecorded expense to keep your balance accurate.'
+                                          : 'Catat selisih ini sebagai pengeluaran lupa catat agar saldo akurat.'),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: theme.colorScheme.onSurfaceVariant,
                               ),
@@ -177,8 +208,10 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                               const SizedBox(height: 14),
                               MihuuButton(
                                 label: _isSaving
-                                    ? 'Menyimpan...'
-                                    : 'Catat sebagai Lupa Catat / Penyesuaian',
+                                    ? (isEn ? 'Saving...' : 'Menyimpan...')
+                                    : (isEn
+                                        ? 'Record Adjustment'
+                                        : 'Catat sebagai Lupa Catat / Penyesuaian'),
                                 icon: LucideIcons.check,
                                 expand: true,
                                 onPressed: _isSaving
@@ -187,6 +220,7 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                                           context: context,
                                           cardId: selected.card.id,
                                           calc: calc,
+                                          isEn: isEn,
                                         ),
                               ),
                             ],
@@ -208,6 +242,7 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
     required BuildContext context,
     required int cardId,
     required ReconcileCalculation calc,
+    required bool isEn,
   }) async {
     setState(() => _isSaving = true);
     try {
@@ -219,27 +254,42 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
           .first;
       final categoryId = categories.isNotEmpty
           ? categories.last.id
-          : throw StateError('Kategori penyesuaian tidak ditemukan.');
+          : throw StateError(
+              isEn
+                  ? 'Adjustment category not found.'
+                  : 'Kategori penyesuaian tidak ditemukan.',
+            );
 
       await ref.read(transactionRepositoryProvider).saveTransaction(
-            title: isIncome ? 'Penyesuaian Saldo (+)' : 'Lupa Catat / Selisih',
+            title: isIncome
+                ? (isEn ? 'Balance Adjustment (+)' : 'Penyesuaian Saldo (+)')
+                : (isEn ? 'Unrecorded / Difference' : 'Lupa Catat / Selisih'),
             amount: calc.absoluteDifference,
             type: kind,
             categoryId: categoryId,
             cardId: cardId,
             occurredAt: DateTime.now().toUtc(),
-            note:
-                'Penyesuaian cepat: catatan ${CurrencyFormatter.format(calc.recordedBalance)} → asli ${CurrencyFormatter.format(calc.actualBalance)}',
+            note: isEn
+                ? 'Quick reconcile: recorded ${CurrencyFormatter.format(calc.recordedBalance)} → actual ${CurrencyFormatter.format(calc.actualBalance)}'
+                : 'Penyesuaian cepat: catatan ${CurrencyFormatter.format(calc.recordedBalance)} → asli ${CurrencyFormatter.format(calc.actualBalance)}',
             tag: 'rekonsiliasi',
           );
 
       if (!context.mounted) return;
       _actualCtrl.clear();
-      showMihuuToast(context, 'Saldo berhasil disesuaikan!');
+      showMihuuToast(
+        context,
+        isEn ? 'Balance adjusted!' : 'Saldo berhasil disesuaikan!',
+      );
       setState(() {});
     } on Exception catch (e) {
       if (context.mounted) {
-        showMihuuToast(context, 'Gagal menyesuaikan saldo: $e');
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to adjust balance: $e'
+              : 'Gagal menyesuaikan saldo: $e',
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
