@@ -47,6 +47,8 @@ class UserProfileState {
     this.dismissedCoachMarks = const [],
     this.amountDisplayStyle = AmountDisplayStyle.full,
     this.bottomNavItemIds = BottomNavConfig.defaultIds,
+    this.weekStartsOnMonday = true,
+    this.outdoorContrastMode = false,
   });
 
   final String nickname;
@@ -87,6 +89,8 @@ class UserProfileState {
   final List<String> dismissedCoachMarks;
   final AmountDisplayStyle amountDisplayStyle;
   final List<String> bottomNavItemIds;
+  final bool weekStartsOnMonday;
+  final bool outdoorContrastMode;
 
   DateTime? get specialDayDate =>
       specialDayDateIso == null ? null : DateTime.tryParse(specialDayDateIso!);
@@ -141,6 +145,8 @@ class UserProfileState {
     List<String>? dismissedCoachMarks,
     AmountDisplayStyle? amountDisplayStyle,
     List<String>? bottomNavItemIds,
+    bool? weekStartsOnMonday,
+    bool? outdoorContrastMode,
   }) {
     return UserProfileState(
       nickname: nickname ?? this.nickname,
@@ -190,6 +196,8 @@ class UserProfileState {
       dismissedCoachMarks: dismissedCoachMarks ?? this.dismissedCoachMarks,
       amountDisplayStyle: amountDisplayStyle ?? this.amountDisplayStyle,
       bottomNavItemIds: bottomNavItemIds ?? this.bottomNavItemIds,
+      weekStartsOnMonday: weekStartsOnMonday ?? this.weekStartsOnMonday,
+      outdoorContrastMode: outdoorContrastMode ?? this.outdoorContrastMode,
     );
   }
 
@@ -262,6 +270,8 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
   static const _kDismissedCoachMarks = 'mihuu_dismissed_coach_marks';
   static const _kAmountDisplayStyle = 'mihuu_amount_display_style';
   static const _kBottomNavItemIds = 'mihuu_bottom_nav_item_ids';
+  static const _kWeekStartsOnMonday = 'mihuu_week_starts_on_monday';
+  static const _kOutdoorContrastMode = 'mihuu_outdoor_contrast_mode';
 
   @override
   UserProfileState build() {
@@ -327,6 +337,8 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
       bottomNavItemIds: storedNavIds == null
           ? BottomNavConfig.defaultIds
           : BottomNavConfig.normalizeIds(storedNavIds),
+      weekStartsOnMonday: prefs.getBool(_kWeekStartsOnMonday) ?? true,
+      outdoorContrastMode: prefs.getBool(_kOutdoorContrastMode) ?? false,
     );
   }
 
@@ -644,6 +656,18 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.remove(_kBottomNavItemIds);
     state = state.copyWith(bottomNavItemIds: BottomNavConfig.defaultIds);
+  }
+
+  Future<void> setWeekStartsOnMonday(bool startsOnMonday) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kWeekStartsOnMonday, startsOnMonday);
+    state = state.copyWith(weekStartsOnMonday: startsOnMonday);
+  }
+
+  Future<void> setOutdoorContrastMode(bool enabled) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kOutdoorContrastMode, enabled);
+    state = state.copyWith(outdoorContrastMode: enabled);
   }
 }
 

@@ -172,11 +172,19 @@ class _FontFamilySelector extends StatelessWidget {
               for (final font in MihuuFontFamily.values)
                 MihuuChip(
                   label: font.displayName,
-                  icon: LucideIcons.slidersHorizontal,
+                  icon: LucideIcons.type,
                   selected: selectedFont == font,
                   onTap: () => onSelect(font),
                 ),
             ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            selectedFont.subtitle,
+            style: textTheme.labelSmall?.copyWith(
+              color: colorScheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ],
       ),

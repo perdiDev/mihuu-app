@@ -112,6 +112,56 @@ class SettingsScreen extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(
+                    LucideIcons.calendarDays,
+                    color: colorScheme.primary,
+                    size: 19,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Hari Awal Minggu',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        profile.weekStartsOnMonday
+                            ? 'Kalender & rapor mulai Senin'
+                            : 'Kalender & rapor mulai Minggu',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                MihuuChip(
+                  label: profile.weekStartsOnMonday ? 'Senin' : 'Minggu',
+                  selected: profile.weekStartsOnMonday,
+                  onTap: () => ref
+                      .read(userProfileProvider.notifier)
+                      .setWeekStartsOnMonday(!profile.weekStartsOnMonday),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          MihuuSurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colorScheme.primary.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
                     LucideIcons.flaskConical,
                     color: colorScheme.primary,
                     size: 19,
@@ -177,6 +227,13 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Contekan Gestur',
             subtitle: 'Daftar pintasan cepat: tahan +, swipe, goyang HP & elus kucing',
             onTap: () => context.push('/pengaturan/gestur'),
+          ),
+          const SizedBox(height: 8),
+          _SettingsActionTile(
+            icon: LucideIcons.tags,
+            title: 'Kelola Kategori',
+            subtitle: 'Tambah, ubah ikon, warna, dan deskripsi kategori',
+            onTap: () => context.push('/kategori'),
           ),
           const SizedBox(height: 8),
           _SettingsActionTile(
@@ -786,6 +843,48 @@ class SettingsScreen extends ConsumerWidget {
                   onTap: () => ref
                       .read(userProfileProvider.notifier)
                       .setReduceMotion(reduceMotion: !profile.reduceMotion),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          MihuuSurfaceCard(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  LucideIcons.sun,
+                  size: 18,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Mode Kontras Luar Ruangan',
+                        style: textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        profile.outdoorContrastMode
+                            ? 'Aktif — pola arsiran pada grafik & progress bar'
+                            : 'Normal — tampilan lembut standar',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                MihuuChip(
+                  label: profile.outdoorContrastMode ? 'Aktif' : 'Mati',
+                  selected: profile.outdoorContrastMode,
+                  onTap: () => ref
+                      .read(userProfileProvider.notifier)
+                      .setOutdoorContrastMode(!profile.outdoorContrastMode),
                 ),
               ],
             ),
