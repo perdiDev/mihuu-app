@@ -330,64 +330,55 @@ class _AnalyticsMonthBar extends StatelessWidget {
     final ds = MihuuDesignSystem.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: ds.cardBorder.withValues(alpha: 0.72),
-              width: ds.borderWidth,
-            ),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        decoration: BoxDecoration(
+          color: ds.cardBackground,
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: ds.cardBorder.withValues(alpha: 0.72),
+            width: ds.borderWidth,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MihuuIconButton(
-                tooltip: 'Bulan sebelumnya',
-                icon: LucideIcons.chevronLeft,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onPrevious,
-              ),
-              MihuuPressable(
+        ),
+        child: Row(
+          children: [
+            MihuuIconButton(
+              tooltip: 'Bulan sebelumnya',
+              icon: LucideIcons.chevronLeft,
+              size: 34,
+              iconSize: 20,
+              bordered: false,
+              backgroundColor: Colors.transparent,
+              onPressed: onPrevious,
+            ),
+            Expanded(
+              child: MihuuPressable(
                 onTap: onTapLabel,
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
               ),
-              MihuuIconButton(
-                tooltip: 'Bulan berikutnya',
-                icon: LucideIcons.chevronRight,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onNext,
-              ),
-            ],
-          ),
+            ),
+            MihuuIconButton(
+              tooltip: 'Bulan berikutnya',
+              icon: LucideIcons.chevronRight,
+              size: 34,
+              iconSize: 20,
+              bordered: false,
+              backgroundColor: Colors.transparent,
+              onPressed: onNext,
+            ),
+          ],
         ),
       ),
     );

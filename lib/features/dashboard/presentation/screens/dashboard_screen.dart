@@ -36,12 +36,14 @@ import '../../../subscriptions/presentation/providers/subscriptions_providers.da
 import '../../../templates/presentation/widgets/dashboard_templates_strip.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
+import '../../../transactions/domain/entities/transaction_filter.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/screens/transactions_history_screen.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 import '../../../weekly_report/domain/weekly_report_calculator.dart';
 import '../../domain/entities/dashboard_module_config.dart';
+import '../../domain/entities/monthly_wrapped_data.dart';
 import '../providers/dashboard_providers.dart';
 import '../widgets/cashflow_runway_card.dart';
 import '../widgets/command_palette_sheet.dart';
@@ -503,6 +505,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           color: theme.colorScheme.primary,
                           onPressed: () => context.push('/berulang'),
                         ),
+                        const SizedBox(width: 8),
+                        MihuuIconButton(
+                          icon: LucideIcons.search,
+                          tooltip: 'Pencarian Universal',
+                          size: 38,
+                          iconSize: 18,
+                          color: theme.colorScheme.primary,
+                          onPressed: _openCommandPalette,
+                        ),
                       ],
                     ),
                   ),
@@ -530,6 +541,30 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                         } else {
                           ref.read(historyFilterProvider.notifier).clear();
                         }
+                        pushMihuuContainerTransform<void>(
+                          cardCtx,
+                          builder: (_) => const TransactionsHistoryScreen(),
+                        );
+                      },
+                      onTapIncome: () {
+                        ref.read(historyFilterProvider.notifier).setFilter(
+                              TransactionFilter(
+                                cardId: activeCardId,
+                                type: TransactionKind.income,
+                              ),
+                            );
+                        pushMihuuContainerTransform<void>(
+                          cardCtx,
+                          builder: (_) => const TransactionsHistoryScreen(),
+                        );
+                      },
+                      onTapExpense: () {
+                        ref.read(historyFilterProvider.notifier).setFilter(
+                              TransactionFilter(
+                                cardId: activeCardId,
+                                type: TransactionKind.expense,
+                              ),
+                            );
                         pushMihuuContainerTransform<void>(
                           cardCtx,
                           builder: (_) => const TransactionsHistoryScreen(),
@@ -687,22 +722,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 MihuuHeader(
                   title: profile.greetingFor(now),
                   subtitle: isZen
-                      ? 'Mode Tenang aktif • Fokus pada saldo & catatan'
+                      ? 'Mode Tenang aktif'
                       : profile.subGreetingFor(now),
+                  titleFontSize: 18,
+                  subtitleFontSize: 11.5,
                   padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
                   leading: const MihuuCatMascotButton(),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      MihuuIconButton(
-                        icon: LucideIcons.search,
-                        tooltip: 'Pencarian Universal',
-                        size: 38,
-                        iconSize: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        onPressed: _openCommandPalette,
-                      ),
-                      const SizedBox(width: 6),
                       MihuuIconButton(
                         icon: LucideIcons.layoutGrid,
                         tooltip: 'Semua Fitur & Alat',
@@ -782,7 +810,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     ),
                   ),
                 if (!isZen) const SpecialDateBanner(),
-                if (!isZen && WeeklyReportCalculator.isSundayEvening(now))
+                if (!isZen &&
+                    WeeklyReportCalculator.shouldShowBanner(
+                      now,
+                      weekStartsOnMonday: ref.watch(
+                        userProfileProvider.select((s) => s.weekStartsOnMonday),
+                      ),
+                    ))
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
                     child: MihuuPressable(
@@ -803,6 +837,56 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             Expanded(
                               child: Text(
                                 'Rapor Mingguan sudah siap! Lihat stempel kucing Mihuu minggu ini.',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              LucideIcons.chevronRight,
+                              size: 16,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                if (!isZen &&
+                    shouldShowMonthlyWrappedBanner(
+                      now,
+                      transactionCount: ref
+                              .watch(
+                                monthlyTransactionsProvider(
+                                  year: now.year,
+                                  month: now.month,
+                                ),
+                              )
+                              .asData
+                              ?.value
+                              .length ??
+                          0,
+                    ))
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+                    child: MihuuPressable(
+                      onTap: () => context.push('/wrapped'),
+                      child: MihuuSurfaceCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 11,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              LucideIcons.sparkles,
+                              size: 18,
+                              color: theme.colorScheme.primary,
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Mihuu Wrapped sudah siap! Lihat rekap keuanganmu.',
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   fontWeight: FontWeight.w700,
                                 ),

@@ -134,13 +134,20 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                color: const Color(0xFFFDF1E8),
                 borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: theme.colorScheme.primary.withValues(alpha: 0.22),
+                  width: 1.2,
+                ),
               ),
-              child: Icon(
-                LucideIcons.cat,
-                size: 21,
-                color: theme.colorScheme.primary,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.asset(
+                  'assets/images/app_icon.jpg',
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.medium,
+                ),
               ),
             ),
           ),

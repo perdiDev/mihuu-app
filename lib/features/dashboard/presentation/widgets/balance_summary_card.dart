@@ -21,6 +21,8 @@ class BalanceSummaryCard extends ConsumerWidget {
     this.badgeIcon,
     this.accentColor,
     this.enableTiltSheen = true,
+    this.onTapIncome,
+    this.onTapExpense,
   });
 
   final String monthLabel;
@@ -31,6 +33,8 @@ class BalanceSummaryCard extends ConsumerWidget {
   final IconData? badgeIcon;
   final Color? accentColor;
   final bool enableTiltSheen;
+  final VoidCallback? onTapIncome;
+  final VoidCallback? onTapExpense;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -157,15 +161,29 @@ class BalanceSummaryCard extends ConsumerWidget {
           Row(
             children: [
               Expanded(
-                child: _FlowStat(
-                  label: 'Pemasukan',
-                  amount: totalIncome,
-                  isIncome: true,
-                  hidden: isHidden,
-                  reduceMotion: reduceMotion,
-                  accentColor: ds.incomeColor,
-                  icon: LucideIcons.arrowDownLeft,
-                ),
+                child: onTapIncome != null
+                    ? MihuuPressable(
+                        pressedScale: 0.96,
+                        onTap: onTapIncome,
+                        child: _FlowStat(
+                          label: 'Pemasukan',
+                          amount: totalIncome,
+                          isIncome: true,
+                          hidden: isHidden,
+                          reduceMotion: reduceMotion,
+                          accentColor: ds.incomeColor,
+                          icon: LucideIcons.arrowDownLeft,
+                        ),
+                      )
+                    : _FlowStat(
+                        label: 'Pemasukan',
+                        amount: totalIncome,
+                        isIncome: true,
+                        hidden: isHidden,
+                        reduceMotion: reduceMotion,
+                        accentColor: ds.incomeColor,
+                        icon: LucideIcons.arrowDownLeft,
+                      ),
               ),
               Container(
                 width: 1,
@@ -174,15 +192,29 @@ class BalanceSummaryCard extends ConsumerWidget {
                 color: theme.colorScheme.onSurface.withValues(alpha: 0.08),
               ),
               Expanded(
-                child: _FlowStat(
-                  label: 'Pengeluaran',
-                  amount: totalExpense,
-                  isIncome: false,
-                  hidden: isHidden,
-                  reduceMotion: reduceMotion,
-                  accentColor: ds.expenseColor,
-                  icon: LucideIcons.arrowUpRight,
-                ),
+                child: onTapExpense != null
+                    ? MihuuPressable(
+                        pressedScale: 0.96,
+                        onTap: onTapExpense,
+                        child: _FlowStat(
+                          label: 'Pengeluaran',
+                          amount: totalExpense,
+                          isIncome: false,
+                          hidden: isHidden,
+                          reduceMotion: reduceMotion,
+                          accentColor: ds.expenseColor,
+                          icon: LucideIcons.arrowUpRight,
+                        ),
+                      )
+                    : _FlowStat(
+                        label: 'Pengeluaran',
+                        amount: totalExpense,
+                        isIncome: false,
+                        hidden: isHidden,
+                        reduceMotion: reduceMotion,
+                        accentColor: ds.expenseColor,
+                        icon: LucideIcons.arrowUpRight,
+                      ),
               ),
             ],
           ),

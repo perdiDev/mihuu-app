@@ -103,3 +103,16 @@ MonthlyWrappedData buildMonthlyWrapped({
     appreciationMessage: appreciation,
   );
 }
+
+/// Returns true during the seasonal Mihuu Wrapped banner window:
+/// days 1–3 of each month (if the month being recapped has >= 5 transactions)
+/// or late December (29–31) for the year-end recap.
+bool shouldShowMonthlyWrappedBanner(
+  DateTime now, {
+  required int transactionCount,
+}) {
+  if (transactionCount < 5) return false;
+  final isStartOfMonth = now.day >= 1 && now.day <= 3;
+  final isLateDecember = now.month == DateTime.december && now.day >= 29;
+  return isStartOfMonth || isLateDecember;
+}

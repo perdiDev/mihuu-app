@@ -36,6 +36,8 @@ class StackedBalanceCardDeck extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelectedIndexChanged,
     this.onTapCard,
+    this.onTapIncome,
+    this.onTapExpense,
     this.reduceMotion = false,
   });
 
@@ -43,6 +45,8 @@ class StackedBalanceCardDeck extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelectedIndexChanged;
   final VoidCallback? onTapCard;
+  final VoidCallback? onTapIncome;
+  final VoidCallback? onTapExpense;
   final bool reduceMotion;
 
   @override
@@ -232,6 +236,8 @@ class _StackedBalanceCardDeckState extends State<StackedBalanceCardDeck>
       badgeIcon: item.badgeIcon,
       accentColor: item.accentColor,
       enableTiltSheen: isFront && !widget.reduceMotion,
+      onTapIncome: interactive ? widget.onTapIncome : null,
+      onTapExpense: interactive ? widget.onTapExpense : null,
     );
 
     final wrapped = RepaintBoundary(child: card);
