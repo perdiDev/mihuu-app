@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/parsed_receipt.dart';
 import '../../domain/repositories/receipt_scanner_repository.dart';
 import '../providers/receipt_scanner_providers.dart';
@@ -45,6 +47,7 @@ class _ReceiptViewfinderScreenState
   }
 
   Future<void> _initCamera() async {
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     setState(() {
       _initializingCamera = true;
       _cameraError = null;
@@ -56,7 +59,9 @@ class _ReceiptViewfinderScreenState
         if (!mounted) return;
         setState(() {
           _initializingCamera = false;
-          _cameraError = 'Tidak ada kamera yang tersedia di perangkat ini.';
+          _cameraError = isEn
+              ? 'No camera available on this device.'
+              : 'Tidak ada kamera yang tersedia di perangkat ini.';
         });
         return;
       }
@@ -88,8 +93,9 @@ class _ReceiptViewfinderScreenState
       if (!mounted) return;
       setState(() {
         _initializingCamera = false;
-        _cameraError =
-            'Kamera gagal dimuat ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
+        _cameraError = isEn
+            ? 'Camera failed to load ($e). Make sure camera permission is enabled and try again.'
+            : 'Kamera gagal dimuat ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
       });
     }
   }
@@ -97,6 +103,7 @@ class _ReceiptViewfinderScreenState
   Future<void> _toggleFlash() async {
     final controller = _cameraController;
     if (controller == null || !controller.value.isInitialized) return;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
 
     HapticFeedback.selectionClick();
     final nextEnabled = !_flashEnabled;
@@ -108,12 +115,18 @@ class _ReceiptViewfinderScreenState
       setState(() => _flashEnabled = nextEnabled);
     } on Object {
       if (!mounted) return;
-      showMihuuToast(context, 'Senter tidak tersedia di perangkat ini.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Flashlight is not available on this device.'
+            : 'Senter tidak tersedia di perangkat ini.',
+      );
     }
   }
 
   Future<void> _startScan() async {
     final controller = _cameraController;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     if (_scanning || controller == null || !controller.value.isInitialized) {
       if (controller == null && !_initializingCamera) {
         await _initCamera();
@@ -142,8 +155,9 @@ class _ReceiptViewfinderScreenState
           parsed.items.isEmpty) {
         setState(() {
           _scanning = false;
-          _qualityWarning =
-              'Teks struk kurang terbaca — foto mungkin terlalu gelap atau buram. Coba nyalakan Senter lalu foto ulang ya.';
+          _qualityWarning = isEn
+              ? 'Receipt text is hard to read — the photo may be too dark or blurry. Try turning on the flashlight and retaking it.'
+              : 'Teks struk kurang terbaca — foto mungkin terlalu gelap atau buram. Coba nyalakan Senter lalu foto ulang ya.';
         });
         return;
       }
@@ -159,8 +173,9 @@ class _ReceiptViewfinderScreenState
       if (!mounted) return;
       setState(() {
         _scanning = false;
-        _qualityWarning =
-            'Gagal mengambil foto struk ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
+        _qualityWarning = isEn
+            ? 'Failed to capture receipt photo ($e). Make sure camera permission is enabled and try again.'
+            : 'Gagal mengambil foto struk ($e). Pastikan izin kamera aktif lalu coba lagi ya.';
       });
     }
   }
@@ -169,18 +184,23 @@ class _ReceiptViewfinderScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final bottomPadding = MediaQuery.viewPaddingOf(context).bottom + 20;
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Scan Struk',
-            subtitle: 'Posisikan kertas struk di dalam bingkai',
+            title: isEn ? 'Scan Receipt' : 'Scan Struk',
+            subtitle: isEn
+                ? 'Align the receipt paper inside the frame'
+                : 'Posisikan kertas struk di dalam bingkai',
             showBack: true,
             trailing: MihuuIconButton(
               icon: _flashEnabled ? LucideIcons.zap : LucideIcons.zapOff,
-              tooltip: _flashEnabled ? 'Matikan senter' : 'Nyalakan senter',
+              tooltip: _flashEnabled
+                  ? (isEn ? 'Turn off flash' : 'Matikan senter')
+                  : (isEn ? 'Turn on flash' : 'Nyalakan senter'),
               size: 40,
               iconSize: 18,
               color: _flashEnabled
@@ -260,9 +280,13 @@ class _ReceiptViewfinderScreenState
                                       const SizedBox(height: 12),
                                       Text(
                                         _scanning
-                                            ? 'Membaca teks struk...'
+                                            ? (isEn
+                                                  ? 'Reading receipt text...'
+                                                  : 'Membaca teks struk...')
                                             : _cameraError ??
-                                                'Menyiapkan kamera...',
+                                                (isEn
+                                                    ? 'Preparing camera...'
+                                                    : 'Menyiapkan kamera...'),
                                         textAlign: TextAlign.center,
                                         style:
                                             theme.textTheme.bodyMedium?.copyWith(
@@ -323,7 +347,9 @@ class _ReceiptViewfinderScreenState
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Tips: Ratakan lipatan kertas agar angka & total terbaca akurat offline.',
+                            isEn
+                                ? 'Flatten paper creases so amounts and totals read accurately offline.'
+                                : 'Ratakan lipatan kertas agar angka & total terbaca akurat offline.',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                               fontWeight: FontWeight.w600,
@@ -337,7 +363,9 @@ class _ReceiptViewfinderScreenState
                   Row(
                     children: [
                       MihuuButton(
-                        label: _flashEnabled ? 'Senter On' : 'Senter',
+                        label: _flashEnabled
+                            ? (isEn ? 'Flash On' : 'Senter On')
+                            : (isEn ? 'Flash' : 'Senter'),
                         icon: _flashEnabled
                             ? LucideIcons.zap
                             : LucideIcons.zapOff,
@@ -347,7 +375,11 @@ class _ReceiptViewfinderScreenState
                       const SizedBox(width: 10),
                       Expanded(
                         child: MihuuButton(
-                          label: _scanning ? 'Memproses...' : 'Ambil Foto Struk',
+                          label: _scanning
+                              ? (isEn ? 'Processing...' : 'Memproses...')
+                              : (isEn
+                                    ? 'Capture Receipt'
+                                    : 'Ambil Foto Struk'),
                           icon: LucideIcons.camera,
                           expand: true,
                           onPressed: _scanning ? null : _startScan,
@@ -357,7 +389,9 @@ class _ReceiptViewfinderScreenState
                   ),
                   const SizedBox(height: 10),
                   MihuuButton(
-                    label: 'Tinjau Banyak Struk (3–5 foto)',
+                    label: isEn
+                        ? 'Review Multiple Receipts (3–5 photos)'
+                        : 'Tinjau Banyak Struk (3–5 foto)',
                     icon: LucideIcons.layers,
                     variant: MihuuButtonVariant.ghost,
                     expand: true,

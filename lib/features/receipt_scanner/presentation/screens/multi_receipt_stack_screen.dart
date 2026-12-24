@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
@@ -14,6 +15,7 @@ import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/parsed_receipt.dart';
@@ -85,10 +87,11 @@ class _MultiReceiptStackScreenState
 
   Future<void> _pickReceipts() async {
     if (_loading) return;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     setState(() => _loading = true);
     try {
       final files = await FilePicker.pickFiles(
-        dialogTitle: 'Pilih 3–5 Foto Struk',
+        dialogTitle: isEn ? 'Pick 3–5 Receipt Photos' : 'Pilih 3–5 Foto Struk',
         type: FileType.image,
       );
       if (files.isEmpty) {
@@ -118,25 +121,29 @@ class _MultiReceiptStackScreenState
         try {
           parsed = await scanner.scanImageFile(localFile.path);
         } on Exception {
-          parsed = const ParsedReceipt(
+          parsed = ParsedReceipt(
             merchantName: null,
             totalAmount: null,
             occurredAt: null,
-            items: [],
+            items: const [],
             rawText: '',
-            confidenceNote: 'Teks belum terbaca jelas, silakan isi manual.',
+            confidenceNote: isEn
+                ? 'Text is not clear yet, please fill in manually.'
+                : 'Teks belum terbaca jelas, silakan isi manual.',
           );
         }
 
         final itemSummary = parsed.items.isEmpty
             ? ''
+            : isEn
+            ? 'Receipt scan (${parsed.items.length} items)'
             : 'Scan struk (${parsed.items.length} item)';
         parsedList.add(
           _QueuedReceipt(
             imagePath: localFile.path,
             title: (parsed.merchantName?.trim().isNotEmpty ?? false)
                 ? parsed.merchantName!.trim()
-                : 'Belanja Struk',
+                : (isEn ? 'Receipt Purchase' : 'Belanja Struk'),
             amount: parsed.totalAmount ?? 0,
             note: itemSummary,
             parsed: parsed,
@@ -158,12 +165,18 @@ class _MultiReceiptStackScreenState
     } on Exception {
       if (!mounted) return;
       setState(() => _loading = false);
-      showMihuuToast(context, 'Foto struk belum bisa dibuka. Coba lagi ya.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Receipt photo could not be opened. Try again.'
+            : 'Foto struk belum bisa dibuka. Coba lagi ya.',
+      );
     }
   }
 
   Future<void> _confirmCurrent(List<CategoryEntity> categories) async {
     if (_queue.isEmpty || _saving) return;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final current = _queue.first;
     final title = _titleCtrl.text.trim().isEmpty
         ? current.title
@@ -173,11 +186,21 @@ class _MultiReceiptStackScreenState
 
     if (amount <= 0) {
       HapticFeedback.heavyImpact();
-      showMihuuToast(context, 'Nominal struk harus lebih dari Rp0 ya.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Receipt amount must be greater than Rp0.'
+            : 'Nominal struk harus lebih dari Rp0 ya.',
+      );
       return;
     }
     if (categories.isEmpty) {
-      showMihuuToast(context, 'Belum ada kategori pengeluaran tersedia.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'No expense category available yet.'
+            : 'Belum ada kategori pengeluaran tersedia.',
+      );
       return;
     }
 
@@ -212,7 +235,12 @@ class _MultiReceiptStackScreenState
     } on Exception {
       if (!mounted) return;
       setState(() => _saving = false);
-      showMihuuToast(context, 'Gagal menyimpan struk ini. Coba lagi ya.');
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Failed to save this receipt. Try again.'
+            : 'Gagal menyimpan struk ini. Coba lagi ya.',
+      );
     }
   }
 
@@ -231,6 +259,7 @@ class _MultiReceiptStackScreenState
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final categories =
         ref.watch(categoriesByTypeProvider(TransactionKind.expense)).value ??
             const <CategoryEntity>[];
@@ -246,14 +275,18 @@ class _MultiReceiptStackScreenState
         body: Column(
           children: [
             MihuuHeader(
-              title: 'Antrean Struk',
+              title: isEn ? 'Receipt Queue' : 'Antrean Struk',
               subtitle: _queue.isEmpty
-                  ? 'Pilih hingga 5 struk untuk ditinjau cepat'
-                  : 'Struk ${_savedCount + _skippedCount + 1} dari $total',
+                  ? (isEn
+                        ? 'Pick up to 5 receipts for quick review'
+                        : 'Pilih hingga 5 struk untuk ditinjau cepat')
+                  : (isEn
+                        ? 'Receipt ${_savedCount + _skippedCount + 1} of $total'
+                        : 'Struk ${_savedCount + _skippedCount + 1} dari $total'),
               showBack: true,
               trailing: MihuuIconButton(
                 icon: LucideIcons.images,
-                tooltip: 'Pilih foto struk',
+                tooltip: isEn ? 'Pick receipt photos' : 'Pilih foto struk',
                 size: 40,
                 iconSize: 18,
                 onPressed: _loading ? null : _pickReceipts,
@@ -261,13 +294,17 @@ class _MultiReceiptStackScreenState
             ),
             Expanded(
               child: _loading
-                  ? const Center(
+                  ? Center(
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          MihuuLoader(),
-                          SizedBox(height: 14),
-                          Text('Membaca semua foto struk...'),
+                          const MihuuLoader(),
+                          const SizedBox(height: 14),
+                          Text(
+                            isEn
+                                ? 'Reading all receipt photos...'
+                                : 'Membaca semua foto struk...',
+                          ),
                         ],
                       ),
                     )
@@ -275,6 +312,7 @@ class _MultiReceiptStackScreenState
                       ? _EmptyQueueView(
                           savedCount: _savedCount,
                           skippedCount: _skippedCount,
+                          isEn: isEn,
                           onPick: _pickReceipts,
                         )
                       : SingleChildScrollView(
@@ -351,8 +389,11 @@ class _MultiReceiptStackScreenState
                                                   bottom: 10,
                                                 ),
                                                 child: Text(
-                                                  'Terdeteksi ${_queue.first.parsed.items.length} item · '
-                                                  '${CurrencyFormatter.format(_queue.first.amount)}',
+                                                  isEn
+                                                      ? 'Detected ${_queue.first.parsed.items.length} items · '
+                                                            '${CurrencyFormatter.format(_queue.first.amount)}'
+                                                      : 'Terdeteksi ${_queue.first.parsed.items.length} item · '
+                                                            '${CurrencyFormatter.format(_queue.first.amount)}',
                                                   style: theme
                                                       .textTheme.labelSmall
                                                       ?.copyWith(
@@ -363,14 +404,22 @@ class _MultiReceiptStackScreenState
                                               ),
                                             MihuuTextField(
                                               controller: _titleCtrl,
-                                              label: 'Merchant / Judul',
-                                              hint: 'Contoh: Indomaret',
+                                              label: isEn
+                                                  ? 'Merchant / Title'
+                                                  : 'Merchant / Judul',
+                                              hint: isEn
+                                                  ? 'e.g. Indomaret'
+                                                  : 'Contoh Indomaret',
                                             ),
                                             const SizedBox(height: 12),
                                             MihuuTextField(
                                               controller: _amountCtrl,
-                                              label: 'Total Nominal (Rupiah)',
-                                              hint: 'Contoh: 45.000',
+                                              label: isEn
+                                                  ? 'Total Amount (Rupiah)'
+                                                  : 'Total Nominal (Rupiah)',
+                                              hint: isEn
+                                                  ? 'e.g. 45.000'
+                                                  : 'Contoh 45.000',
                                               keyboardType: TextInputType.number,
                                               inputFormatters: const [
                                                 RupiahInputFormatter(),
@@ -407,7 +456,9 @@ class _MultiReceiptStackScreenState
                               ),
                               const SizedBox(height: 14),
                               Text(
-                                'Geser kanan untuk simpan · Geser kiri untuk lewati',
+                                isEn
+                                    ? 'Swipe right to save · Swipe left to skip'
+                                    : 'Geser kanan untuk simpan · Geser kiri untuk lewati',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant,
                                 ),
@@ -417,7 +468,7 @@ class _MultiReceiptStackScreenState
                                 children: [
                                   Expanded(
                                     child: MihuuButton(
-                                      label: 'Lewati',
+                                      label: isEn ? 'Skip' : 'Lewati',
                                       icon: LucideIcons.x,
                                       variant: MihuuButtonVariant.secondary,
                                       onPressed: _saving ? null : _skipCurrent,
@@ -427,8 +478,12 @@ class _MultiReceiptStackScreenState
                                   Expanded(
                                     child: MihuuButton(
                                       label: _saving
-                                          ? 'Menyimpan...'
-                                          : 'Simpan & Lanjut',
+                                          ? (isEn
+                                                ? 'Saving...'
+                                                : 'Menyimpan...')
+                                          : (isEn
+                                                ? 'Save & Next'
+                                                : 'Simpan & Lanjut'),
                                       icon: LucideIcons.check,
                                       onPressed: _saving
                                           ? null
@@ -452,11 +507,13 @@ class _EmptyQueueView extends StatelessWidget {
   const _EmptyQueueView({
     required this.savedCount,
     required this.skippedCount,
+    required this.isEn,
     required this.onPick,
   });
 
   final int savedCount;
   final int skippedCount;
+  final bool isEn;
   final VoidCallback onPick;
 
   @override
@@ -479,8 +536,12 @@ class _EmptyQueueView extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 finishedAny
-                    ? 'Semua struk selesai ditinjau!'
-                    : 'Tinjau banyak struk sekaligus',
+                    ? (isEn
+                          ? 'All receipts reviewed!'
+                          : 'Semua struk selesai ditinjau!')
+                    : (isEn
+                          ? 'Review multiple receipts at once'
+                          : 'Tinjau banyak struk sekaligus'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
@@ -489,8 +550,12 @@ class _EmptyQueueView extends StatelessWidget {
               const SizedBox(height: 8),
               Text(
                 finishedAny
-                    ? '$savedCount disimpan, $skippedCount dilewati. Keuangan makin rapi!'
-                    : 'Pilih 3–5 foto struk dari galeri lalu simpan satu per satu dengan kartu geser.',
+                    ? (isEn
+                          ? '$savedCount saved, $skippedCount skipped. Your finances look neater!'
+                          : '$savedCount disimpan, $skippedCount dilewati. Keuangan makin rapi!')
+                    : (isEn
+                          ? 'Pick 3–5 receipt photos from the gallery and save them one by one with swipe cards.'
+                          : 'Pilih 3–5 foto struk dari galeri lalu simpan satu per satu dengan kartu geser.'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
@@ -498,7 +563,9 @@ class _EmptyQueueView extends StatelessWidget {
               ),
               const SizedBox(height: 18),
               MihuuButton(
-                label: finishedAny ? 'Pilih Struk Lagi' : 'Pilih Foto Struk',
+                label: finishedAny
+                    ? (isEn ? 'Pick Receipts Again' : 'Pilih Struk Lagi')
+                    : (isEn ? 'Pick Receipt Photos' : 'Pilih Foto Struk'),
                 icon: LucideIcons.images,
                 expand: true,
                 onPressed: onPick,
