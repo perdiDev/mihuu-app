@@ -10,12 +10,17 @@ class MihuuThemedScaffold extends StatelessWidget {
     required this.body,
     this.floatingActionButton,
     this.bottomNavigationBar,
+    this.maxContentWidth = 600,
   });
 
   final PreferredSizeWidget? appBar;
   final Widget body;
   final Widget? floatingActionButton;
   final Widget? bottomNavigationBar;
+
+  /// Constrains main content width on large screens (tablets/foldables)
+  /// so cards and charts remain proportional and comfortable to read.
+  final double maxContentWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -40,7 +45,13 @@ class MihuuThemedScaffold extends StatelessWidget {
                 ),
               ),
             ),
-          body,
+          Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: maxContentWidth),
+              child: body,
+            ),
+          ),
         ],
       ),
     );

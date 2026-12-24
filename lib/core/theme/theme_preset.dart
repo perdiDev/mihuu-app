@@ -1,27 +1,33 @@
 enum MihuuFontFamily {
   plusJakartaSans(
-    displayName: 'Plus Jakarta Sans',
+    displayName: 'Modern Bersih',
+    subtitle: 'Plus Jakarta Sans — rapi & tegas',
     familyName: 'PlusJakartaSans',
   ),
-  inter(
-    displayName: 'Inter',
-    familyName: 'Inter',
-  ),
   dmSans(
-    displayName: 'DM Sans',
+    displayName: 'Rounded Imut',
+    subtitle: 'DM Sans — membulat & ramah',
     familyName: 'DMSans',
+  ),
+  inter(
+    displayName: 'Jurnal Hangat',
+    subtitle: 'Inter — nyaman dibaca panjang',
+    familyName: 'Inter',
   ),
   system(
     displayName: 'Sistem',
+    subtitle: 'Ikuti font bawaan perangkat',
     familyName: null,
   );
 
   const MihuuFontFamily({
     required this.displayName,
+    required this.subtitle,
     required this.familyName,
   });
 
   final String displayName;
+  final String subtitle;
   final String? familyName;
 
   static MihuuFontFamily fromName(String? value) {

@@ -760,6 +760,11 @@ class MihuuTheme {
       brightness: spec.brightness,
       colorScheme: colorScheme,
       scaffoldBackgroundColor: surfaceBg,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        },
+      ),
       splashFactory: NoSplash.splashFactory,
       splashColor: Colors.transparent,
       highlightColor: Colors.transparent,

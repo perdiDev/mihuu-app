@@ -1,29 +1,104 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../services/device_integration_service.dart';
 import '../mihuu_design_system.dart';
 import 'mihuu_decoration_painter.dart';
 import 'mihuu_surface_card.dart';
 
-class MihuuBalanceFrame extends StatelessWidget {
+class MihuuBalanceFrame extends ConsumerStatefulWidget {
   const MihuuBalanceFrame({
     super.key,
     required this.child,
     this.margin = const EdgeInsets.symmetric(horizontal: 16),
     this.padding = const EdgeInsets.all(20),
+    this.enableTiltSheen = true,
+    this.reduceMotion = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry margin;
   final EdgeInsetsGeometry padding;
+  final bool enableTiltSheen;
+  final bool reduceMotion;
+
+  @override
+  ConsumerState<MihuuBalanceFrame> createState() => _MihuuBalanceFrameState();
+}
+
+class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
+  static const _deviceService = DeviceIntegrationService();
+  StreamSubscription<Offset>? _tiltSub;
+  Offset _tilt = Offset.zero;
+  bool _powerSave = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _syncTiltSubscription();
+  }
+
+  @override
+  void didUpdateWidget(covariant MihuuBalanceFrame oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reduceMotion != widget.reduceMotion ||
+        oldWidget.enableTiltSheen != widget.enableTiltSheen) {
+      _syncTiltSubscription();
+    }
+  }
+
+  Future<void> _syncTiltSubscription() async {
+    await _tiltSub?.cancel();
+    _tiltSub = null;
+    if (!widget.enableTiltSheen || widget.reduceMotion) {
+      if (mounted && _tilt != Offset.zero) {
+        setState(() => _tilt = Offset.zero);
+      }
+      return;
+    }
+    final isPowerSave = await _deviceService.isPowerSaveMode();
+    if (!mounted) return;
+    _powerSave = isPowerSave;
+    if (isPowerSave) {
+      if (_tilt != Offset.zero) setState(() => _tilt = Offset.zero);
+      return;
+    }
+    _tiltSub = _deviceService.tiltStream.listen((offset) {
+      if (!mounted) return;
+      setState(() => _tilt = offset);
+    });
+  }
+
+  @override
+  void dispose() {
+    _tiltSub?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final ds = MihuuDesignSystem.of(context);
     final hasTopEarSpace = ds.heroDecoration == MihuuHeroDecoration.catEars;
     final hasDecoration = ds.heroDecoration != MihuuHeroDecoration.none;
+    final showSheen =
+        widget.enableTiltSheen && !widget.reduceMotion && !_powerSave;
+
+    final cardContent = MihuuSurfaceCard(
+      padding: widget.padding,
+      gradient: ds.heroGradientStart == ds.heroGradientEnd
+          ? null
+          : LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [ds.heroGradientStart, ds.heroGradientEnd],
+            ),
+      child: widget.child,
+    );
 
     return Padding(
-      padding: margin,
+      padding: widget.margin,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -31,17 +106,48 @@ class MihuuBalanceFrame extends StatelessWidget {
             padding: EdgeInsets.only(
               top: hasTopEarSpace ? 14 : (hasDecoration ? 6 : 0),
             ),
-            child: MihuuSurfaceCard(
-              padding: padding,
-              gradient: ds.heroGradientStart == ds.heroGradientEnd
-                  ? null
-                  : LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [ds.heroGradientStart, ds.heroGradientEnd],
-                    ),
-              child: child,
-            ),
+            child: showSheen
+                ? Stack(
+                    children: [
+                      cardContent,
+                      Positioned.fill(
+                        child: IgnorePointer(
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(ds.cardRadius),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 90),
+                              curve: Curves.easeOut,
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment(
+                                    -0.9 + (_tilt.dx * 0.7),
+                                    -1.0 + (_tilt.dy * 0.5),
+                                  ),
+                                  end: Alignment(
+                                    0.9 + (_tilt.dx * 0.7),
+                                    1.0 + (_tilt.dy * 0.5),
+                                  ),
+                                  colors: [
+                                    Colors.white.withValues(alpha: 0.0),
+                                    Colors.white.withValues(
+                                      alpha:
+                                          Theme.of(context).brightness ==
+                                                  Brightness.dark
+                                              ? 0.06
+                                              : 0.16,
+                                    ),
+                                    Colors.white.withValues(alpha: 0.0),
+                                  ],
+                                  stops: const [0.3, 0.5, 0.7],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : cardContent,
           ),
           if (hasDecoration)
             Positioned(
