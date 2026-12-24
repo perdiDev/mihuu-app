@@ -1,0 +1,258 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../domain/entities/budget_entity.dart';
+import '../providers/budget_providers.dart';
+import '../widgets/budget_category_card.dart';
+import '../widgets/budget_form_sheet.dart';
+import '../widgets/budget_summary_card.dart';
+
+class BudgetScreen extends ConsumerWidget {
+  const BudgetScreen({super.key});
+
+  static final _monthFormat = DateFormat('MMMM yyyy', 'id_ID');
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selectedMonth = ref.watch(selectedMonthProvider);
+    final summaryAsync = ref.watch(
+      monthlyBudgetSummaryProvider(
+        year: selectedMonth.year,
+        month: selectedMonth.month,
+      ),
+    );
+    final fabBottomOffset =
+        MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4;
+
+    return MihuuThemedScaffold(
+      floatingActionButton: Padding(
+        padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
+        child: MihuuFab(
+          icon: LucideIcons.plus,
+          tooltip: 'Atur Budget',
+          onPressed: () => showBudgetFormSheet(
+            context,
+            year: selectedMonth.year,
+            month: selectedMonth.month,
+          ),
+        ),
+      ),
+      body: Column(
+        children: [
+          const MihuuHeader(
+            title: 'Budget',
+            subtitle: 'Jaga pengeluaran tiap kategori tetap aman',
+          ),
+          _BudgetMonthBar(
+            label: _monthFormat.format(selectedMonth),
+            onPrevious: () =>
+                ref.read(selectedMonthProvider.notifier).previousMonth(),
+            onNext: () => ref.read(selectedMonthProvider.notifier).nextMonth(),
+          ),
+          Expanded(
+            child: summaryAsync.when(
+              loading: () => const Center(child: MihuuLoader()),
+              error: (_, _) => const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text(
+                    'Maaf, data budget belum bisa dimuat. Coba lagi nanti ya.',
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+              ),
+              data: (summary) {
+                if (summary.items.isEmpty) {
+                  return _BudgetEmptyState(
+                    onAdd: () => showBudgetFormSheet(
+                      context,
+                      year: selectedMonth.year,
+                      month: selectedMonth.month,
+                    ),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.only(top: 4, bottom: 180),
+                  itemCount: summary.items.length + 1,
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: BudgetSummaryCard(
+                          monthLabel: _monthFormat.format(selectedMonth),
+                          summary: summary,
+                        ),
+                      );
+                    }
+                    final item = summary.items[index - 1];
+                    return BudgetCategoryCard(
+                      item: item,
+                      onTap: () => showBudgetFormSheet(
+                        context,
+                        year: selectedMonth.year,
+                        month: selectedMonth.month,
+                        existing: item.budget,
+                      ),
+                      onDelete: () => _confirmDelete(context, ref, item.budget),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    BudgetEntity budget,
+  ) async {
+    final confirmed = await showMihuuConfirmDialog(
+      context,
+      title: 'Hapus budget?',
+      message: 'Batas budget untuk "${budget.category.name}" akan dihapus.',
+    );
+    if (!confirmed || !context.mounted) return;
+
+    final repo = ref.read(budgetRepositoryProvider);
+    await repo.deleteBudget(budget.id);
+
+    if (!context.mounted) return;
+    showMihuuToast(context, 'Budget "${budget.category.name}" dihapus.');
+  }
+}
+
+class _BudgetMonthBar extends StatelessWidget {
+  const _BudgetMonthBar({
+    required this.label,
+    required this.onPrevious,
+    required this.onNext,
+  });
+
+  final String label;
+  final VoidCallback onPrevious;
+  final VoidCallback onNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: BoxDecoration(
+            color: ds.cardBackground,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: ds.cardBorder.withValues(alpha: 0.72),
+              width: ds.borderWidth,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              MihuuIconButton(
+                tooltip: 'Bulan sebelumnya',
+                icon: LucideIcons.chevronLeft,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onPrevious,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Text(
+                  label,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              MihuuIconButton(
+                tooltip: 'Bulan berikutnya',
+                icon: LucideIcons.chevronRight,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onNext,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetEmptyState extends StatelessWidget {
+  const _BudgetEmptyState({required this.onAdd});
+
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: MihuuSurfaceCard(
+        margin: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.primary.withValues(alpha: 0.11),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                LucideIcons.chartPie,
+                size: 30,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Belum ada budget bulan ini',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Atur batas pengeluaran tiap kategori biar keuangan makin terkendali.',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 20),
+            MihuuButton(
+              label: 'Atur Budget Pertama',
+              icon: LucideIcons.plus,
+              variant: MihuuButtonVariant.soft,
+              height: 44,
+              onPressed: onAdd,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
