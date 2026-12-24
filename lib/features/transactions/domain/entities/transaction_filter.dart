@@ -1,27 +1,37 @@
 import 'category_entity.dart';
 import 'transaction_entity.dart';
 
+/// Sort order for transaction history lists.
+enum TransactionSort {
+  newest,
+  oldest,
+  highestAmount,
+  lowestAmount,
+}
+
 /// Pure Dart filter criteria for searching transaction history.
 class TransactionFilter {
   const TransactionFilter({
     this.query = '',
     this.type,
-    this.categoryId,
+    this.categoryIds = const {},
     this.cardId,
     this.startDate,
     this.endDate,
     this.minAmount,
     this.maxAmount,
+    this.sort = TransactionSort.newest,
   });
 
   final String query;
   final TransactionKind? type;
-  final int? categoryId;
+  final Set<int> categoryIds;
   final int? cardId;
   final DateTime? startDate;
   final DateTime? endDate;
   final int? minAmount;
   final int? maxAmount;
+  final TransactionSort sort;
 
   static const empty = TransactionFilter();
 
@@ -30,20 +40,22 @@ class TransactionFilter {
   bool get isEmpty =>
       query.trim().isEmpty &&
       type == null &&
-      categoryId == null &&
+      categoryIds.isEmpty &&
       cardId == null &&
       startDate == null &&
       endDate == null &&
       minAmount == null &&
-      maxAmount == null;
+      maxAmount == null &&
+      sort == TransactionSort.newest;
 
   int get activeFilterCount {
     var count = 0;
     if (type != null) count++;
-    if (categoryId != null) count++;
+    if (categoryIds.isNotEmpty) count++;
     if (cardId != null) count++;
     if (hasDateRange) count++;
     if (minAmount != null || maxAmount != null) count++;
+    if (sort != TransactionSort.newest) count++;
     return count;
   }
 
@@ -51,8 +63,8 @@ class TransactionFilter {
     String? query,
     TransactionKind? type,
     bool clearType = false,
-    int? categoryId,
-    bool clearCategoryId = false,
+    Set<int>? categoryIds,
+    bool clearCategoryIds = false,
     int? cardId,
     bool clearCardId = false,
     DateTime? startDate,
@@ -63,16 +75,20 @@ class TransactionFilter {
     bool clearMinAmount = false,
     int? maxAmount,
     bool clearMaxAmount = false,
+    TransactionSort? sort,
+    bool clearSort = false,
   }) {
     return TransactionFilter(
       query: query ?? this.query,
       type: clearType ? null : (type ?? this.type),
-      categoryId: clearCategoryId ? null : (categoryId ?? this.categoryId),
+      categoryIds:
+          clearCategoryIds ? const {} : (categoryIds ?? this.categoryIds),
       cardId: clearCardId ? null : (cardId ?? this.cardId),
       startDate: clearStartDate ? null : (startDate ?? this.startDate),
       endDate: clearEndDate ? null : (endDate ?? this.endDate),
       minAmount: clearMinAmount ? null : (minAmount ?? this.minAmount),
       maxAmount: clearMaxAmount ? null : (maxAmount ?? this.maxAmount),
+      sort: clearSort ? TransactionSort.newest : (sort ?? this.sort),
     );
   }
 
@@ -93,7 +109,9 @@ class TransactionFilter {
     }
 
     if (type != null && tx.type != type) return false;
-    if (categoryId != null && tx.categoryId != categoryId) return false;
+    if (categoryIds.isNotEmpty && !categoryIds.contains(tx.categoryId)) {
+      return false;
+    }
     if (cardId != null && tx.cardId != cardId) return false;
 
     final txLocalDay = DateTime(
@@ -122,6 +140,23 @@ class TransactionFilter {
 
   List<TransactionEntity> apply(List<TransactionEntity> transactions) {
     if (isEmpty) return transactions;
-    return transactions.where(matches).toList();
+    final result = transactions.where(matches).toList();
+    switch (sort) {
+      case TransactionSort.newest:
+        result.sort((a, b) => b.occurredAt.compareTo(a.occurredAt));
+      case TransactionSort.oldest:
+        result.sort((a, b) => a.occurredAt.compareTo(b.occurredAt));
+      case TransactionSort.highestAmount:
+        result.sort((a, b) {
+          final byAmount = b.amount.compareTo(a.amount);
+          return byAmount != 0 ? byAmount : b.occurredAt.compareTo(a.occurredAt);
+        });
+      case TransactionSort.lowestAmount:
+        result.sort((a, b) {
+          final byAmount = a.amount.compareTo(b.amount);
+          return byAmount != 0 ? byAmount : b.occurredAt.compareTo(a.occurredAt);
+        });
+    }
+    return result;
   }
 }

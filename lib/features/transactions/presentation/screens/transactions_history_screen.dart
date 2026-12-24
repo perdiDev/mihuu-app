@@ -49,6 +49,7 @@ class _TransactionsHistoryScreenState
   late final TextEditingController _searchController;
   late final ScrollController _scrollController;
   final Set<int> _selectedIds = <int>{};
+  bool _isSearchExpanded = false;
   bool get _isSelectionMode => _selectedIds.isNotEmpty;
 
   @override
@@ -57,6 +58,7 @@ class _TransactionsHistoryScreenState
     final savedFilter = ref.read(historyFilterProvider);
     final savedOffset =
         widget.isShellTab ? ref.read(historyScrollOffsetProvider) : 0.0;
+    _isSearchExpanded = savedFilter.query.isNotEmpty;
     _searchController = TextEditingController(text: savedFilter.query);
     _scrollController = ScrollController(initialScrollOffset: savedOffset);
     if (widget.isShellTab) {
@@ -195,6 +197,7 @@ class _TransactionsHistoryScreenState
     if (!mounted) return;
     final picked = await showModalBottomSheet<CategoryEntity>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         final ds = MihuuDesignSystem.of(sheetCtx);
@@ -293,6 +296,7 @@ class _TransactionsHistoryScreenState
     if (!mounted || cards.isEmpty) return;
     final picked = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
         final ds = MihuuDesignSystem.of(sheetCtx);
@@ -369,6 +373,7 @@ class _TransactionsHistoryScreenState
     final tagCtrl = TextEditingController();
     final tag = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (sheetCtx) {
@@ -446,6 +451,9 @@ class _TransactionsHistoryScreenState
 
   void _clearAllFilters() {
     _searchController.clear();
+    if (_isSearchExpanded) {
+      setState(() => _isSearchExpanded = false);
+    }
     ref.read(historyFilterProvider.notifier).clear();
   }
 
@@ -487,8 +495,8 @@ class _TransactionsHistoryScreenState
     final bottomSafeArea = MediaQuery.viewPaddingOf(context).bottom;
     final fabBottomOffset = widget.isShellTab
         ? MihuuBottomNav.visualHeight + bottomSafeArea + 4
-        : bottomSafeArea + 12;
-    final fabHiddenOffset = bottomSafeArea + 12;
+        : 0.0;
+    final fabHiddenOffset = 0.0;
     final now = DateTime.now();
     final isCurrentMonth =
         selectedMonth.year == now.year && selectedMonth.month == now.month;
@@ -612,27 +620,169 @@ class _TransactionsHistoryScreenState
               ),
             )
           else ...[
-            _MonthFilterBar(
-              label: _monthFormat.format(selectedMonth),
-              onTapLabel: () async {
-                final picked = await showMonthYearGridPicker(
-                  context,
-                  initialMonth: selectedMonth,
-                  monthsWithData: monthsWithData,
-                );
-                if (picked != null) {
-                  ref.read(selectedMonthProvider.notifier).setMonth(picked);
-                }
-              },
-              onPrevious: () {
-                HapticFeedback.selectionClick();
-                ref.read(selectedMonthProvider.notifier).previousMonth();
-              },
-              onNext: () {
-                HapticFeedback.selectionClick();
-                ref.read(selectedMonthProvider.notifier).nextMonth();
-              },
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _MonthFilterBar(
+                      label: _monthFormat.format(selectedMonth),
+                      onTapLabel: () async {
+                        final picked = await showMonthYearGridPicker(
+                          context,
+                          initialMonth: selectedMonth,
+                          monthsWithData: monthsWithData,
+                        );
+                        if (picked != null) {
+                          ref
+                              .read(selectedMonthProvider.notifier)
+                              .setMonth(picked);
+                        }
+                      },
+                      onPrevious: () {
+                        HapticFeedback.selectionClick();
+                        ref
+                            .read(selectedMonthProvider.notifier)
+                            .previousMonth();
+                      },
+                      onNext: () {
+                        HapticFeedback.selectionClick();
+                        ref.read(selectedMonthProvider.notifier).nextMonth();
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  MihuuIconButton(
+                    icon: _isSearchExpanded || activeFilter.query.isNotEmpty
+                        ? LucideIcons.x
+                        : LucideIcons.search,
+                    tooltip: 'Cari transaksi',
+                    size: 44,
+                    iconSize: 18,
+                    color: activeFilter.query.isNotEmpty
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurface,
+                    onPressed: () {
+                      setState(() {
+                        if (_isSearchExpanded) {
+                          _isSearchExpanded = false;
+                          if (_searchController.text.isNotEmpty) {
+                            _searchController.clear();
+                            ref
+                                .read(historyFilterProvider.notifier)
+                                .setQuery('');
+                          }
+                        } else {
+                          _isSearchExpanded = true;
+                        }
+                      });
+                    },
+                  ),
+                  const SizedBox(width: 8),
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      MihuuIconButton(
+                        icon: LucideIcons.slidersHorizontal,
+                        tooltip: 'Filter lanjutan',
+                        size: 44,
+                        iconSize: 18,
+                        color: activeFilter.activeFilterCount > 0
+                            ? theme.colorScheme.primary
+                            : theme.colorScheme.onSurface,
+                        onPressed: _openFilterSheet,
+                      ),
+                      if (activeFilter.activeFilterCount > 0)
+                        Positioned(
+                          top: -3,
+                          right: -3,
+                          child: Container(
+                            width: 18,
+                            height: 18,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                            child: Text(
+                              '${activeFilter.activeFilterCount}',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                fontSize: 10,
+                                color: ds.onPrimarySafe,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            if (_isSearchExpanded || activeFilter.query.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Container(
+                  height: 44,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
+                    color: ds.cardBackground,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: ds.cardBorder.withValues(alpha: 0.72),
+                      width: ds.borderWidth,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        LucideIcons.search,
+                        size: 17,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: _searchController,
+                          autofocus: _isSearchExpanded &&
+                              activeFilter.query.isEmpty,
+                          onChanged: (value) => ref
+                              .read(historyFilterProvider.notifier)
+                              .setQuery(value),
+                          style: theme.textTheme.bodyMedium,
+                          decoration: InputDecoration(
+                            hintText: 'Cari judul, catatan, tag...',
+                            hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant
+                                  .withValues(alpha: 0.65),
+                            ),
+                            isDense: true,
+                            filled: false,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                      ),
+                      if (activeFilter.query.isNotEmpty)
+                        MihuuPressable(
+                          onTap: () {
+                            _searchController.clear();
+                            ref
+                                .read(historyFilterProvider.notifier)
+                                .setQuery('');
+                          },
+                          child: Icon(
+                            LucideIcons.x,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             const GentleCoachMark(
               markKey: 'history_batch_and_swipe',
               icon: LucideIcons.listChecks,
@@ -641,116 +791,12 @@ class _TransactionsHistoryScreenState
               margin: EdgeInsets.fromLTRB(16, 0, 16, 8),
             ),
           ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Container(
-                    height: 44,
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: ds.cardBackground,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: ds.cardBorder.withValues(alpha: 0.72),
-                        width: ds.borderWidth,
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.search,
-                          size: 17,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (value) => ref
-                                .read(historyFilterProvider.notifier)
-                                .setQuery(value),
-                            style: theme.textTheme.bodyMedium,
-                            decoration: InputDecoration(
-                              hintText: 'Cari judul, catatan, tag...',
-                              hintStyle: theme.textTheme.bodyMedium?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant
-                                    .withValues(alpha: 0.65),
-                              ),
-                              isDense: true,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                        ),
-                        if (activeFilter.query.isNotEmpty)
-                          MihuuPressable(
-                            onTap: () {
-                              _searchController.clear();
-                              ref
-                                  .read(historyFilterProvider.notifier)
-                                  .setQuery('');
-                            },
-                            child: Icon(
-                              LucideIcons.x,
-                              size: 16,
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    MihuuIconButton(
-                      icon: LucideIcons.slidersHorizontal,
-                      tooltip: 'Filter lanjutan',
-                      size: 44,
-                      iconSize: 18,
-                      color: activeFilter.activeFilterCount > 0
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurface,
-                      onPressed: _openFilterSheet,
-                    ),
-                    if (activeFilter.activeFilterCount > 0)
-                      Positioned(
-                        top: -3,
-                        right: -3,
-                        child: Container(
-                          width: 18,
-                          height: 18,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Text(
-                            '${activeFilter.activeFilterCount}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontSize: 10,
-                              color: ds.onPrimarySafe,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
           if (activeFilter.activeFilterCount > 0)
             SizedBox(
-              height: 36,
+              height: 46,
               child: ListView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                 children: [
                   if (activeFilter.type != null) ...[
                     MihuuChip(
@@ -764,19 +810,22 @@ class _TransactionsHistoryScreenState
                     ),
                     const SizedBox(width: 6),
                   ],
-                  if (activeFilter.categoryId != null) ...[
+                  if (activeFilter.categoryIds.isNotEmpty) ...[
                     MihuuChip(
-                      label: 'Kategori aktif ×',
+                      label: activeFilter.categoryIds.length == 1
+                          ? '1 kategori ×'
+                          : '${activeFilter.categoryIds.length} kategori ×',
                       selected: true,
                       onTap: () => _updateFilter(
-                        activeFilter.copyWith(clearCategoryId: true),
+                        activeFilter.copyWith(clearCategoryIds: true),
                       ),
                     ),
                     const SizedBox(width: 6),
                   ],
                   if (activeFilter.cardId != null) ...[
                     MihuuChip(
-                      label: 'Dompet aktif ×',
+                      label:
+                          '${ref.watch(cardsListProvider).value?.where((c) => c.id == activeFilter.cardId).firstOrNull?.name ?? 'Dompet'} ×',
                       selected: true,
                       onTap: () => _updateFilter(
                         activeFilter.copyWith(clearCardId: true),
@@ -808,6 +857,21 @@ class _TransactionsHistoryScreenState
                           clearMinAmount: true,
                           clearMaxAmount: true,
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                  if (activeFilter.sort != TransactionSort.newest) ...[
+                    MihuuChip(
+                      label: switch (activeFilter.sort) {
+                        TransactionSort.oldest => 'Terlama ×',
+                        TransactionSort.highestAmount => 'Nominal terbesar ×',
+                        TransactionSort.lowestAmount => 'Nominal terkecil ×',
+                        TransactionSort.newest => 'Terbaru ×',
+                      },
+                      selected: true,
+                      onTap: () => _updateFilter(
+                        activeFilter.copyWith(clearSort: true),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -864,7 +928,13 @@ class _TransactionsHistoryScreenState
                 final unpinnedTransactions = transactions
                     .where((tx) => !tx.isPinned)
                     .toList(growable: false);
-                final grouped = _groupByDate(unpinnedTransactions);
+                final sortByAmount =
+                    activeFilter.sort == TransactionSort.highestAmount ||
+                        activeFilter.sort == TransactionSort.lowestAmount;
+                final rawGrouped = _groupByDate(unpinnedTransactions);
+                final grouped = activeFilter.sort == TransactionSort.oldest
+                    ? rawGrouped.reversed.toList(growable: false)
+                    : rawGrouped;
                 final outlierIds =
                     OutlierDetector.findOutlierIds(allTransactions);
                 var monthIncome = 0;
@@ -912,6 +982,7 @@ class _TransactionsHistoryScreenState
                             totalExpense: monthExpense,
                             count: transactions.length,
                             hideAmount: balanceHidden,
+                            filterType: activeFilter.type,
                           ),
                         ),
                       ),
@@ -1050,52 +1121,69 @@ class _TransactionsHistoryScreenState
                           ),
                         ),
                       ),
-                    for (final entry in grouped)
-                      SliverMainAxisGroup(
-                        slivers: [
-                          SliverPersistentHeader(
-                            pinned: true,
-                            delegate: _StickyDateHeaderDelegate(
-                              headerLabel: _dayHeaderFormat.format(entry.date),
-                              transactions: entry.items,
-                              hideAmount: balanceHidden,
-                              backgroundColor: theme.scaffoldBackgroundColor,
-                              incomeColor: ds.incomeColor,
-                              expenseColor: ds.expenseColor,
-                              textColor: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: _DateGroupItemsCard(
-                              transactions: entry.items,
-                              outlierIds: outlierIds,
-                              compact: compactDensity,
-                              hideAmount: balanceHidden,
-                              highlightQuery: _filter.query,
-                              selectionMode: _isSelectionMode,
-                              selectedIds: _selectedIds,
-                              onLongPress: (tx) => _toggleSelection(tx.id),
-                              onEdit: (tx) => _isSelectionMode
-                                  ? _toggleSelection(tx.id)
-                                  : showTransactionDetailSheet(
-                                      context,
-                                      transaction: tx,
-                                    ),
-                              onDelete: (tx) =>
-                                  _confirmAndDelete(context, ref, tx),
-                              onDuplicate: (tx) =>
-                                  _duplicateToToday(context, ref, tx),
-                            ),
-                          ),
-                        ],
-                      ),
-                    if (transactions.isNotEmpty)
+                    if (sortByAmount && unpinnedTransactions.isNotEmpty)
                       SliverToBoxAdapter(
-                        child: _FilteredFooterSummaryCard(
-                          transactions: transactions,
+                        child: _DateGroupItemsCard(
+                          transactions: unpinnedTransactions,
+                          outlierIds: outlierIds,
+                          compact: compactDensity,
                           hideAmount: balanceHidden,
+                          highlightQuery: _filter.query,
+                          selectionMode: _isSelectionMode,
+                          selectedIds: _selectedIds,
+                          onLongPress: (tx) => _toggleSelection(tx.id),
+                          onEdit: (tx) => _isSelectionMode
+                              ? _toggleSelection(tx.id)
+                              : showTransactionDetailSheet(
+                                  context,
+                                  transaction: tx,
+                                ),
+                          onDelete: (tx) => _confirmAndDelete(context, ref, tx),
+                          onDuplicate: (tx) =>
+                              _duplicateToToday(context, ref, tx),
                         ),
-                      ),
+                      )
+                    else
+                      for (final entry in grouped)
+                        SliverMainAxisGroup(
+                          slivers: [
+                            SliverPersistentHeader(
+                              pinned: true,
+                              delegate: _StickyDateHeaderDelegate(
+                                headerLabel:
+                                    _dayHeaderFormat.format(entry.date),
+                                transactions: entry.items,
+                                hideAmount: balanceHidden,
+                                backgroundColor: theme.scaffoldBackgroundColor,
+                                incomeColor: ds.incomeColor,
+                                expenseColor: ds.expenseColor,
+                                textColor: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            SliverToBoxAdapter(
+                              child: _DateGroupItemsCard(
+                                transactions: entry.items,
+                                outlierIds: outlierIds,
+                                compact: compactDensity,
+                                hideAmount: balanceHidden,
+                                highlightQuery: _filter.query,
+                                selectionMode: _isSelectionMode,
+                                selectedIds: _selectedIds,
+                                onLongPress: (tx) => _toggleSelection(tx.id),
+                                onEdit: (tx) => _isSelectionMode
+                                    ? _toggleSelection(tx.id)
+                                    : showTransactionDetailSheet(
+                                        context,
+                                        transaction: tx,
+                                      ),
+                                onDelete: (tx) =>
+                                    _confirmAndDelete(context, ref, tx),
+                                onDuplicate: (tx) =>
+                                    _duplicateToToday(context, ref, tx),
+                              ),
+                            ),
+                          ],
+                        ),
                     const SliverPadding(
                       padding: EdgeInsets.only(bottom: 176),
                     ),
@@ -1217,78 +1305,69 @@ class _MonthFilterBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: ds.cardBorder.withValues(alpha: 0.72),
-              width: ds.borderWidth,
-            ),
-            boxShadow: ds.shadowStyle == MihuuShadowStyle.hardOffset
-                ? ds.cardShadows
-                : [
-                    BoxShadow(
-                      color: ds.shadowColor.withValues(
-                        alpha: ds.shadowColor.a * 0.45,
-                      ),
-                      blurRadius: 12,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
+    return Container(
+      height: 44,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: ds.cardBorder.withValues(alpha: 0.72),
+          width: ds.borderWidth,
+        ),
+        boxShadow: ds.shadowStyle == MihuuShadowStyle.hardOffset
+            ? ds.cardShadows
+            : [
+                BoxShadow(
+                  color: ds.shadowColor.withValues(
+                    alpha: ds.shadowColor.a * 0.45,
+                  ),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+      ),
+      child: Row(
+        children: [
+          MihuuIconButton(
+            tooltip: 'Bulan sebelumnya',
+            icon: LucideIcons.chevronLeft,
+            size: 34,
+            iconSize: 20,
+            bordered: false,
+            backgroundColor: Colors.transparent,
+            onPressed: onPrevious,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              MihuuIconButton(
-                tooltip: 'Bulan sebelumnya',
-                icon: LucideIcons.chevronLeft,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onPrevious,
-              ),
-              MihuuPressable(
-                onTap: onTapLabel,
-                child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        label,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      Icon(
-                        LucideIcons.chevronDown,
-                        size: 14,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
+          Expanded(
+            child: MihuuPressable(
+              onTap: onTapLabel,
+              child: Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Center(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ),
-              MihuuIconButton(
-                tooltip: 'Bulan berikutnya',
-                icon: LucideIcons.chevronRight,
-                size: 34,
-                iconSize: 20,
-                bordered: false,
-                backgroundColor: Colors.transparent,
-                onPressed: onNext,
-              ),
-            ],
+            ),
           ),
-        ),
+          MihuuIconButton(
+            tooltip: 'Bulan berikutnya',
+            icon: LucideIcons.chevronRight,
+            size: 34,
+            iconSize: 20,
+            bordered: false,
+            backgroundColor: Colors.transparent,
+            onPressed: onNext,
+          ),
+        ],
       ),
     );
   }
@@ -1300,60 +1379,73 @@ class _MonthlySummaryStrip extends StatelessWidget {
     required this.totalExpense,
     required this.count,
     this.hideAmount = false,
+    this.filterType,
   });
 
   final int totalIncome;
   final int totalExpense;
   final int count;
   final bool hideAmount;
+  final TransactionKind? filterType;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final showIncome = filterType != TransactionKind.expense;
+    final showExpense = filterType != TransactionKind.income;
+    final showNet = showIncome && showExpense;
+    final net = totalIncome - totalExpense;
+
+    String fmt(int v, {bool signed = false}) {
+      if (hideAmount) return 'Rp ••••';
+      if (signed) {
+        return CurrencyFormatter.formatSigned(v.abs(), isIncome: v >= 0);
+      }
+      return CurrencyFormatter.format(v);
+    }
 
     return MihuuSurfaceCard(
       margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-      child: Row(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: _SummaryColumn(
-              label: 'Masuk',
-              amount: totalIncome,
-              color: ds.incomeColor,
-              hideAmount: hideAmount,
+          Text(
+            'Ringkasan $count transaksi',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Container(
-            width: 1,
-            height: 28,
-            color: ds.cardBorder.withValues(alpha: 0.6),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.only(left: 14),
-              child: _SummaryColumn(
-                label: 'Keluar',
-                amount: totalExpense,
-                color: ds.expenseColor,
-                hideAmount: hideAmount,
-              ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              '$count cat.',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              if (showIncome)
+                Expanded(
+                  child: _SummaryColumn(
+                    label: 'Masuk',
+                    value: fmt(totalIncome),
+                    color: ds.incomeColor,
+                  ),
+                ),
+              if (showExpense)
+                Expanded(
+                  child: _SummaryColumn(
+                    label: 'Keluar',
+                    value: fmt(totalExpense),
+                    color: ds.expenseColor,
+                  ),
+                ),
+              if (showNet)
+                Expanded(
+                  child: _SummaryColumn(
+                    label: 'Selisih',
+                    value: fmt(net, signed: true),
+                    color: net >= 0 ? ds.incomeColor : ds.expenseColor,
+                  ),
+                ),
+            ],
           ),
         ],
       ),
@@ -1364,15 +1456,13 @@ class _MonthlySummaryStrip extends StatelessWidget {
 class _SummaryColumn extends StatelessWidget {
   const _SummaryColumn({
     required this.label,
-    required this.amount,
+    required this.value,
     required this.color,
-    this.hideAmount = false,
   });
 
   final String label;
-  final int amount;
+  final String value;
   final Color color;
-  final bool hideAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -1384,17 +1474,16 @@ class _SummaryColumn extends StatelessWidget {
           label,
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
-            fontWeight: FontWeight.w500,
           ),
         ),
-        const SizedBox(height: 1),
+        const SizedBox(height: 2),
         Text(
-          hideAmount ? 'Rp ••••' : CurrencyFormatter.format(amount),
+          value,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.titleSmall?.copyWith(
+          style: theme.textTheme.labelMedium?.copyWith(
             color: color,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
@@ -1571,123 +1660,6 @@ class _DateGroupItemsCard extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _FilteredFooterSummaryCard extends StatelessWidget {
-  const _FilteredFooterSummaryCard({
-    required this.transactions,
-    required this.hideAmount,
-  });
-
-  final List<TransactionEntity> transactions;
-  final bool hideAmount;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ds = MihuuDesignSystem.of(context);
-    var totalIncome = 0;
-    var totalExpense = 0;
-    for (final tx in transactions) {
-      if (tx.type == TransactionKind.income) {
-        totalIncome += tx.amount;
-      } else {
-        totalExpense += tx.amount;
-      }
-    }
-    final net = totalIncome - totalExpense;
-    String fmt(int v, {bool signed = false}) {
-      if (hideAmount) return 'Rp ••••';
-      if (signed) {
-        return CurrencyFormatter.formatSigned(v.abs(), isIncome: v >= 0);
-      }
-      return CurrencyFormatter.format(v);
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-      child: MihuuSurfaceCard(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Ringkasan ${transactions.length} transaksi tampil',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: _FooterStat(
-                    label: 'Masuk',
-                    value: fmt(totalIncome),
-                    color: ds.incomeColor,
-                  ),
-                ),
-                Expanded(
-                  child: _FooterStat(
-                    label: 'Keluar',
-                    value: fmt(totalExpense),
-                    color: ds.expenseColor,
-                  ),
-                ),
-                Expanded(
-                  child: _FooterStat(
-                    label: 'Selisih',
-                    value: fmt(net, signed: true),
-                    color: net >= 0 ? ds.incomeColor : ds.expenseColor,
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _FooterStat extends StatelessWidget {
-  const _FooterStat({
-    required this.label,
-    required this.value,
-    required this.color,
-  });
-
-  final String label;
-  final String value;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: theme.textTheme.labelMedium?.copyWith(
-            color: color,
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
-        ),
-      ],
     );
   }
 }

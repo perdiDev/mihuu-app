@@ -4,7 +4,9 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/transaction_filter.dart';
 import '../providers/transaction_providers.dart';
@@ -15,6 +17,7 @@ Future<TransactionFilter?> showTransactionFilterSheet(
 }) {
   return showModalBottomSheet<TransactionFilter>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _TransactionFilterSheet(initialFilter: initialFilter),
@@ -34,40 +37,86 @@ class _TransactionFilterSheet extends ConsumerStatefulWidget {
 class _TransactionFilterSheetState
     extends ConsumerState<_TransactionFilterSheet> {
   static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
+  static const _collapsedCategoryLimit = 6;
+  static const _amountPresets = <_AmountPreset>[
+    _AmountPreset(label: '< Rp50rb', max: 50000),
+    _AmountPreset(label: 'Rp50rb–Rp200rb', min: 50000, max: 200000),
+    _AmountPreset(label: '> Rp200rb', min: 200000),
+  ];
 
   late TransactionKind? _type;
-  late int? _categoryId;
+  late Set<int> _selectedCategoryIds;
+  late int? _cardId;
   late DateTime? _startDate;
   late DateTime? _endDate;
+  late TransactionSort _sort;
   late final TextEditingController _minController;
   late final TextEditingController _maxController;
+  bool _categoriesExpanded = false;
 
   @override
   void initState() {
     super.initState();
     _type = widget.initialFilter.type;
-    _categoryId = widget.initialFilter.categoryId;
+    _selectedCategoryIds = Set<int>.from(widget.initialFilter.categoryIds);
+    _cardId = widget.initialFilter.cardId;
     _startDate = widget.initialFilter.startDate;
     _endDate = widget.initialFilter.endDate;
+    _sort = widget.initialFilter.sort;
     _minController = TextEditingController(
-      text: widget.initialFilter.minAmount?.toString() ?? '',
+      text: widget.initialFilter.minAmount != null
+          ? RupiahInputFormatter.formatDigits(
+              widget.initialFilter.minAmount.toString(),
+            )
+          : '',
     );
     _maxController = TextEditingController(
-      text: widget.initialFilter.maxAmount?.toString() ?? '',
+      text: widget.initialFilter.maxAmount != null
+          ? RupiahInputFormatter.formatDigits(
+              widget.initialFilter.maxAmount.toString(),
+            )
+          : '',
     );
+    _minController.addListener(_onAmountChanged);
+    _maxController.addListener(_onAmountChanged);
+  }
+
+  void _onAmountChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _minController.removeListener(_onAmountChanged);
+    _maxController.removeListener(_onAmountChanged);
     _minController.dispose();
     _maxController.dispose();
     super.dispose();
   }
 
-  int? _parseAmount(String raw) {
-    final digits = raw.replaceAll(RegExp(r'[^0-9]'), '');
-    if (digits.isEmpty) return null;
-    return int.tryParse(digits);
+  int? _parseAmount(String raw) => RupiahInputFormatter.parse(raw);
+
+  bool _isAmountPresetSelected(_AmountPreset preset) {
+    final min = _parseAmount(_minController.text);
+    final max = _parseAmount(_maxController.text);
+    return min == preset.min && max == preset.max;
+  }
+
+  void _applyAmountPreset(_AmountPreset preset) {
+    final isAlreadySelected = _isAmountPresetSelected(preset);
+    setState(() {
+      if (isAlreadySelected) {
+        _minController.clear();
+        _maxController.clear();
+      } else {
+        _minController.text = preset.min != null
+            ? RupiahInputFormatter.formatDigits(preset.min.toString())
+            : '';
+        _maxController.text = preset.max != null
+            ? RupiahInputFormatter.formatDigits(preset.max.toString())
+            : '';
+      }
+    });
   }
 
   void _applyDaysPreset(int days) {
@@ -138,11 +187,13 @@ class _TransactionFilterSheetState
       TransactionFilter(
         query: widget.initialFilter.query,
         type: _type,
-        categoryId: _categoryId,
+        categoryIds: Set<int>.unmodifiable(_selectedCategoryIds),
+        cardId: _cardId,
         startDate: _startDate,
         endDate: _endDate,
         minAmount: minAmount,
         maxAmount: maxAmount,
+        sort: _sort,
       ),
     );
   }
@@ -164,6 +215,7 @@ class _TransactionFilterSheetState
     final incomeCats =
         ref.watch(categoriesByTypeProvider(TransactionKind.income)).value ??
             const [];
+    final cards = ref.watch(cardsListProvider).value ?? const [];
 
     final categories = switch (_type) {
       TransactionKind.expense => expenseCats,
@@ -213,6 +265,43 @@ class _TransactionFilterSheetState
             ),
             const SizedBox(height: 14),
             Text(
+              'Urutkan',
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                MihuuChip(
+                  label: 'Terbaru',
+                  selected: _sort == TransactionSort.newest,
+                  onTap: () => setState(() => _sort = TransactionSort.newest),
+                ),
+                MihuuChip(
+                  label: 'Terlama',
+                  selected: _sort == TransactionSort.oldest,
+                  onTap: () => setState(() => _sort = TransactionSort.oldest),
+                ),
+                MihuuChip(
+                  label: 'Nominal terbesar',
+                  selected: _sort == TransactionSort.highestAmount,
+                  onTap: () =>
+                      setState(() => _sort = TransactionSort.highestAmount),
+                ),
+                MihuuChip(
+                  label: 'Nominal terkecil',
+                  selected: _sort == TransactionSort.lowestAmount,
+                  onTap: () =>
+                      setState(() => _sort = TransactionSort.lowestAmount),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
               'Jenis Transaksi',
               style: theme.textTheme.labelMedium?.copyWith(
                 fontWeight: FontWeight.w600,
@@ -229,7 +318,7 @@ class _TransactionFilterSheetState
                   selected: _type == null,
                   onTap: () => setState(() {
                     _type = null;
-                    _categoryId = null;
+                    _selectedCategoryIds.clear();
                   }),
                 ),
                 MihuuChip(
@@ -237,7 +326,7 @@ class _TransactionFilterSheetState
                   selected: _type == TransactionKind.expense,
                   onTap: () => setState(() {
                     _type = TransactionKind.expense;
-                    _categoryId = null;
+                    _selectedCategoryIds.clear();
                   }),
                 ),
                 MihuuChip(
@@ -245,15 +334,15 @@ class _TransactionFilterSheetState
                   selected: _type == TransactionKind.income,
                   onTap: () => setState(() {
                     _type = TransactionKind.income;
-                    _categoryId = null;
+                    _selectedCategoryIds.clear();
                   }),
                 ),
               ],
             ),
-            if (categories.isNotEmpty) ...[
+            if (cards.isNotEmpty) ...[
               const SizedBox(height: 16),
               Text(
-                'Kategori',
+                'Dompet / Kartu',
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w600,
                   color: theme.colorScheme.onSurfaceVariant,
@@ -266,16 +355,104 @@ class _TransactionFilterSheetState
                 children: [
                   MihuuChip(
                     label: 'Semua',
-                    selected: _categoryId == null,
-                    onTap: () => setState(() => _categoryId = null),
+                    selected: _cardId == null,
+                    onTap: () => setState(() => _cardId = null),
                   ),
-                  for (final cat in categories)
+                  for (final card in cards)
                     MihuuChip(
-                      label: cat.name,
-                      selected: _categoryId == cat.id,
-                      onTap: () => setState(() => _categoryId = cat.id),
+                      label: card.name,
+                      selected: _cardId == card.id,
+                      onTap: () => setState(() {
+                        _cardId = _cardId == card.id ? null : card.id;
+                      }),
                     ),
                 ],
+              ),
+            ],
+            if (categories.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Text(
+                    'Kategori',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (_selectedCategoryIds.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '(${_selectedCategoryIds.length} dipilih)',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 8),
+              Builder(
+                builder: (context) {
+                  final selectedCats = categories
+                      .where((c) => _selectedCategoryIds.contains(c.id))
+                      .toList();
+                  final unselectedCats = categories
+                      .where((c) => !_selectedCategoryIds.contains(c.id))
+                      .toList();
+                  final orderedCategories = [
+                    ...selectedCats,
+                    ...unselectedCats,
+                  ];
+                  final visibleLimit =
+                      selectedCats.length > _collapsedCategoryLimit
+                          ? selectedCats.length
+                          : _collapsedCategoryLimit;
+                  final canCollapse = orderedCategories.length > visibleLimit;
+                  final visibleCategories =
+                      (_categoriesExpanded || !canCollapse)
+                          ? orderedCategories
+                          : orderedCategories.take(visibleLimit).toList();
+                  final hiddenCount =
+                      orderedCategories.length - visibleCategories.length;
+
+                  return Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      MihuuChip(
+                        label: 'Semua',
+                        selected: _selectedCategoryIds.isEmpty,
+                        onTap: () => setState(_selectedCategoryIds.clear),
+                      ),
+                      for (final cat in visibleCategories)
+                        MihuuChip(
+                          label: cat.name,
+                          selected: _selectedCategoryIds.contains(cat.id),
+                          onTap: () => setState(() {
+                            if (_selectedCategoryIds.contains(cat.id)) {
+                              _selectedCategoryIds.remove(cat.id);
+                            } else {
+                              _selectedCategoryIds.add(cat.id);
+                            }
+                          }),
+                        ),
+                      if (canCollapse)
+                        MihuuChip(
+                          label: _categoriesExpanded
+                              ? 'Ringkas'
+                              : 'Lihat semua (+$hiddenCount)',
+                          selected: false,
+                          icon: _categoriesExpanded
+                              ? LucideIcons.chevronUp
+                              : LucideIcons.chevronDown,
+                          onTap: () => setState(
+                            () => _categoriesExpanded = !_categoriesExpanded,
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ],
             const SizedBox(height: 16),
@@ -346,13 +523,28 @@ class _TransactionFilterSheetState
               ),
             ),
             const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final preset in _amountPresets)
+                  MihuuChip(
+                    label: preset.label,
+                    selected: _isAmountPresetSelected(preset),
+                    onTap: () => _applyAmountPreset(preset),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
                   child: MihuuTextField(
                     controller: _minController,
                     label: 'Minimal',
-                    hint: 'Contoh: 10000',
+                    hint: 'Contoh: 10.000',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: const [RupiahInputFormatter()],
                     textCapitalization: TextCapitalization.none,
                   ),
                 ),
@@ -361,7 +553,9 @@ class _TransactionFilterSheetState
                   child: MihuuTextField(
                     controller: _maxController,
                     label: 'Maksimal',
-                    hint: 'Contoh: 100000',
+                    hint: 'Contoh: 100.000',
+                    keyboardType: TextInputType.number,
+                    inputFormatters: const [RupiahInputFormatter()],
                     textCapitalization: TextCapitalization.none,
                   ),
                 ),
@@ -379,4 +573,16 @@ class _TransactionFilterSheetState
       ),
     );
   }
+}
+
+class _AmountPreset {
+  const _AmountPreset({
+    required this.label,
+    this.min,
+    this.max,
+  });
+
+  final String label;
+  final int? min;
+  final int? max;
 }
