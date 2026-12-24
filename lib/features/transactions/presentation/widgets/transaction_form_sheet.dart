@@ -6,7 +6,9 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/app_theme_provider.dart';
@@ -342,16 +344,22 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
 
   bool _evaluateIntoExpression() {
     if (_amountExpression.isEmpty) return true;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final result = AmountExpressionEvaluator.evaluate(_amountExpression);
     if (result == null) {
       setState(
-        () => _errorMessage =
-            'Periksa hitungan nominal ya (tidak bisa bagi 0).',
+        () => _errorMessage = isEn
+            ? 'Check the amount expression (cannot divide by 0).'
+            : 'Periksa hitungan nominal ya (tidak bisa bagi 0).',
       );
       return false;
     }
     if (result < 0) {
-      setState(() => _errorMessage = 'Hasil hitungan tidak boleh minus ya.');
+      setState(
+        () => _errorMessage = isEn
+            ? 'The calculated amount cannot be negative.'
+            : 'Hasil hitungan tidak boleh minus ya.',
+      );
       return false;
     }
     setState(() {
@@ -398,12 +406,14 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     FocusScope.of(context).unfocus();
     setState(() => _isKeypadVisible = false);
     final now = DateTime.now();
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final picked = await showMihuuDatePicker(
       context: context,
       initialDate: _occurredAt,
       firstDate: DateTime(2020),
       lastDate: DateTime(now.year + 2),
-      title: 'Pilih tanggal transaksi',
+      title: isEn ? 'Select transaction date' : 'Pilih tanggal transaksi',
+      isEn: isEn,
     );
     if (picked != null && mounted) {
       setState(
@@ -421,10 +431,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   Future<void> _pickTime() async {
     FocusScope.of(context).unfocus();
     setState(() => _isKeypadVisible = false);
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final picked = await showMihuuTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(_occurredAt),
-      title: 'Pilih waktu transaksi',
+      title: isEn ? 'Select transaction time' : 'Pilih waktu transaksi',
+      isEn: isEn,
     );
     if (picked != null && mounted) {
       setState(
@@ -444,6 +456,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     required List<CategoryEntity> suggested,
   }) async {
     _dismissAllKeyboards();
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
     final ds = MihuuDesignSystem.of(context);
     final theme = Theme.of(context);
     final picked = await showModalBottomSheet<int>(
@@ -471,7 +484,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Pilih kategori',
+                          isEn ? 'Select category' : 'Pilih kategori',
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -479,7 +492,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       ),
                       MihuuIconButton(
                         icon: LucideIcons.x,
-                        tooltip: 'Tutup',
+                        tooltip: isEn ? 'Close' : 'Tutup',
                         onPressed: () => Navigator.of(sheetContext).pop(),
                       ),
                     ],
@@ -646,7 +659,10 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                         ),
                         MihuuIconButton(
                           icon: LucideIcons.check,
-                          tooltip: 'Selesai',
+                          tooltip: ref.read(userProfileProvider).language ==
+                                  AppLanguage.en
+                              ? 'Done'
+                              : 'Selesai',
                           onPressed: () => Navigator.of(sheetContext).pop(),
                         ),
                       ],
@@ -654,8 +670,14 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     const SizedBox(height: 8),
                     MihuuTextField(
                       controller: _tagController,
-                      label: 'Tag / Hashtag (opsional)',
-                      hint: 'Mis. #jastip #diskon #barengteman',
+                      label: ref.read(userProfileProvider).language ==
+                              AppLanguage.en
+                          ? 'Tag / Hashtag (optional)'
+                          : 'Tag / Hashtag (opsional)',
+                      hint: ref.read(userProfileProvider).language ==
+                              AppLanguage.en
+                          ? 'E.g. #discount #groceries #trip'
+                          : 'Mis. #jastip #diskon #barengteman',
                       prefixIcon: LucideIcons.tag,
                       textCapitalization: TextCapitalization.none,
                       textInputAction: TextInputAction.done,
@@ -774,10 +796,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           .where((c) => c.id == _selectedCategoryId)
           .map((c) => c.name)
           .firstOrNull;
+      final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
       final effectiveTitle = rawTitle.isNotEmpty
           ? rawTitle
           : (fallbackCategoryName ??
-              (_type == TransactionKind.income ? 'Pemasukan' : 'Pengeluaran'));
+              (_type == TransactionKind.income
+                  ? (isEn ? 'Income' : 'Pemasukan')
+                  : (isEn ? 'Expense' : 'Pengeluaran')));
       final savedId = await ref.read(saveTransactionUseCaseProvider).call(
             id: widget.existing?.id,
             title: effectiveTitle,
@@ -792,7 +817,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             mood: _type == TransactionKind.expense ? _mood?.storageKey : null,
             splits: splits,
           );
-      final soundEnabled = ref.read(userProfileProvider).soundEffectsEnabled;
+      final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
       if (_type == TransactionKind.income) {
         await ref
             .read(soundEffectsServiceProvider)

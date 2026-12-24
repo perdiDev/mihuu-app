@@ -10,7 +10,7 @@ import '../../domain/repositories/transaction_repository.dart';
 class TransactionImageDataSource {
   const TransactionImageDataSource();
 
-  Future<String?> pickAndPersistImage() async {
+  Future<String?> pickAndPersistImage({bool isEn = false}) async {
     final ScanResult? result;
     try {
       result = await CunningDocumentScanner.scanDocuments(
@@ -19,7 +19,9 @@ class TransactionImageDataSource {
       );
     } on Exception catch (e) {
       throw TransactionFailure(
-        'Kamera atau galeri tidak bisa dibuka ($e). Coba lagi ya.',
+        isEn
+            ? 'Camera or gallery could not be opened ($e). Please try again.'
+            : 'Kamera atau galeri tidak bisa dibuka ($e). Coba lagi ya.',
       );
     }
 
@@ -29,7 +31,9 @@ class TransactionImageDataSource {
 
     final sourceFile = File(result.images.first);
     if (!await sourceFile.exists()) {
-      throw const TransactionFailure('File gambar tidak ditemukan.');
+      throw TransactionFailure(
+        isEn ? 'Image file not found.' : 'File gambar tidak ditemukan.',
+      );
     }
 
     try {
@@ -45,8 +49,10 @@ class TransactionImageDataSource {
       final copied = await sourceFile.copy(targetPath);
       return copied.path;
     } on Exception catch (_) {
-      throw const TransactionFailure(
-        'Gagal menyimpan gambar ke perangkat. Coba lagi ya.',
+      throw TransactionFailure(
+        isEn
+            ? 'Failed to save image to device. Please try again.'
+            : 'Gagal menyimpan gambar ke perangkat. Coba lagi ya.',
       );
     }
   }

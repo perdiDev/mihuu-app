@@ -20,16 +20,25 @@ class SaveTransactionUseCase {
     String? imagePath,
     String? mood,
     List<TransactionSplitEntity> splits = const [],
+    bool isEn = false,
   }) async {
     final trimmedTitle = title.trim();
     if (amount <= 0) {
-      throw const TransactionFailure('Nominal harus lebih dari Rp0 ya.');
+      throw TransactionFailure(
+        isEn
+            ? 'Amount must be greater than Rp0.'
+            : 'Nominal harus lebih dari Rp0 ya.',
+      );
     }
     if (categoryId <= 0) {
-      throw const TransactionFailure('Pilih kategori dulu ya.');
+      throw TransactionFailure(
+        isEn ? 'Please choose a category first.' : 'Pilih kategori dulu ya.',
+      );
     }
     if (cardId <= 0) {
-      throw const TransactionFailure('Pilih kartu dulu ya.');
+      throw TransactionFailure(
+        isEn ? 'Please choose a card first.' : 'Pilih kartu dulu ya.',
+      );
     }
 
     final normalizedNote = note?.trim();
@@ -58,20 +67,26 @@ class SaveTransactionUseCase {
       var splitTotal = 0;
       for (final split in splits) {
         if (split.categoryId <= 0) {
-          throw const TransactionFailure(
-            'Pilih kategori untuk setiap bagian split ya.',
+          throw TransactionFailure(
+            isEn
+                ? 'Choose a category for each split item.'
+                : 'Pilih kategori untuk setiap bagian split ya.',
           );
         }
         if (split.amount <= 0) {
-          throw const TransactionFailure(
-            'Nominal tiap bagian split harus lebih dari Rp0 ya.',
+          throw TransactionFailure(
+            isEn
+                ? 'Each split item amount must be greater than Rp0.'
+                : 'Nominal tiap bagian split harus lebih dari Rp0 ya.',
           );
         }
         splitTotal += split.amount;
       }
       if (splitTotal != amount) {
-        throw const TransactionFailure(
-          'Total pecahan split belum cocok dengan nominal transaksi.',
+        throw TransactionFailure(
+          isEn
+              ? 'Split total does not match the transaction amount.'
+              : 'Total pecahan split belum cocok dengan nominal transaksi.',
         );
       }
     }
