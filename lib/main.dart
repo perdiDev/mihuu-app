@@ -121,10 +121,14 @@ class _MihuuAppState extends ConsumerState<MihuuApp> {
           reduceMotion ? Duration.zero : const Duration(milliseconds: 300),
       themeAnimationCurve: Curves.easeInOut,
       routerConfig: appRouter,
-      builder: (context, child) => CircularThemeRevealScope(
-        reduceMotion: reduceMotion,
-        child: AppLockGate(
-          child: child ?? const SizedBox.shrink(),
+      builder: (context, child) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: CircularThemeRevealScope(
+          reduceMotion: reduceMotion,
+          child: AppLockGate(
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
       ),
     );
