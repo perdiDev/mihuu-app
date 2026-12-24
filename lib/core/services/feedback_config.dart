@@ -17,6 +17,20 @@ enum FeedbackComponent {
 
   final String id;
   final String label;
+
+  String localizedLabel({required bool isEn}) {
+    if (!isEn) return label;
+    return switch (this) {
+      FeedbackComponent.button => 'Primary & Action Buttons',
+      FeedbackComponent.iconButton => 'Icon Buttons',
+      FeedbackComponent.chip => 'Chips & Filters',
+      FeedbackComponent.navTab => 'Bottom Nav Tabs',
+      FeedbackComponent.fab => 'Add Button (FAB)',
+      FeedbackComponent.toggle => 'Switches & Toggles',
+      FeedbackComponent.transaction => 'Save Transaction',
+      FeedbackComponent.goal => 'Goals & Savings',
+    };
+  }
 }
 
 enum HapticStrength {
@@ -30,6 +44,17 @@ enum HapticStrength {
 
   final String id;
   final String label;
+
+  String localizedLabel({required bool isEn}) {
+    if (!isEn) return label;
+    return switch (this) {
+      HapticStrength.off => 'Off',
+      HapticStrength.selection => 'Subtle Click',
+      HapticStrength.light => 'Light',
+      HapticStrength.medium => 'Medium',
+      HapticStrength.heavy => 'Strong',
+    };
+  }
 
   static HapticStrength fromId(String? id) {
     return HapticStrength.values.firstWhere(
@@ -54,6 +79,21 @@ enum FeedbackSound {
 
   final String id;
   final String label;
+
+  String localizedLabel({required bool isEn}) {
+    if (!isEn) return label;
+    return switch (this) {
+      FeedbackSound.off => 'Off',
+      FeedbackSound.softTick => 'Soft Tick',
+      FeedbackSound.pop => 'Pop',
+      FeedbackSound.chime => 'Chime',
+      FeedbackSound.woodTap => 'Wood Tap',
+      FeedbackSound.coin => 'Coin',
+      FeedbackSound.meow => 'Meow',
+      FeedbackSound.celebration => 'Celebration',
+      FeedbackSound.whoosh => 'Whoosh',
+    };
+  }
 
   static FeedbackSound fromId(String? id) {
     return FeedbackSound.values.firstWhere(

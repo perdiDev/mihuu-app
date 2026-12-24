@@ -22,6 +22,14 @@ class NotificationService {
     'Waktunya cek dompet sebelum tidur. Yuk jaga streak kamu tetap nyala!',
   ];
 
+  static const List<String> cuteReminderMessagesEn = [
+    'Hihuu, what did you spend on today? Log it so you do not forget.',
+    'Your wallet misses you~ Any spending today you have not logged?',
+    'Just a second! Log today\'s transactions so tomorrow feels calmer.',
+    'Hey! Did that coffee or snack make it into Mihuu yet?',
+    'Time to check your wallet before bed. Keep your streak alive!',
+  ];
+
   Future<void> initialize() async {
     if (_initialized) return;
     try {
@@ -44,6 +52,7 @@ class NotificationService {
     required int hour,
     required int minute,
     String? nickname,
+    bool isEn = false,
   }) async {
     await initialize();
     if (!_initialized) return;
@@ -65,21 +74,23 @@ class NotificationService {
         scheduled = scheduled.add(const Duration(days: 1));
       }
 
-      final message = _pickMessage(nickname);
+      final message = _pickMessage(nickname, isEn: isEn);
       await _plugin.zonedSchedule(
         id: _dailyReminderId,
-        title: 'Pengingat Mihuu',
+        title: isEn ? 'Mihuu Reminder' : 'Pengingat Mihuu',
         body: message,
         scheduledDate: scheduled,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'mihuu_daily_reminder',
-            'Pengingat Harian Mihuu',
-            channelDescription: 'Pengingat santai harian untuk mencatat keuangan',
+            isEn ? 'Mihuu Daily Reminder' : 'Pengingat Harian Mihuu',
+            channelDescription: isEn
+                ? 'Casual daily reminder to log your finances'
+                : 'Pengingat santai harian untuk mencatat keuangan',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         matchDateTimeComponents: DateTimeComponents.time,
@@ -135,23 +146,28 @@ class NotificationService {
     }
   }
 
-  Future<void> showTestNotification({String? nickname}) async {
+  Future<void> showTestNotification({
+    String? nickname,
+    bool isEn = false,
+  }) async {
     await initialize();
     if (!_initialized) return;
     try {
       await _plugin.show(
         id: _dailyReminderId + 1,
-        title: 'Pengingat Mihuu',
-        body: _pickMessage(nickname),
-        notificationDetails: const NotificationDetails(
+        title: isEn ? 'Mihuu Reminder' : 'Pengingat Mihuu',
+        body: _pickMessage(nickname, isEn: isEn),
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'mihuu_daily_reminder',
-            'Pengingat Harian Mihuu',
-            channelDescription: 'Pengingat santai harian untuk mencatat keuangan',
+            isEn ? 'Mihuu Daily Reminder' : 'Pengingat Harian Mihuu',
+            channelDescription: isEn
+                ? 'Casual daily reminder to log your finances'
+                : 'Pengingat santai harian untuk mencatat keuangan',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
       );
     } on Exception catch (_) {
@@ -164,6 +180,7 @@ class NotificationService {
     required String itemName,
     required bool isWarranty,
     required DateTime expiryDate,
+    bool isEn = false,
   }) async {
     await initialize();
     if (!_initialized) return;
@@ -176,26 +193,36 @@ class NotificationService {
         tz.local,
       );
       if (target.isBefore(tz.TZDateTime.now(tz.local))) return;
-      final title = isWarranty
-          ? 'Garansi "$itemName" hampir habis'
-          : 'Waktunya restock "$itemName"';
-      final body = isWarranty
-          ? 'Cek kondisi barang dan strukmu sebelum masa garansi selesai ya.'
-          : 'Perkiraan masa pakai hampir habis, yuk siapkan budget restock.';
+      final title = isEn
+          ? (isWarranty
+              ? 'Warranty for "$itemName" ending soon'
+              : 'Time to restock "$itemName"')
+          : (isWarranty
+              ? 'Garansi "$itemName" hampir habis'
+              : 'Waktunya restock "$itemName"');
+      final body = isEn
+          ? (isWarranty
+              ? 'Check your item and receipt before the warranty expires.'
+              : 'Estimated lifespan is almost up, prepare your restock budget.')
+          : (isWarranty
+              ? 'Cek kondisi barang dan strukmu sebelum masa garansi selesai ya.'
+              : 'Perkiraan masa pakai hampir habis, yuk siapkan budget restock.');
       await _plugin.zonedSchedule(
         id: 5000 + itemId,
         title: title,
         body: body,
         scheduledDate: target,
-        notificationDetails: const NotificationDetails(
+        notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
             'mihuu_item_reminders',
-            'Pengingat Garansi & Restock',
-            channelDescription: 'Pengingat masa garansi dan waktu restock barang',
+            isEn ? 'Warranty & Restock Reminders' : 'Pengingat Garansi & Restock',
+            channelDescription: isEn
+                ? 'Reminders for warranty expiry and item restock timing'
+                : 'Pengingat masa garansi dan waktu restock barang',
             importance: Importance.defaultImportance,
             priority: Priority.defaultPriority,
           ),
-          iOS: DarwinNotificationDetails(),
+          iOS: const DarwinNotificationDetails(),
         ),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
       );
@@ -214,9 +241,9 @@ class NotificationService {
     }
   }
 
-  String _pickMessage(String? nickname) {
-    final msg =
-        cuteReminderMessages[Random().nextInt(cuteReminderMessages.length)];
+  String _pickMessage(String? nickname, {bool isEn = false}) {
+    final messages = isEn ? cuteReminderMessagesEn : cuteReminderMessages;
+    final msg = messages[Random().nextInt(messages.length)];
     final name = nickname?.trim() ?? '';
     if (name.isEmpty) return msg;
     return '$name, $msg';
