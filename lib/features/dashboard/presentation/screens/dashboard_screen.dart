@@ -539,6 +539,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                       ),
                       const SizedBox(width: 6),
                       MihuuIconButton(
+                        icon: LucideIcons.layoutGrid,
+                        tooltip: 'Semua Fitur & Alat',
+                        size: 38,
+                        iconSize: 18,
+                        color: theme.colorScheme.onSurfaceVariant,
+                        onPressed: () => context.push('/fitur'),
+                      ),
+                      const SizedBox(width: 6),
+                      MihuuIconButton(
                         icon: LucideIcons.feather,
                         tooltip: isZen
                             ? 'Matikan Mode Tenang'
@@ -554,15 +563,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                               .read(userProfileProvider.notifier)
                               .setZenModeEnabled(!isZen);
                         },
-                      ),
-                      const SizedBox(width: 6),
-                      MihuuIconButton(
-                        icon: LucideIcons.receipt,
-                        tooltip: 'Riwayat Transaksi',
-                        size: 38,
-                        iconSize: 18,
-                        color: theme.colorScheme.onSurfaceVariant,
-                        onPressed: () => context.push('/riwayat'),
                       ),
                     ],
                   ),
