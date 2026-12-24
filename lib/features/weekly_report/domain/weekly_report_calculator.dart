@@ -60,6 +60,20 @@ class WeeklyReportCalculator {
     return now.weekday == DateTime.sunday && now.hour >= 18;
   }
 
+  /// Returns true during the weekly report banner window, aligned to the
+  /// user's configured start of week (evening of week-end through next afternoon).
+  static bool shouldShowBanner(
+    DateTime now, {
+    required bool weekStartsOnMonday,
+  }) {
+    final endWeekday =
+        weekStartsOnMonday ? DateTime.sunday : DateTime.saturday;
+    final startWeekday =
+        weekStartsOnMonday ? DateTime.monday : DateTime.sunday;
+    return (now.weekday == endWeekday && now.hour >= 18) ||
+        (now.weekday == startWeekday && now.hour < 15);
+  }
+
   static WeeklyReportData compute({
     required List<TransactionEntity> allTransactions,
     required DateTime now,

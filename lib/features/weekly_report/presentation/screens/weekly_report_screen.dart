@@ -9,6 +9,7 @@ import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
+import '../../../tips/domain/entities/financial_tip.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/weekly_report_calculator.dart';
 
@@ -196,6 +197,54 @@ class WeeklyReportScreen extends ConsumerWidget {
                           ),
                         ],
                       ),
+                    ),
+                    const SizedBox(height: 14),
+                    Builder(
+                      builder: (context) {
+                        final tip = pickContextualFinancialTip(
+                          now: now,
+                          categoryHint: report.topCategoryName,
+                        );
+                        return MihuuSurfaceCard(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.lightbulb,
+                                    size: 18,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Tips 1 Menit · ${tip.category}',
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                tip.title,
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                tip.body,
+                                style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                   ],
                 );
