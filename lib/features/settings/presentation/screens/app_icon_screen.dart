@@ -136,19 +136,35 @@ class _AppIconTile extends StatelessWidget {
               clipBehavior: Clip.none,
               children: [
                 Container(
-                  width: 74,
-                  height: 74,
+                  width: 78,
+                  height: 78,
                   decoration: BoxDecoration(
                     color: Color(option.backgroundHex),
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(22),
                     border: Border.all(
                       color: Color(option.accentHex).withValues(alpha: 0.25),
                       width: 1.5,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
-                  child: CustomPaint(
-                    painter: _CatIconPainter(option: option),
-                  ),
+                  child: option.assetPath != null
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Image.asset(
+                            option.assetPath!,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.medium,
+                          ),
+                        )
+                      : CustomPaint(
+                          painter: _CatIconPainter(option: option),
+                        ),
                 ),
                 if (isSelected)
                   Positioned(
@@ -204,65 +220,183 @@ class _CatIconPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final accent = Color(option.accentHex);
-    final earColor = Color(option.earHex);
-    final eyeColor = option.darkEyes ? const Color(0xFF2B2B2E) : Colors.white;
+    final headColor = Color(option.accentHex);
+    final innerEarColor = Color(option.earHex);
+    final featureColor =
+        option.darkEyes ? const Color(0xFF4A342E) : Colors.white;
+    final outlinePaint = Paint()
+      ..color = featureColor.withValues(alpha: option.darkEyes ? 0.55 : 0.25)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.6
+      ..strokeJoin = StrokeJoin.round
+      ..strokeCap = StrokeCap.round;
 
-    final earPaint = Paint()..color = earColor;
+    // Rounded outer ears
     final leftEar = Path()
-      ..moveTo(w * 0.22, h * 0.44)
-      ..lineTo(w * 0.26, h * 0.18)
-      ..lineTo(w * 0.43, h * 0.34)
+      ..moveTo(w * 0.21, h * 0.46)
+      ..quadraticBezierTo(w * 0.19, h * 0.19, w * 0.27, h * 0.19)
+      ..quadraticBezierTo(w * 0.36, h * 0.20, w * 0.43, h * 0.35)
       ..close();
     final rightEar = Path()
-      ..moveTo(w * 0.78, h * 0.44)
-      ..lineTo(w * 0.74, h * 0.18)
-      ..lineTo(w * 0.57, h * 0.34)
+      ..moveTo(w * 0.79, h * 0.46)
+      ..quadraticBezierTo(w * 0.81, h * 0.19, w * 0.73, h * 0.19)
+      ..quadraticBezierTo(w * 0.64, h * 0.20, w * 0.57, h * 0.35)
       ..close();
-    canvas.drawPath(leftEar, earPaint);
-    canvas.drawPath(rightEar, earPaint);
 
-    final headPaint = Paint()..color = accent.withValues(alpha: 0.9);
+    final headPaint = Paint()..color = headColor;
+    canvas.drawPath(leftEar, headPaint);
+    canvas.drawPath(rightEar, headPaint);
+    canvas.drawPath(leftEar, outlinePaint);
+    canvas.drawPath(rightEar, outlinePaint);
+
+    // Soft inner ears
+    final innerEarPaint = Paint()..color = innerEarColor;
+    final leftInnerEar = Path()
+      ..moveTo(w * 0.26, h * 0.40)
+      ..quadraticBezierTo(w * 0.26, h * 0.26, w * 0.30, h * 0.26)
+      ..quadraticBezierTo(w * 0.35, h * 0.27, w * 0.39, h * 0.35)
+      ..close();
+    final rightInnerEar = Path()
+      ..moveTo(w * 0.74, h * 0.40)
+      ..quadraticBezierTo(w * 0.74, h * 0.26, w * 0.70, h * 0.26)
+      ..quadraticBezierTo(w * 0.65, h * 0.27, w * 0.61, h * 0.35)
+      ..close();
+    canvas.drawPath(leftInnerEar, innerEarPaint);
+    canvas.drawPath(rightInnerEar, innerEarPaint);
+
+    // Chubby kawaii cat head
+    final headRect = Rect.fromCenter(
+      center: Offset(w * 0.5, h * 0.56),
+      width: w * 0.68,
+      height: h * 0.52,
+    );
+    canvas.drawOval(headRect, headPaint);
+
+    // Soft cream muzzle highlight for extra cuteness
+    final muzzlePaint = Paint()
+      ..color = Colors.white.withValues(alpha: option.darkEyes ? 0.34 : 0.14);
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.5, h * 0.56),
-        width: w * 0.62,
-        height: h * 0.48,
+        center: Offset(w * 0.5, h * 0.65),
+        width: w * 0.34,
+        height: h * 0.20,
       ),
-      headPaint,
+      muzzlePaint,
     );
 
-    final eyePaint = Paint()..color = eyeColor;
-    canvas.drawCircle(Offset(w * 0.39, h * 0.54), w * 0.045, eyePaint);
-    canvas.drawCircle(Offset(w * 0.61, h * 0.54), w * 0.045, eyePaint);
+    canvas.drawOval(headRect, outlinePaint);
 
-    final smilePaint = Paint()
-      ..color = eyeColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0
+    // Forehead tabby stripes
+    final stripePaint = Paint()
+      ..color = Colors.white.withValues(alpha: option.darkEyes ? 0.28 : 0.16)
+      ..strokeWidth = 2.4
       ..strokeCap = StrokeCap.round;
-    final mouth = Path()
-      ..moveTo(w * 0.45, h * 0.63)
-      ..quadraticBezierTo(w * 0.5, h * 0.68, w * 0.55, h * 0.63);
-    canvas.drawPath(mouth, smilePaint);
+    canvas.drawLine(
+      Offset(w * 0.5, h * 0.33),
+      Offset(w * 0.5, h * 0.40),
+      stripePaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.42, h * 0.34),
+      Offset(w * 0.44, h * 0.39),
+      stripePaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.58, h * 0.34),
+      Offset(w * 0.56, h * 0.39),
+      stripePaint,
+    );
 
+    // Eyes (happy arcs or sparkly round eyes)
+    if (option.happyEyes) {
+      final eyeArcPaint = Paint()
+        ..color = featureColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..strokeCap = StrokeCap.round;
+      final leftEye = Path()
+        ..moveTo(w * 0.32, h * 0.55)
+        ..quadraticBezierTo(w * 0.37, h * 0.47, w * 0.42, h * 0.55);
+      final rightEye = Path()
+        ..moveTo(w * 0.58, h * 0.55)
+        ..quadraticBezierTo(w * 0.63, h * 0.47, w * 0.68, h * 0.55);
+      canvas.drawPath(leftEye, eyeArcPaint);
+      canvas.drawPath(rightEye, eyeArcPaint);
+    } else {
+      final eyePaint = Paint()..color = featureColor;
+      final sparklePaint = Paint()..color = Colors.white;
+      canvas.drawCircle(Offset(w * 0.37, h * 0.53), w * 0.055, eyePaint);
+      canvas.drawCircle(Offset(w * 0.63, h * 0.53), w * 0.055, eyePaint);
+      canvas.drawCircle(Offset(w * 0.355, h * 0.51), w * 0.02, sparklePaint);
+      canvas.drawCircle(Offset(w * 0.615, h * 0.51), w * 0.02, sparklePaint);
+    }
+
+    // Rosy blush cheeks
     final cheekPaint = Paint()
-      ..color = const Color(0xFFFFA5B4).withValues(alpha: 0.55);
+      ..color = const Color(0xFFFF8FAB).withValues(alpha: 0.48);
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.31, h * 0.62),
-        width: w * 0.1,
-        height: h * 0.06,
+        center: Offset(w * 0.28, h * 0.62),
+        width: w * 0.13,
+        height: h * 0.075,
       ),
       cheekPaint,
     );
     canvas.drawOval(
       Rect.fromCenter(
-        center: Offset(w * 0.69, h * 0.62),
-        width: w * 0.1,
-        height: h * 0.06,
+        center: Offset(w * 0.72, h * 0.62),
+        width: w * 0.13,
+        height: h * 0.075,
       ),
       cheekPaint,
+    );
+
+    // Tiny pink nose
+    final nosePaint = Paint()..color = const Color(0xFFF28B9C);
+    final nosePath = Path()
+      ..moveTo(w * 0.47, h * 0.59)
+      ..lineTo(w * 0.53, h * 0.59)
+      ..quadraticBezierTo(w * 0.5, h * 0.63, w * 0.47, h * 0.59)
+      ..close();
+    canvas.drawPath(nosePath, nosePaint);
+
+    // Cute "w" cat mouth
+    final mouthPaint = Paint()
+      ..color = featureColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.9
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    final mouth = Path()
+      ..moveTo(w * 0.43, h * 0.64)
+      ..quadraticBezierTo(w * 0.465, h * 0.69, w * 0.5, h * 0.635)
+      ..quadraticBezierTo(w * 0.535, h * 0.69, w * 0.57, h * 0.64);
+    canvas.drawPath(mouth, mouthPaint);
+
+    // Delicate whiskers
+    final whiskerPaint = Paint()
+      ..color = featureColor.withValues(alpha: 0.45)
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round;
+    canvas.drawLine(
+      Offset(w * 0.11, h * 0.57),
+      Offset(w * 0.21, h * 0.59),
+      whiskerPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.11, h * 0.65),
+      Offset(w * 0.21, h * 0.63),
+      whiskerPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.89, h * 0.57),
+      Offset(w * 0.79, h * 0.59),
+      whiskerPaint,
+    );
+    canvas.drawLine(
+      Offset(w * 0.89, h * 0.65),
+      Offset(w * 0.79, h * 0.63),
+      whiskerPaint,
     );
   }
 
