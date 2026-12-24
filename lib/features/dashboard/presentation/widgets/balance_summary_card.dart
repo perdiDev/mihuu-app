@@ -42,6 +42,7 @@ class BalanceSummaryCard extends ConsumerWidget {
 
     return MihuuBalanceFrame(
       padding: const EdgeInsets.fromLTRB(22, 22, 22, 20),
+      reduceMotion: reduceMotion,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

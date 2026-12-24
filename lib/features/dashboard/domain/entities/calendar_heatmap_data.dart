@@ -30,7 +30,7 @@ class CalendarHeatmapMonth {
   final int year;
   final int month;
 
-  /// 0 for Monday, 6 for Sunday.
+  /// 0 for the first column of the week (Monday or Sunday based on config).
   final int firstWeekdayOffset;
   final List<CalendarHeatmapDay> days;
   final int noSpendDayCount;
@@ -42,11 +42,14 @@ CalendarHeatmapMonth buildCalendarHeatmap({
   required int month,
   required List<TransactionEntity> transactions,
   DateTime? today,
+  bool weekStartsOnMonday = true,
 }) {
   final refToday = today ?? DateTime.now();
   final todayDate = DateTime(refToday.year, refToday.month, refToday.day);
   final daysInMonth = DateTime(year, month + 1, 0).day;
-  final firstWeekdayOffset = DateTime(year, month, 1).weekday - 1;
+  final rawWeekday = DateTime(year, month, 1).weekday; // 1 = Mon .. 7 = Sun
+  final firstWeekdayOffset =
+      weekStartsOnMonday ? rawWeekday - 1 : rawWeekday % 7;
 
   final dailyExpense = <int, int>{};
   final dailyIncome = <int, int>{};

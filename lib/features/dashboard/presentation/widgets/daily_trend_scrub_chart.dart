@@ -1,18 +1,20 @@
 import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart' hide TextDirection;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 
 /// Interactive daily expense trend chart supporting touch scrubbing with
 /// subtle haptic feedback as the finger crosses each day's data point.
-class DailyTrendScrubChart extends StatefulWidget {
+class DailyTrendScrubChart extends ConsumerStatefulWidget {
   const DailyTrendScrubChart({
     super.key,
     required this.year,
@@ -27,10 +29,11 @@ class DailyTrendScrubChart extends StatefulWidget {
   final bool hideAmount;
 
   @override
-  State<DailyTrendScrubChart> createState() => _DailyTrendScrubChartState();
+  ConsumerState<DailyTrendScrubChart> createState() =>
+      _DailyTrendScrubChartState();
 }
 
-class _DailyTrendScrubChartState extends State<DailyTrendScrubChart> {
+class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
   static final _dateFmt = DateFormat('d MMM', 'id_ID');
   int? _activeDayIndex;
 
@@ -63,9 +66,18 @@ class _DailyTrendScrubChartState extends State<DailyTrendScrubChart> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final outdoorMode = ref.watch(
+      userProfileProvider.select((s) => s.outdoorContrastMode),
+    );
+    final now = DateTime.now();
+    final isCurrentMonth =
+        now.year == widget.year && now.month == widget.month;
+    final todayIndex = isCurrentMonth ? now.day - 1 : null;
     final daily = _buildDailyExpenses();
     final maxVal = daily.fold<int>(0, math.max);
     final total = daily.fold<int>(0, (sum, v) => sum + v);
+    final activeDays = daily.where((v) => v > 0).length;
+    final avgExpense = activeDays > 0 ? total ~/ activeDays : 0;
     final activeIdx = _activeDayIndex;
     final activeDate = activeIdx != null
         ? DateTime(widget.year, widget.month, activeIdx + 1)
@@ -143,10 +155,20 @@ class _DailyTrendScrubChartState extends State<DailyTrendScrubChart> {
                     painter: _TrendLinePainter(
                       values: daily,
                       maxValue: maxVal,
+                      averageValue: avgExpense,
                       activeIndex: activeIdx,
+                      todayIndex: todayIndex,
+                      outdoorMode: outdoorMode,
                       lineColor: ds.expenseColor,
-                      fillColor: ds.expenseColor.withValues(alpha: 0.14),
-                      gridColor: ds.cardBorder.withValues(alpha: 0.45),
+                      fillColor: ds.expenseColor.withValues(
+                        alpha: outdoorMode ? 0.24 : 0.14,
+                      ),
+                      gridColor: ds.cardBorder.withValues(
+                        alpha: outdoorMode ? 0.85 : 0.45,
+                      ),
+                      averageLineColor:
+                          theme.colorScheme.primary.withValues(alpha: 0.65),
+                      todayLineColor: theme.colorScheme.primary,
                       dotBorderColor: ds.cardBackground,
                     ),
                   ),
@@ -178,6 +200,32 @@ class _DailyTrendScrubChartState extends State<DailyTrendScrubChart> {
               ),
             ],
           ),
+          if (avgExpense > 0) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Container(
+                  width: 14,
+                  height: 2,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(1),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  widget.hideAmount
+                      ? 'Garis rata-rata: Rp ••••/hari'
+                      : 'Rata-rata: ${CurrencyFormatter.format(avgExpense)}/hari',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -188,19 +236,29 @@ class _TrendLinePainter extends CustomPainter {
   const _TrendLinePainter({
     required this.values,
     required this.maxValue,
+    required this.averageValue,
     required this.activeIndex,
+    required this.todayIndex,
+    required this.outdoorMode,
     required this.lineColor,
     required this.fillColor,
     required this.gridColor,
+    required this.averageLineColor,
+    required this.todayLineColor,
     required this.dotBorderColor,
   });
 
   final List<int> values;
   final int maxValue;
+  final int averageValue;
   final int? activeIndex;
+  final int? todayIndex;
+  final bool outdoorMode;
   final Color lineColor;
   final Color fillColor;
   final Color gridColor;
+  final Color averageLineColor;
+  final Color todayLineColor;
   final Color dotBorderColor;
 
   @override
@@ -233,8 +291,19 @@ class _TrendLinePainter extends CustomPainter {
         ),
     ];
 
+    final clampedToday = todayIndex?.clamp(0, values.length - 1);
+
+    if (clampedToday != null && clampedToday < values.length - 1) {
+      final todayX = points[clampedToday].dx;
+      canvas.drawRect(
+        Rect.fromLTRB(todayX, 0, size.width, size.height - 1),
+        Paint()..color = todayLineColor.withValues(alpha: 0.05),
+      );
+    }
+
+    final solidEnd = clampedToday ?? (points.length - 1);
     final path = Path()..moveTo(points.first.dx, points.first.dy);
-    for (var i = 1; i < points.length; i++) {
+    for (var i = 1; i <= solidEnd; i++) {
       final prev = points[i - 1];
       final curr = points[i];
       final midX = (prev.dx + curr.dx) * 0.5;
@@ -242,7 +311,7 @@ class _TrendLinePainter extends CustomPainter {
     }
 
     final fillPath = Path.from(path)
-      ..lineTo(points.last.dx, size.height - 1)
+      ..lineTo(points[solidEnd].dx, size.height - 1)
       ..lineTo(points.first.dx, size.height - 1)
       ..close();
 
@@ -253,15 +322,75 @@ class _TrendLinePainter extends CustomPainter {
         ..style = PaintingStyle.fill,
     );
 
+    if (outdoorMode) {
+      canvas.save();
+      canvas.clipPath(fillPath);
+      final hatchPaint = Paint()
+        ..color = lineColor.withValues(alpha: 0.25)
+        ..strokeWidth = 1.2;
+      for (double x = -size.height; x < size.width + size.height; x += 7) {
+        canvas.drawLine(
+          Offset(x, size.height),
+          Offset(x + size.height, 0),
+          hatchPaint,
+        );
+      }
+      canvas.restore();
+    }
+
     canvas.drawPath(
       path,
       Paint()
         ..color = lineColor
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.4
+        ..strokeWidth = outdoorMode ? 3.2 : 2.4
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
+
+    if (clampedToday != null) {
+      final todayX = points[clampedToday].dx;
+      final todayPaint = Paint()
+        ..color = todayLineColor.withValues(alpha: outdoorMode ? 0.95 : 0.7)
+        ..strokeWidth = outdoorMode ? 1.8 : 1.3;
+      for (double y = 0; y < size.height - 1; y += 6) {
+        canvas.drawLine(
+          Offset(todayX, y),
+          Offset(todayX, math.min(y + 3.5, size.height - 1)),
+          todayPaint,
+        );
+      }
+      final tp = TextPainter(
+        text: TextSpan(
+          text: 'Hari ini',
+          style: TextStyle(
+            fontSize: 9.5,
+            fontWeight: FontWeight.w800,
+            color: todayLineColor,
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final labelX = (todayX - tp.width / 2).clamp(0.0, size.width - tp.width);
+      tp.paint(canvas, Offset(labelX, 0));
+    }
+
+    if (averageValue > 0 && maxValue > 0) {
+      final avgY =
+          topPad + usableHeight * (1 - (averageValue / effectiveMax));
+      final dashPaint = Paint()
+        ..color = averageLineColor
+        ..strokeWidth = 1.3
+        ..strokeCap = StrokeCap.round;
+      const dashWidth = 5.0;
+      const dashGap = 4.0;
+      var x = 0.0;
+      while (x < size.width) {
+        final endX = math.min(x + dashWidth, size.width);
+        canvas.drawLine(Offset(x, avgY), Offset(endX, avgY), dashPaint);
+        x += dashWidth + dashGap;
+      }
+    }
 
     if (activeIndex != null && activeIndex! < points.length) {
       final pt = points[activeIndex!];
@@ -281,6 +410,9 @@ class _TrendLinePainter extends CustomPainter {
   bool shouldRepaint(covariant _TrendLinePainter oldDelegate) {
     return oldDelegate.activeIndex != activeIndex ||
         oldDelegate.maxValue != maxValue ||
+        oldDelegate.averageValue != averageValue ||
+        oldDelegate.todayIndex != todayIndex ||
+        oldDelegate.outdoorMode != outdoorMode ||
         oldDelegate.values.length != values.length;
   }
 }

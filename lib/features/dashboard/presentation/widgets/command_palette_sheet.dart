@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/widgets/highlighted_text.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
@@ -351,14 +352,16 @@ class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  HighlightedText(
                                     dest.title,
+                                    query: _query,
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  Text(
+                                  HighlightedText(
                                     dest.subtitle,
+                                    query: _query,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),
@@ -422,16 +425,18 @@ class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
+                                  HighlightedText(
                                     tx.title,
+                                    query: _query,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.titleSmall?.copyWith(
                                       fontWeight: FontWeight.w700,
                                     ),
                                   ),
-                                  Text(
+                                  HighlightedText(
                                     tx.categoryName ?? 'Tanpa kategori',
+                                    query: _query,
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: theme.colorScheme.onSurfaceVariant,
                                     ),

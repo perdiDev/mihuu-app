@@ -244,6 +244,10 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                             year: selectedMonth.year,
                             month: selectedMonth.month,
                             transactions: txs,
+                            weekStartsOnMonday: ref.watch(
+                              userProfileProvider
+                                  .select((s) => s.weekStartsOnMonday),
+                            ),
                           ),
                           const SizedBox(height: 16),
                           MoodBreakdownCard(transactions: txs),

@@ -13,18 +13,21 @@ class CalendarHeatmapCard extends StatefulWidget {
     required this.year,
     required this.month,
     required this.transactions,
+    this.weekStartsOnMonday = true,
   });
 
   final int year;
   final int month;
   final List<TransactionEntity> transactions;
+  final bool weekStartsOnMonday;
 
   @override
   State<CalendarHeatmapCard> createState() => _CalendarHeatmapCardState();
 }
 
 class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
-  static const _weekdays = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const _weekdaysMon = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+  static const _weekdaysSun = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
   int? _selectedDay;
 
   @override
@@ -44,7 +47,10 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
       year: widget.year,
       month: widget.month,
       transactions: widget.transactions,
+      weekStartsOnMonday: widget.weekStartsOnMonday,
     );
+    final weekdays =
+        widget.weekStartsOnMonday ? _weekdaysMon : _weekdaysSun;
 
     final noSpendBg =
         isDark ? const Color(0xFF1F4736) : const Color(0xFFD8F3E5);
@@ -106,7 +112,7 @@ class _CalendarHeatmapCardState extends State<CalendarHeatmapCard> {
           const SizedBox(height: 12),
           Row(
             children: [
-              for (final wd in _weekdays)
+              for (final wd in weekdays)
                 Expanded(
                   child: Center(
                     child: Text(

@@ -7,13 +7,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
+import '../../../../core/services/device_integration_service.dart';
 import '../../../../core/services/home_widget_service.dart';
+import '../../../../core/theme/currency_formatter.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/gentle_coach_mark.dart';
 import '../../../../core/widgets/mihuu_container_transform.dart';
 import '../../../../core/widgets/mihuu_error_state.dart';
-import '../../../../core/widgets/mihuu_step_progress_dialog.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/radial_swipe_fab.dart';
 import '../../../backup/data/backup_repository.dart';
@@ -21,7 +23,7 @@ import '../../../cards/presentation/widgets/dashboard_cards_strip.dart';
 import '../../../gamification/presentation/providers/gamification_providers.dart';
 import '../../../post_purchase/presentation/widgets/post_purchase_checkin_card.dart';
 import '../../../quick_inbox/presentation/providers/quick_inbox_provider.dart';
-import '../../../receipt_scanner/domain/repositories/receipt_scanner_repository.dart';
+import '../../../receipt_scanner/domain/entities/parsed_receipt.dart';
 import '../../../receipt_scanner/presentation/providers/receipt_scanner_providers.dart';
 import '../../../recurring/presentation/providers/recurring_providers.dart';
 import '../../../settings/presentation/providers/demo_mode_provider.dart';
@@ -72,13 +74,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   ];
 
   static const _homeWidgetService = HomeWidgetService();
+  static const _deviceIntegrationService = DeviceIntegrationService();
   final ScrollController _scrollController = ScrollController();
   bool _commandPaletteOpening = false;
+  DateTime? _lastBackPressedAt;
+  bool _showCollapsedBalance = false;
+  int? _lastObservedBalance;
+  int? _floatingDelta;
+  bool _deltaVisible = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_onDashboardScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final profile = ref.read(userProfileProvider);
       if (!profile.onboardingCompleted && mounted) {
@@ -94,8 +103,33 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _scrollController.removeListener(_onDashboardScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _onDashboardScroll() {
+    if (!_scrollController.hasClients) return;
+    final shouldShow = _scrollController.offset > 220;
+    if (shouldShow != _showCollapsedBalance) {
+      setState(() => _showCollapsedBalance = shouldShow);
+    }
+  }
+
+  void _triggerBalanceDelta(int newBalance) {
+    final prev = _lastObservedBalance;
+    _lastObservedBalance = newBalance;
+    if (prev == null || prev == newBalance) return;
+    final delta = newBalance - prev;
+    if (delta == 0) return;
+    setState(() {
+      _floatingDelta = delta;
+      _deltaVisible = true;
+    });
+    Future<void>.delayed(const Duration(milliseconds: 2400), () {
+      if (!mounted) return;
+      setState(() => _deltaVisible = false);
+    });
   }
 
   void _scrollToTop() {
@@ -115,12 +149,52 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   }
 
   Future<void> _handleWidgetLaunchAction() async {
+    final sharedPath =
+        await _deviceIntegrationService.consumeSharedImagePath();
+    if (mounted && sharedPath != null) {
+      await _openSharedImageScan(sharedPath);
+      return;
+    }
+
     final action = await _homeWidgetService.consumeLaunchAction();
     if (!mounted || action == null) return;
     if (action == 'add_transaction') {
       await showTransactionFormSheet(context);
     } else if (action == 'scan_receipt') {
       await _scanReceipt(context, ref);
+    } else if (action == 'quick_inbox') {
+      context.push('/antrean');
+    }
+  }
+
+  Future<void> _openSharedImageScan(String imagePath) async {
+    showMihuuToast(context, 'Membaca gambar yang dibagikan...');
+    try {
+      final parsed = await ref
+          .read(receiptScannerRepositoryProvider)
+          .scanImageFile(imagePath);
+      if (!mounted) return;
+      final noteLines = <String>[
+        if (parsed.items.isNotEmpty) 'Item terdeteksi: ${parsed.items.length}',
+        'Sumber: Share ke Mihuu',
+      ];
+      await showTransactionFormSheet(
+        context,
+        initialType: TransactionKind.expense,
+        initialTitle: parsed.merchantName,
+        initialAmount: parsed.totalAmount,
+        initialNote: noteLines.join(' · '),
+      );
+    } on Exception {
+      if (!mounted) return;
+      showMihuuToast(
+        context,
+        'Teks bukti transfer belum terbaca jelas, silakan isi manual ya.',
+      );
+      await showTransactionFormSheet(
+        context,
+        initialType: TransactionKind.expense,
+      );
     }
   }
 
@@ -197,7 +271,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final fabBottomOffset =
         MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4;
 
-    return MihuuThemedScaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final current = DateTime.now();
+        if (_lastBackPressedAt == null ||
+            current.difference(_lastBackPressedAt!) >
+                const Duration(seconds: 2)) {
+          _lastBackPressedAt = current;
+          showMihuuToast(context, 'Ketuk sekali lagi untuk keluar');
+          return;
+        }
+        SystemNavigator.pop();
+      },
+      child: MihuuThemedScaffold(
       floatingActionButton: Padding(
         padding: EdgeInsets.only(right: 4, bottom: fabBottomOffset),
         child: RadialSwipeFab(
@@ -234,6 +322,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               balance: summary.balance,
               hidden: profile.balanceHidden,
             );
+            _triggerBalanceDelta(summary.balance);
           });
 
           Widget? buildModule(String id) {
@@ -414,7 +503,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           }
 
           return MihuuHideOnScrollListener(
-            child: NotificationListener<OverscrollNotification>(
+            child: Stack(
+              children: [
+                NotificationListener<OverscrollNotification>(
             onNotification: (notification) {
               if (notification.overscroll < -18 && notification.metrics.pixels <= 0) {
                 _openCommandPalette();
@@ -603,60 +694,150 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ],
             ),
             ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !_showCollapsedBalance,
+                    child: AnimatedSlide(
+                      offset: _showCollapsedBalance
+                          ? Offset.zero
+                          : const Offset(0, -1.2),
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutCubic,
+                      child: AnimatedOpacity(
+                        opacity: _showCollapsedBalance ? 1.0 : 0.0,
+                        duration: const Duration(milliseconds: 180),
+                        child: Container(
+                          padding: EdgeInsets.fromLTRB(
+                            20,
+                            MediaQuery.viewPaddingOf(context).top + 8,
+                            20,
+                            10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: MihuuDesignSystem.of(context)
+                                .cardBackground
+                                .withValues(alpha: 0.94),
+                            border: Border(
+                              bottom: BorderSide(
+                                color: MihuuDesignSystem.of(context)
+                                    .cardBorder
+                                    .withValues(alpha: 0.65),
+                              ),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                'Saldo',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  profile.balanceHidden
+                                      ? 'Rp ••••'
+                                      : CurrencyFormatter.format(
+                                          summary.balance,
+                                        ),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              MihuuIconButton(
+                                icon: LucideIcons.arrowUp,
+                                tooltip: 'Kembali ke atas',
+                                size: 32,
+                                iconSize: 15,
+                                onPressed: _scrollToTop,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                if (_floatingDelta != null && !profile.balanceHidden)
+                  Positioned(
+                    top: MediaQuery.viewPaddingOf(context).top + 64,
+                    right: 22,
+                    child: IgnorePointer(
+                      child: AnimatedSlide(
+                        offset: _deltaVisible
+                            ? Offset.zero
+                            : const Offset(0, -0.5),
+                        duration: const Duration(milliseconds: 360),
+                        curve: Curves.easeOutCubic,
+                        child: AnimatedOpacity(
+                          opacity: _deltaVisible ? 1.0 : 0.0,
+                          duration: const Duration(milliseconds: 320),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (_floatingDelta! >= 0
+                                      ? MihuuDesignSystem.of(context)
+                                          .incomeColor
+                                      : MihuuDesignSystem.of(context)
+                                          .expenseColor)
+                                  .withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Text(
+                              CurrencyFormatter.formatSigned(
+                                _floatingDelta!.abs(),
+                                isIncome: _floatingDelta! >= 0,
+                              ),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           );
         },
       ),
+    ),
     );
   }
 
   Future<void> _scanReceipt(BuildContext context, WidgetRef ref) async {
-    final stepNotifier = ValueNotifier<int>(0);
-    var dialogShown = false;
-    try {
-      showMihuuStepProgressDialog(
-        context,
-        title: 'Memindai struk...',
-        steps: const [
-          'Membaca gambar struk',
-          'Mengenali harga & barang',
-          'Memeriksa total belanja',
-        ],
-        stepNotifier: stepNotifier,
-      );
-      dialogShown = true;
-      await Future<void>.delayed(const Duration(milliseconds: 180));
-      stepNotifier.value = 1;
-      final parsed =
-          await ref.read(receiptScannerRepositoryProvider).scanReceipt();
-      stepNotifier.value = 2;
-      if (parsed != null) {
-        await Future<void>.delayed(const Duration(milliseconds: 180));
-      }
-      if (dialogShown && context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-        dialogShown = false;
-      }
-      if (parsed == null || !context.mounted) return;
+    final parsed = await context.push<ParsedReceipt>('/scan-struk');
+    if (parsed == null || !context.mounted) return;
 
-      showMihuuToast(context, parsed.confidenceNote);
+    showMihuuToast(context, parsed.confidenceNote);
 
-      await showTransactionFormSheet(
-        context,
-        initialTitle: parsed.merchantName,
-        initialAmount: parsed.totalAmount,
-        initialOccurredAt: parsed.occurredAt,
-        initialNote:
-            parsed.items.isEmpty ? null : parsed.items.take(3).join('\n'),
-      );
-    } on ReceiptScanFailure catch (e) {
-      if (dialogShown && context.mounted) {
-        Navigator.of(context, rootNavigator: true).pop();
-      }
-      if (!context.mounted) return;
-      showMihuuToast(context, e.message);
-    } finally {
-      stepNotifier.dispose();
-    }
+    await showTransactionFormSheet(
+      context,
+      initialTitle: parsed.merchantName,
+      initialAmount: parsed.totalAmount,
+      initialOccurredAt: parsed.occurredAt,
+      initialNote:
+          parsed.items.isEmpty ? null : parsed.items.take(3).join('\n'),
+    );
   }
 
   Future<void> _confirmDelete(
