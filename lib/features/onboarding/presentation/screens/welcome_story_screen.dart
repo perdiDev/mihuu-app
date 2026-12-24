@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/utils/rupiah_input_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -95,6 +96,7 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     return MihuuThemedScaffold(
       body: SafeArea(
         child: Column(
@@ -129,32 +131,41 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
                 children: [
                   _StorySlide(
                     icon: LucideIcons.cat,
-                    title: 'Halo! Aku Mihuu 🐾',
-                    body:
-                        'Teman kecilmu yang siap menemani mencatat keuangan harian secara 100% offline, privat, dan bebas stres.',
+                    title: isEn ? 'Hi! I am Mihuu' : 'Halo! Aku Mihuu 🐾',
+                    body: isEn
+                        ? 'Your tiny companion for tracking daily finances 100% offline, privately, and stress-free.'
+                        : 'Teman kecilmu yang siap menemani mencatat keuangan harian secara 100% offline, privat, dan bebas stres.',
                   ),
                   _StorySlide(
                     icon: LucideIcons.heart,
-                    title: 'Boleh aku panggil siapa?',
-                    body:
-                        'Biar sapaan di Beranda terasa hangat dan spesial setiap hari.',
+                    title: isEn
+                        ? 'What should I call you?'
+                        : 'Boleh aku panggil siapa?',
+                    body: isEn
+                        ? 'So the Home greeting feels warm and personal every day.'
+                        : 'Biar sapaan di Beranda terasa hangat dan spesial setiap hari.',
                     child: MihuuTextField(
                       controller: _nicknameCtrl,
-                      label: 'Nama panggilan',
-                      hint: 'Mis. Alya, Sayang, Bestie',
+                      label: isEn ? 'Nickname' : 'Nama panggilan',
+                      hint: isEn
+                          ? 'e.g. Alya, Alex, Bestie'
+                          : 'Mis. Alya, Sayang, Bestie',
                     ),
                   ),
                   _StorySlide(
                     icon: LucideIcons.calendarHeart,
-                    title: 'Kapan tanggal gajianmu?',
-                    body:
-                        'Supaya Mihuu bisa menghitung mundur dengan lembut saat akhir bulan.',
+                    title: isEn
+                        ? 'When is your payday?'
+                        : 'Kapan tanggal gajianmu?',
+                    body: isEn
+                        ? 'So Mihuu can gently count down toward the end of the month.'
+                        : 'Supaya Mihuu bisa menghitung mundur dengan lembut saat akhir bulan.',
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [1, 5, 10, 15, 20, 25, 28].map((day) {
                         return MihuuChip(
-                          label: 'Tgl $day',
+                          label: isEn ? 'Day $day' : 'Tgl $day',
                           selected: _paydayDay == day,
                           onTap: () => setState(() => _paydayDay = day),
                         );
@@ -163,13 +174,18 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
                   ),
                   _StorySlide(
                     icon: LucideIcons.wallet,
-                    title: 'Berapa saldo awal di dompet Tunai?',
-                    body:
-                        'Opsional — boleh dilewati atau diubah kapan saja di menu Kartu & Dompet.',
+                    title: isEn
+                        ? 'Starting cash wallet balance?'
+                        : 'Berapa saldo awal di dompet Tunai?',
+                    body: isEn
+                        ? 'Optional — you can skip or change it anytime in Cards & Wallets.'
+                        : 'Opsional — boleh dilewati atau diubah kapan saja di menu Kartu & Dompet.',
                     child: MihuuTextField(
                       controller: _balanceCtrl,
-                      label: 'Saldo awal Tunai (Rp)',
-                      hint: 'Mis. 500.000',
+                      label: isEn
+                          ? 'Starting cash balance (Rp)'
+                          : 'Saldo awal Tunai (Rp)',
+                      hint: isEn ? 'e.g. 500.000' : 'Mis. 500.000',
                       keyboardType: TextInputType.number,
                       inputFormatters: const [RupiahInputFormatter()],
                     ),
@@ -183,7 +199,7 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
                 children: [
                   if (_pageIndex < 3)
                     MihuuButton(
-                      label: 'Lewati',
+                      label: isEn ? 'Skip' : 'Lewati',
                       variant: MihuuButtonVariant.soft,
                       onPressed: _finish,
                     ),
@@ -191,8 +207,12 @@ class _WelcomeStoryScreenState extends ConsumerState<WelcomeStoryScreen> {
                   Expanded(
                     child: MihuuButton(
                       label: _pageIndex == 3
-                          ? (_saving ? 'Menyimpan...' : 'Mulai Bareng Mihuu')
-                          : 'Lanjut',
+                          ? (_saving
+                                ? (isEn ? 'Saving...' : 'Menyimpan...')
+                                : (isEn
+                                      ? 'Start with Mihuu'
+                                      : 'Mulai Bareng Mihuu'))
+                          : (isEn ? 'Next' : 'Lanjut'),
                       icon: _pageIndex == 3
                           ? LucideIcons.sparkles
                           : LucideIcons.arrowRight,
