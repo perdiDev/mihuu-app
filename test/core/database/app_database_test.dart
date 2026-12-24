@@ -38,6 +38,15 @@ void main() {
     expect(incomes, ['Gaji', 'Bonus', 'Hadiah', 'Lainnya']);
   });
 
+  test('seeds 2 default cards (Cash and Tabungan) on first creation',
+      () async {
+    final allCards = await db.select(db.cards).get();
+    expect(allCards.length, 2);
+    expect(allCards.every((c) => c.isDefault), isTrue);
+    expect(allCards.map((c) => c.name).toList(), ['Cash', 'Tabungan']);
+    expect(allCards.every((c) => c.initialBalance == 0), isTrue);
+  });
+
   test(
     'inserts and queries transaction with exact integer Rupiah amount',
     () async {
@@ -48,6 +57,9 @@ void main() {
                     t.type.equalsValue(TransactionType.expense),
               ))
               .getSingle();
+      final cashCard = await (db.select(db.cards)
+            ..where((c) => c.kind.equalsValue(CardKind.cash)))
+          .getSingle();
 
       final occurredAt = DateTime.utc(2026, 12, 23, 12, 0);
       final insertedId = await db
@@ -58,8 +70,11 @@ void main() {
               amount: 25000,
               type: TransactionType.expense,
               categoryId: foodCategory.id,
+              cardId: cashCard.id,
               occurredAt: occurredAt,
               note: const Value('Di dekat kantor'),
+              tag: const Value('Event - Jalan ke Malino'),
+              imagePath: const Value('/docs/transaction_images/tx_1.jpg'),
             ),
           );
 
@@ -71,13 +86,17 @@ void main() {
       expect(saved.amount, 25000);
       expect(saved.type, TransactionType.expense);
       expect(saved.categoryId, foodCategory.id);
+      expect(saved.cardId, cashCard.id);
       expect(saved.note, 'Di dekat kantor');
+      expect(saved.tag, 'Event - Jalan ke Malino');
+      expect(saved.imagePath, '/docs/transaction_images/tx_1.jpg');
       expect(CurrencyFormatter.format(saved.amount), 'Rp25.000');
     },
   );
 
   test('rejects non-positive transaction amount', () async {
     final category = await db.select(db.categories).get();
+    final cards = await db.select(db.cards).get();
     final occurredAt = DateTime.utc(2026, 12, 23, 12, 0);
 
     await expectLater(
@@ -89,6 +108,7 @@ void main() {
               amount: 0,
               type: TransactionType.expense,
               categoryId: category.first.id,
+              cardId: cards.first.id,
               occurredAt: occurredAt,
             ),
           ),
@@ -97,6 +117,7 @@ void main() {
   });
 
   test('enforces foreign key constraint on categoryId', () async {
+    final cards = await db.select(db.cards).get();
     final occurredAt = DateTime.utc(2026, 12, 23, 12, 0);
 
     await expectLater(
@@ -108,10 +129,173 @@ void main() {
               amount: 10000,
               type: TransactionType.expense,
               categoryId: 9999,
+              cardId: cards.first.id,
               occurredAt: occurredAt,
             ),
           ),
       throwsA(isA<SqliteException>()),
     );
   });
+
+  test('rejects negative card initialBalance', () async {
+    await expectLater(
+      db.into(db.cards).insert(
+            CardsCompanion.insert(
+              name: 'Minus',
+              kind: CardKind.bank,
+              initialBalance: const Value(-1000),
+              colorHex: 0xFF3B6EA5,
+              iconKey: 'account_balance',
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
+  test('inserts budget with exact integer Rupiah limit and enforces constraints',
+      () async {
+    final foodCategory = await (db.select(db.categories)
+          ..where(
+            (t) =>
+                t.name.equals('Makan & Minum') &
+                t.type.equalsValue(TransactionType.expense),
+          ))
+        .getSingle();
+
+    final budgetId = await db.into(db.budgets).insert(
+          BudgetsCompanion.insert(
+            categoryId: foodCategory.id,
+            year: 2026,
+            month: 12,
+            limitAmount: 1500000,
+          ),
+        );
+
+    final saved = await (db.select(db.budgets)
+          ..where((t) => t.id.equals(budgetId)))
+        .getSingle();
+    expect(saved.categoryId, foodCategory.id);
+    expect(saved.year, 2026);
+    expect(saved.month, 12);
+    expect(saved.limitAmount, 1500000);
+
+    // Duplicate (categoryId, year, month) rejected
+    await expectLater(
+      db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              categoryId: foodCategory.id,
+              year: 2026,
+              month: 12,
+              limitAmount: 2000000,
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+
+    // Non-positive limit rejected
+    await expectLater(
+      db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              categoryId: foodCategory.id,
+              year: 2026,
+              month: 11,
+              limitAmount: 0,
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+
+    // Invalid month rejected
+    await expectLater(
+      db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              categoryId: foodCategory.id,
+              year: 2026,
+              month: 13,
+              limitAmount: 500000,
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
+  test(
+    'upgrades from v8 when newer columns, tables, and indexes already exist',
+    () async {
+      final legacyDb = AppDatabase(
+        NativeDatabase.memory(
+          setup: (rawDb) {
+            rawDb.execute('PRAGMA user_version = 8;');
+            rawDb.execute('''
+              CREATE TABLE categories (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                type TEXT NOT NULL,
+                icon_key TEXT NOT NULL,
+                color_hex INTEGER NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE cards (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                initial_balance INTEGER NOT NULL DEFAULT 0,
+                color_hex INTEGER NOT NULL,
+                icon_key TEXT NOT NULL,
+                is_default INTEGER NOT NULL DEFAULT 0,
+                is_hidden INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute('''
+              CREATE TABLE transactions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                title TEXT NOT NULL,
+                amount INTEGER NOT NULL CHECK (amount > 0),
+                type TEXT NOT NULL,
+                category_id INTEGER NOT NULL REFERENCES categories(id),
+                card_id INTEGER NOT NULL REFERENCES cards(id),
+                occurred_at INTEGER NOT NULL,
+                note TEXT,
+                tag TEXT,
+                image_path TEXT,
+                mood TEXT,
+                is_worth_it INTEGER NOT NULL DEFAULT 0,
+                deleted_at INTEGER,
+                created_at INTEGER NOT NULL
+              );
+            ''');
+            rawDb.execute(
+              'CREATE INDEX idx_transactions_deleted_at ON transactions (deleted_at);',
+            );
+            rawDb.execute('''
+              CREATE TABLE transaction_splits (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                transaction_id INTEGER NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+                category_id INTEGER NOT NULL REFERENCES categories(id),
+                amount INTEGER NOT NULL CHECK (amount > 0),
+                note TEXT
+              );
+            ''');
+          },
+        ),
+      );
+      addTearDown(legacyDb.close);
+
+      final cards = await legacyDb.select(legacyDb.cards).get();
+      final transactions = await legacyDb.select(legacyDb.transactions).get();
+      final arisan = await legacyDb.select(legacyDb.arisanGroups).get();
+      final accounts = await legacyDb.select(legacyDb.favoriteAccounts).get();
+      final splits = await legacyDb.select(legacyDb.transactionSplits).get();
+
+      expect(cards, isEmpty);
+      expect(transactions, isEmpty);
+      expect(arisan, isEmpty);
+      expect(accounts, isEmpty);
+      expect(splits, isEmpty);
+    },
+  );
 }

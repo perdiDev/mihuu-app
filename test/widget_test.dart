@@ -1,7 +1,14 @@
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:mihuu/core/router/app_router.dart';
 import 'package:mihuu/core/theme/app_theme_provider.dart';
+import 'package:mihuu/core/theme/app_theme_state.dart';
+import 'package:mihuu/core/theme/theme_preset.dart';
+import 'package:mihuu/core/widgets/mihuu_ui.dart';
+import 'package:mihuu/features/cards/domain/entities/card_entity.dart';
+import 'package:mihuu/features/cards/presentation/providers/card_providers.dart';
 import 'package:mihuu/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:mihuu/features/dashboard/presentation/providers/dashboard_providers.dart';
 import 'package:mihuu/features/transactions/domain/entities/category_entity.dart';
@@ -12,13 +19,60 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   late SharedPreferences prefs;
 
+  final now = DateTime.utc(2026, 12, 23);
+  final sampleCards = [
+    CardEntity(
+      id: 1,
+      name: 'Cash',
+      kind: CardType.cash,
+      initialBalance: 100000,
+      colorHex: 0xFF2E6F4E,
+      iconKey: 'payments',
+      isDefault: true,
+      createdAt: now,
+      updatedAt: now,
+    ),
+    CardEntity(
+      id: 2,
+      name: 'Tabungan',
+      kind: CardType.savings,
+      initialBalance: 500000,
+      colorHex: 0xFF3B6EA5,
+      iconKey: 'savings',
+      isDefault: true,
+      createdAt: now,
+      updatedAt: now,
+    ),
+  ];
+  final sampleSummaries = sampleCards
+      .map(
+        (c) => CardBalanceSummary(card: c, totalIncome: 0, totalExpense: 0),
+      )
+      .toList();
+
   setUpAll(() async {
     await initializeDateFormatting('id_ID');
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
   });
 
-  testWidgets('MihuuApp renders bottom navigation tabs', (tester) async {
+  setUp(() async {
+    await prefs.clear();
+    await prefs.setBool('mihuu_onboarding_completed', true);
+  });
+
+  test('AppThemeState defaults to Plus Jakarta Sans and hidden nav labels', () {
+    const state = AppThemeState();
+    expect(state.fontFamily, MihuuFontFamily.plusJakartaSans);
+    expect(state.showNavLabels, isFalse);
+
+    final restored = AppThemeState.fromJson(const {});
+    expect(restored.fontFamily, MihuuFontFamily.plusJakartaSans);
+    expect(restored.showNavLabels, isFalse);
+  });
+
+  testWidgets('MihuuApp hides bottom nav labels by default and shows default cards',
+      (tester) async {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -33,21 +87,35 @@ void main() {
               ),
             ),
           ),
+          cardsListProvider.overrideWith((ref) => Stream.value(sampleCards)),
+          cardBalanceSummariesProvider.overrideWithValue(
+            AsyncData(sampleSummaries),
+          ),
         ],
         child: const MihuuApp(),
       ),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Beranda'), findsWidgets);
-    expect(find.text('Riwayat'), findsOneWidget);
-    expect(find.text('Pengaturan'), findsOneWidget);
+    expect(find.byType(MihuuBottomNav), findsOneWidget);
+    // Labels are hidden under bottom navbar icons by default
+    expect(find.text('Budget'), findsNothing);
+    expect(find.text('Dashboard'), findsNothing);
+    expect(find.text('Pengaturan'), findsNothing);
+    // Default cards appear on Beranda strip
+    expect(find.text('Cash'), findsOneWidget);
+    expect(find.text('Tabungan'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Bulan ini masih kosong nih~'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Bulan ini masih kosong nih~'), findsOneWidget);
   });
 
-  testWidgets('Catat Manual sheet and Riwayat tab render with id_ID locale', (
-    tester,
-  ) async {
+  testWidgets('MihuuApp shows bottom nav labels when enabled in settings',
+      (tester) async {
+    await ThemeStorage(prefs).save(const AppThemeState(showNavLabels: true));
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -61,6 +129,45 @@ void main() {
                 recentTransactions: [],
               ),
             ),
+          ),
+          cardsListProvider.overrideWith((ref) => Stream.value(sampleCards)),
+          cardBalanceSummariesProvider.overrideWithValue(
+            AsyncData(sampleSummaries),
+          ),
+        ],
+        child: const MihuuApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Beranda'), findsWidgets);
+    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Pengaturan'), findsOneWidget);
+  });
+
+  testWidgets('Catat Manual sheet, Cards, and Riwayat routes work cleanly', (
+    tester,
+  ) async {
+    appRouter.go('/beranda');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          currentMonthDashboardSummaryProvider.overrideWithValue(
+            const AsyncData(
+              DashboardSummary(
+                balance: 0,
+                totalIncome: 0,
+                totalExpense: 0,
+                recentTransactions: [],
+              ),
+            ),
+          ),
+          cardsListProvider.overrideWith((ref) => Stream.value(sampleCards)),
+          cardBalanceSummariesProvider.overrideWithValue(
+            AsyncData(sampleSummaries),
           ),
           categoriesByTypeProvider(TransactionKind.expense).overrideWith(
             (ref) => Stream.value(const [
@@ -84,16 +191,76 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Catat Manual'));
+    final fabBottom = tester.getBottomRight(find.byTooltip('Catat Manual')).dy;
+    final scanBottom = tester.getBottomRight(find.byTooltip('Scan Struk')).dy;
+    final navTop = tester.getTopRight(find.byType(MihuuBottomNav)).dy;
+    expect(scanBottom, lessThan(fabBottom));
+    expect(navTop - fabBottom, greaterThanOrEqualTo(16.0));
+
+    await tester.tap(find.byTooltip('Catat Manual'));
     await tester.pumpAndSettle();
     expect(find.text('Catat transaksi'), findsOneWidget);
+    expect(find.text('Kartu / Dompet'), findsOneWidget);
     expect(find.textContaining('Tanggal:'), findsOneWidget);
 
-    await tester.tapAt(const Offset(10, 10));
+    await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Riwayat'));
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -240));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kelola'));
+    await tester.pumpAndSettle();
+    expect(find.text('Kartu & Dompet'), findsOneWidget);
+    expect(find.byType(MihuuBottomNav), findsNothing);
+    appRouter.go('/beranda');
+    await tester.pumpAndSettle();
+
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Riwayat Transaksi'));
     await tester.pumpAndSettle();
     expect(find.text('Belum ada catatan bulan ini'), findsOneWidget);
+    expect(find.byType(MihuuBottomNav), findsNothing);
+    appRouter.go('/beranda');
+  });
+
+  testWidgets('ThemeStudioScreen hides MihuuBottomNav when opened from shell', (
+    tester,
+  ) async {
+    appRouter.go('/beranda');
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          currentMonthDashboardSummaryProvider.overrideWithValue(
+            const AsyncData(
+              DashboardSummary(
+                balance: 0,
+                totalIncome: 0,
+                totalExpense: 0,
+                recentTransactions: [],
+              ),
+            ),
+          ),
+          cardsListProvider.overrideWith((ref) => Stream.value(sampleCards)),
+          cardBalanceSummariesProvider.overrideWithValue(
+            AsyncData(sampleSummaries),
+          ),
+        ],
+        child: const MihuuApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byType(MihuuBottomNav), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Studio Tema'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Studio Tema Mihuu'), findsOneWidget);
+    expect(find.text('Font Aplikasi'), findsOneWidget);
+    expect(find.text('Label Bottom Navbar'), findsOneWidget);
+    expect(find.byType(MihuuBottomNav), findsNothing);
+    appRouter.go('/beranda');
   });
 }

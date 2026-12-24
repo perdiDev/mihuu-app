@@ -74,6 +74,7 @@ void main() {
 
       final loaded = containerB.read(appThemeProvider);
       expect(loaded.activePreset, MihuuThemePreset.popKomik);
+      expect(loaded.appearanceMode, MihuuAppearanceMode.system);
       expect(
         loaded.customizationFor(MihuuThemePreset.popKomik),
         const ThemeCustomization(primaryHex: 0xFFFFEE58, accentHex: 0xFF7AE5C2),
@@ -85,6 +86,34 @@ void main() {
       expect(
         loaded.customizationFor(MihuuThemePreset.mihuuPastel).isEmpty,
         isTrue,
+      );
+    });
+
+    test('persists appearance mode selection', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final containerA = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(containerA.dispose);
+
+      expect(
+        containerA.read(appThemeProvider).activePreset,
+        MihuuThemePreset.minimal,
+      );
+      await containerA
+          .read(appThemeProvider.notifier)
+          .selectAppearanceMode(MihuuAppearanceMode.dark);
+
+      final containerB = ProviderContainer(
+        overrides: [sharedPreferencesProvider.overrideWithValue(prefs)],
+      );
+      addTearDown(containerB.dispose);
+
+      expect(
+        containerB.read(appThemeProvider).appearanceMode,
+        MihuuAppearanceMode.dark,
       );
     });
 
@@ -132,7 +161,11 @@ void main() {
   });
 
   group('MihuuTheme presets and MihuuDesignSystem', () {
-    test('builds all 6 presets with distinct design tokens', () {
+    test('builds all 10 presets with distinct design tokens', () {
+      final minimal = MihuuTheme.buildTheme(MihuuThemePreset.minimal);
+      final brutalist = MihuuTheme.buildTheme(MihuuThemePreset.brutalist);
+      final pill = MihuuTheme.buildTheme(MihuuThemePreset.pill);
+      final pixel = MihuuTheme.buildTheme(MihuuThemePreset.pixel);
       final pastel = MihuuTheme.buildTheme(MihuuThemePreset.mihuuPastel);
       final pop = MihuuTheme.buildTheme(MihuuThemePreset.popKomik);
       final cloud = MihuuTheme.buildTheme(MihuuThemePreset.awanKapas);
@@ -140,6 +173,34 @@ void main() {
       final crystal = MihuuTheme.buildTheme(MihuuThemePreset.kacaKristal);
       final night = MihuuTheme.buildTheme(MihuuThemePreset.kucingMalam);
 
+      expect(
+        MihuuTheme.light.extension<MihuuDesignSystem>()!.heroDecoration,
+        MihuuHeroDecoration.none,
+      );
+      expect(
+        minimal.extension<MihuuDesignSystem>()!.shadowStyle,
+        MihuuShadowStyle.flat,
+      );
+      expect(
+        brutalist.extension<MihuuDesignSystem>()!.shadowStyle,
+        MihuuShadowStyle.hardOffset,
+      );
+      expect(
+        brutalist.extension<MihuuDesignSystem>()!.cardRadius,
+        2,
+      );
+      expect(
+        pill.extension<MihuuDesignSystem>()!.buttonRadius,
+        999,
+      );
+      expect(
+        pixel.extension<MihuuDesignSystem>()!.backgroundPattern,
+        MihuuBackgroundPattern.pixelGrid,
+      );
+      expect(
+        pixel.extension<MihuuDesignSystem>()!.cardRadius,
+        0,
+      );
       expect(
         pastel.extension<MihuuDesignSystem>()!.heroDecoration,
         MihuuHeroDecoration.catEars,
@@ -178,6 +239,18 @@ void main() {
         night.extension<MihuuDesignSystem>()!.shadowStyle,
         MihuuShadowStyle.subtleGlow,
       );
+
+      final minimalDark = MihuuTheme.buildTheme(
+        MihuuThemePreset.minimal,
+        brightness: Brightness.dark,
+      );
+      expect(minimalDark.brightness, Brightness.dark);
+
+      final nightLight = MihuuTheme.buildTheme(
+        MihuuThemePreset.kucingMalam,
+        brightness: Brightness.light,
+      );
+      expect(nightLight.brightness, Brightness.light);
     });
 
     test('lerp smoothly interpolates numeric and color tokens', () {
