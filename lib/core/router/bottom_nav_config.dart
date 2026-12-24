@@ -25,6 +25,8 @@ class BottomNavItemMeta {
     required this.label,
     required this.routePath,
     required this.description,
+    this.labelEn,
+    this.descriptionEn,
     this.locked = false,
   });
 
@@ -32,7 +34,13 @@ class BottomNavItemMeta {
   final String label;
   final String routePath;
   final String description;
+  final String? labelEn;
+  final String? descriptionEn;
   final bool locked;
+
+  String localizedLabel({required bool isEn}) => isEn ? (labelEn ?? label) : label;
+  String localizedDescription({required bool isEn}) =>
+      isEn ? (descriptionEn ?? description) : description;
 }
 
 class BottomNavConfig {
@@ -68,64 +76,84 @@ class BottomNavConfig {
     BottomNavItemMeta(
       id: BottomNavTabId.beranda,
       label: 'Beranda',
+      labelEn: 'Home',
       routePath: '/beranda',
       description: 'Ringkasan saldo, pintasan cepat & catatan terbaru',
+      descriptionEn: 'Balance summary, quick shortcuts & recent logs',
       locked: true,
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.riwayat,
       label: 'Transaksi',
+      labelEn: 'Transactions',
       routePath: '/riwayat',
       description: 'Daftar semua transaksi, filter & edit massal',
+      descriptionEn: 'All transactions, filters & bulk edit',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.budget,
       label: 'Budget',
+      labelEn: 'Budget',
       routePath: '/budget',
       description: 'Batas pengeluaran bulanan per kategori',
+      descriptionEn: 'Monthly spending limits per category',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.dashboard,
       label: 'Dashboard',
+      labelEn: 'Dashboard',
       routePath: '/dashboard',
       description: 'Grafik arus kas & analitik pengeluaran',
+      descriptionEn: 'Cashflow charts & spending analytics',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.pengaturan,
       label: 'Pengaturan',
+      labelEn: 'Settings',
       routePath: '/pengaturan',
       description: 'Tema, backup offline, privasi & kustomisasi',
+      descriptionEn: 'Theme, offline backup, privacy & customization',
       locked: true,
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.kartu,
       label: 'Kartu',
+      labelEn: 'Cards',
       routePath: '/kartu',
       description: 'Saldo dompet tunai, rekening bank & e-wallet',
+      descriptionEn: 'Cash, bank accounts & e-wallet balances',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.tabungan,
       label: 'Tabungan',
+      labelEn: 'Savings',
       routePath: '/tabungan',
       description: 'Celengan target & progres menabung',
+      descriptionEn: 'Savings goals & progress',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.langganan,
       label: 'Langganan',
+      labelEn: 'Subscriptions',
       routePath: '/langganan',
       description: 'Radar tagihan rutin & pengingat free trial',
+      descriptionEn: 'Recurring bills & free trial reminders',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.belanja,
       label: 'Belanja',
+      labelEn: 'Shopping',
       routePath: '/daftar-belanja',
       description: 'Daftar belanja kasir, otomatis jadi 1 transaksi',
+      descriptionEn: 'Shopping checklist that converts into 1 transaction',
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.antrean,
       label: 'Antrean',
+      labelEn: 'Queue',
       routePath: '/antrean',
       description: 'Draf kilat 2 detik untuk dirapikan nanti',
+      descriptionEn: 'Quick 2-second drafts to organize later',
     ),
   ];
 
