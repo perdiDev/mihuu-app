@@ -1,0 +1,145 @@
+import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/entities/transaction_entity.dart';
+
+class CashflowRunwayResult {
+  const CashflowRunwayResult({
+    required this.currentBalance,
+    required this.totalExpenseInWindow,
+    required this.dailyAverageExpense,
+    required this.windowDays,
+    required this.daysRemaining,
+    required this.estimatedEmptyDate,
+    required this.message,
+    required this.hasData,
+  });
+
+  final int currentBalance;
+  final int totalExpenseInWindow;
+  final int dailyAverageExpense;
+  final int windowDays;
+  final int? daysRemaining;
+  final DateTime? estimatedEmptyDate;
+  final String message;
+  final bool hasData;
+}
+
+class CashflowRunwayCalculator {
+  const CashflowRunwayCalculator._();
+
+  static const List<String> _monthsId = [
+    'Januari',
+    'Februari',
+    'Maret',
+    'April',
+    'Mei',
+    'Juni',
+    'Juli',
+    'Agustus',
+    'September',
+    'Oktober',
+    'November',
+    'Desember',
+  ];
+
+  /// Computes how many days [currentBalance] can last based on average daily
+  /// expense over the last [windowDays] (typically 14-30 days).
+  static CashflowRunwayResult compute({
+    required int currentBalance,
+    required List<TransactionEntity> recentTransactions,
+    required DateTime now,
+    int windowDays = 30,
+  }) {
+    final safeWindow = windowDays.clamp(14, 30);
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final windowStart = todayStart.subtract(Duration(days: safeWindow - 1));
+
+    var totalExpense = 0;
+    final activeDays = <DateTime>{};
+
+    for (final tx in recentTransactions) {
+      if (tx.type != TransactionKind.expense) continue;
+      final local = tx.occurredAt.toLocal();
+      final txDay = DateTime(local.year, local.month, local.day);
+      if (txDay.isBefore(windowStart) || txDay.isAfter(todayStart)) continue;
+      totalExpense += tx.amount;
+      activeDays.add(txDay);
+    }
+
+    if (totalExpense <= 0) {
+      return CashflowRunwayResult(
+        currentBalance: currentBalance,
+        totalExpenseInWindow: 0,
+        dailyAverageExpense: 0,
+        windowDays: safeWindow,
+        daysRemaining: null,
+        estimatedEmptyDate: null,
+        hasData: false,
+        message:
+            'Belum ada cukup pengeluaran $safeWindow hari terakhir untuk hitung umur saldo.',
+      );
+    }
+
+    // Use span of at least 14 days once data spans a week, or actual active span
+    // so new users still get an honest estimate without artificially tiny averages.
+    final earliestDay = activeDays.reduce((a, b) => a.isBefore(b) ? a : b);
+    final spanDays = (todayStart.difference(earliestDay).inDays + 1)
+        .clamp(1, safeWindow);
+    final effectiveDivisor = spanDays < 14 ? spanDays : safeWindow;
+    final dailyAvg = (totalExpense + effectiveDivisor ~/ 2) ~/ effectiveDivisor;
+
+    if (currentBalance <= 0) {
+      return CashflowRunwayResult(
+        currentBalance: currentBalance,
+        totalExpenseInWindow: totalExpense,
+        dailyAverageExpense: dailyAvg,
+        windowDays: effectiveDivisor,
+        daysRemaining: 0,
+        estimatedEmptyDate: todayStart,
+        hasData: true,
+        message:
+            'Saldo sudah habis atau minus nih. Saatnya rem jajan dulu ya.',
+      );
+    }
+
+    if (dailyAvg <= 0) {
+      return CashflowRunwayResult(
+        currentBalance: currentBalance,
+        totalExpenseInWindow: totalExpense,
+        dailyAverageExpense: 0,
+        windowDays: effectiveDivisor,
+        daysRemaining: null,
+        estimatedEmptyDate: null,
+        hasData: false,
+        message: 'Pengeluaran masih sangat kecil, saldo aman banget!',
+      );
+    }
+
+    final daysLeft = currentBalance ~/ dailyAvg;
+    final cappedDateDays = daysLeft.clamp(0, 3650);
+    final emptyDate = todayStart.add(Duration(days: cappedDateDays));
+    final dateLabel = '${emptyDate.day} ${_monthsId[emptyDate.month - 1]}';
+
+    final String msg;
+    if (daysLeft <= 0) {
+      msg =
+          'Dengan ritme jajan sekarang, saldo kemungkinan habis hari ini.';
+    } else if (daysLeft > 365) {
+      msg =
+          'Dengan ritme jajan sekarang, saldo cukup untuk lebih dari 1 tahun lagi.';
+    } else {
+      msg =
+          'Dengan ritme jajan sekarang, saldo cukup untuk $daysLeft hari lagi (sampai $dateLabel).';
+    }
+
+    return CashflowRunwayResult(
+      currentBalance: currentBalance,
+      totalExpenseInWindow: totalExpense,
+      dailyAverageExpense: dailyAvg,
+      windowDays: effectiveDivisor,
+      daysRemaining: daysLeft,
+      estimatedEmptyDate: emptyDate,
+      hasData: true,
+      message: msg,
+    );
+  }
+}
