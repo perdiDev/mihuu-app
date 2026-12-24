@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:mihuu/core/theme/app_theme_provider.dart';
 import 'package:mihuu/core/theme/mihuu_theme.dart';
 import 'package:mihuu/core/theme/theme_preset.dart';
+import 'package:mihuu/core/widgets/mihuu_ui.dart';
 import 'package:mihuu/features/settings/presentation/screens/theme_studio_screen.dart';
 import 'package:mihuu/features/settings/presentation/widgets/theme_palette_catalog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,20 +55,32 @@ void main() {
     await tester.pumpWidget(_buildHarness(container));
     await tester.pumpAndSettle();
 
-    // Initially Mihuu Pastel is active and Reset button is disabled.
+    // Initially Minimal is active and Reset button is disabled.
     expect(
       container.read(appThemeProvider).activePreset,
-      MihuuThemePreset.mihuuPastel,
+      MihuuThemePreset.minimal,
     );
-    final resetButtonBefore = tester.widget<ButtonStyleButton>(
+    await tester.scrollUntilVisible(
+      find.text('Reset Warna Asli'),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    final resetButtonBefore = tester.widget<MihuuButton>(
       find.ancestor(
         of: find.text('Reset Warna Asli'),
-        matching: find.bySubtype<ButtonStyleButton>(),
+        matching: find.byType(MihuuButton),
       ),
     );
     expect(resetButtonBefore.onPressed, isNull);
 
     // Select Pop Komik from the 2-column gallery.
+    await tester.scrollUntilVisible(
+      find.text('Pop Komik'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Pop Komik').first);
     await tester.pumpAndSettle();
     expect(
@@ -126,6 +139,12 @@ void main() {
     );
 
     // Switch back to Pop Komik and verify custom color persisted.
+    await tester.scrollUntilVisible(
+      find.text('Pop Komik'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Pop Komik').first);
     await tester.pumpAndSettle();
     expect(
@@ -144,10 +163,10 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
-    final resetButtonAfter = tester.widget<ButtonStyleButton>(
+    final resetButtonAfter = tester.widget<MihuuButton>(
       find.ancestor(
         of: resetFinder,
-        matching: find.bySubtype<ButtonStyleButton>(),
+        matching: find.byType(MihuuButton),
       ),
     );
     expect(resetButtonAfter.onPressed, isNotNull);
