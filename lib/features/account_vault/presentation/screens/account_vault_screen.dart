@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../security/presentation/providers/app_lock_provider.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/favorite_account_entity.dart';
 import '../providers/account_vault_providers.dart';
 
@@ -48,7 +50,7 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
     }
   }
 
-  void _verifyPin() {
+  void _verifyPin(bool isEn) {
     final lock = ref.read(appLockProvider);
     if (AppLockNotifier.hashPin(_pinCtrl.text.trim()) == lock.pinHash) {
       setState(() {
@@ -56,12 +58,19 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
         _pinError = null;
       });
     } else {
-      setState(() => _pinError = 'PIN belum cocok, coba lagi ya.');
+      setState(
+        () => _pinError = isEn
+            ? 'Incorrect PIN, please try again.'
+            : 'PIN belum cocok, coba lagi ya.',
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final lockState = ref.watch(appLockProvider);
@@ -70,9 +79,11 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
       return MihuuThemedScaffold(
         body: Column(
           children: [
-            const MihuuHeader(
-              title: 'Brankas Rekening',
-              subtitle: 'Terkunci demi keamanan nomor pentingmu',
+            MihuuHeader(
+              title: isEn ? 'Account Vault' : 'Brankas Rekening',
+              subtitle: isEn
+                  ? 'Locked to keep your key numbers safe'
+                  : 'Terkunci demi keamanan nomor pentingmu',
               showBack: true,
             ),
             Expanded(
@@ -91,7 +102,9 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Masukkan PIN untuk membuka brankas',
+                        isEn
+                            ? 'Enter PIN to unlock vault'
+                            : 'Masukkan PIN untuk membuka brankas',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
@@ -116,15 +129,17 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                       ],
                       const SizedBox(height: 14),
                       MihuuButton(
-                        label: 'Buka Brankas',
+                        label: isEn ? 'Unlock Vault' : 'Buka Brankas',
                         icon: LucideIcons.unlock,
                         expand: true,
-                        onPressed: _verifyPin,
+                        onPressed: () => _verifyPin(isEn),
                       ),
                       if (lockState.biometricEnabled) ...[
                         const SizedBox(height: 10),
                         MihuuButton(
-                          label: 'Gunakan Sidik Jari',
+                          label: isEn
+                              ? 'Use Fingerprint'
+                              : 'Gunakan Sidik Jari',
                           icon: LucideIcons.fingerprintPattern,
                           variant: MihuuButtonVariant.soft,
                           expand: true,
@@ -151,15 +166,17 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
         ),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Nomor',
-          onPressed: () => _showAddAccountSheet(context, ref),
+          tooltip: isEn ? 'Add Number' : 'Tambah Nomor',
+          onPressed: () => _showAddAccountSheet(context, ref, isEn),
         ),
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Brankas Rekening & VA',
-            subtitle: 'Salin 1 ketuk — 100% tersimpan offline',
+          MihuuHeader(
+            title: isEn ? 'Account & VA Vault' : 'Brankas Rekening & VA',
+            subtitle: isEn
+                ? '1-tap copy — 100% stored offline'
+                : 'Salin 1 ketuk — 100% tersimpan offline',
             showBack: true,
           ),
           SizedBox(
@@ -169,7 +186,7 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               children: [
                 MihuuChip(
-                  label: 'Semua',
+                  label: isEn ? 'All' : 'Semua',
                   selected: _filter == null,
                   onTap: () => setState(() => _filter = null),
                 ),
@@ -189,8 +206,12 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
           Expanded(
             child: accountsAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Data brankas belum bisa dimuat.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn
+                      ? 'Could not load vault data.'
+                      : 'Data brankas belum bisa dimuat.',
+                ),
               ),
               data: (accounts) {
                 final filtered = _filter == null
@@ -211,14 +232,18 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Belum ada nomor tersimpan',
+                            isEn
+                                ? 'No saved numbers yet'
+                                : 'Belum ada nomor tersimpan',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Simpan rekening bank, meteran PLN, atau VA WiFi favorit di sini.',
+                            isEn
+                                ? 'Save your bank accounts, electricity meter, or favorite WiFi VA here.'
+                                : 'Simpan rekening bank, meteran PLN, atau VA WiFi favorit di sini.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -288,7 +313,7 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                           ),
                           MihuuIconButton(
                             icon: LucideIcons.copy,
-                            tooltip: 'Salin nomor',
+                            tooltip: isEn ? 'Copy number' : 'Salin nomor',
                             size: 38,
                             iconSize: 17,
                             color: theme.colorScheme.primary,
@@ -300,7 +325,9 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                               if (context.mounted) {
                                 showMihuuToast(
                                   context,
-                                  'Nomor "${acc.label}" disalin!',
+                                  isEn
+                                      ? '"${acc.label}" copied!'
+                                      : 'Nomor "${acc.label}" disalin!',
                                 );
                               }
                             },
@@ -308,15 +335,19 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                           const SizedBox(width: 6),
                           MihuuIconButton(
                             icon: LucideIcons.trash2,
-                            tooltip: 'Hapus',
+                            tooltip: isEn ? 'Delete' : 'Hapus',
                             size: 38,
                             iconSize: 16,
                             color: ds.expenseColor,
                             onPressed: () async {
                               final ok = await showMihuuConfirmDialog(
                                 context,
-                                title: 'Hapus "${acc.label}"?',
-                                message: 'Nomor ini akan dihapus dari brankas.',
+                                title: isEn
+                                    ? 'Delete "${acc.label}"?'
+                                    : 'Hapus "${acc.label}"?',
+                                message: isEn
+                                    ? 'This number will be removed from the vault.'
+                                    : 'Nomor ini akan dihapus dari brankas.',
                               );
                               if (ok) {
                                 await ref
@@ -348,7 +379,11 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
     };
   }
 
-  Future<void> _showAddAccountSheet(BuildContext context, WidgetRef ref) {
+  Future<void> _showAddAccountSheet(
+    BuildContext context,
+    WidgetRef ref,
+    bool isEn,
+  ) {
     final labelCtrl = TextEditingController();
     final providerCtrl = TextEditingController();
     final numberCtrl = TextEditingController();
@@ -378,7 +413,7 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Simpan Nomor Baru',
+                      isEn ? 'Save New Number' : 'Simpan Nomor Baru',
                       style: Theme.of(sheetCtx)
                           .textTheme
                           .titleMedium
@@ -400,30 +435,38 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                     MihuuTextField(
                       controller: labelCtrl,
                       label: 'Label',
-                      hint: 'Mis. BCA Pribadi / Meteran Rumah',
+                      hint: isEn
+                          ? 'e.g. Personal BCA / Home Meter'
+                          : 'Mis. BCA Pribadi / Meteran Rumah',
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
                       controller: providerCtrl,
-                      label: 'Bank / Penyedia',
-                      hint: 'Mis. BCA, Mandiri, PLN, Biznet',
+                      label: isEn ? 'Bank / Provider' : 'Bank / Penyedia',
+                      hint: isEn
+                          ? 'e.g. BCA, Mandiri, PLN, Biznet'
+                          : 'Mis. BCA, Mandiri, PLN, Biznet',
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
                       controller: numberCtrl,
-                      label: 'Nomor Rekening / VA / ID Pelanggan',
+                      label: isEn
+                          ? 'Account / VA / Customer ID'
+                          : 'Nomor Rekening / VA / ID Pelanggan',
                       hint: '1234567890',
                       keyboardType: TextInputType.number,
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
                       controller: holderCtrl,
-                      label: 'Atas Nama (opsional)',
-                      hint: 'Nama pemilik',
+                      label: isEn
+                          ? 'Account Holder (optional)'
+                          : 'Atas Nama (opsional)',
+                      hint: isEn ? 'Owner name' : 'Nama pemilik',
                     ),
                     const SizedBox(height: 16),
                     MihuuButton(
-                      label: 'Simpan ke Brankas',
+                      label: isEn ? 'Save to Vault' : 'Simpan ke Brankas',
                       icon: LucideIcons.check,
                       expand: true,
                       onPressed: () async {
@@ -435,7 +478,9 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
                             number.isEmpty) {
                           showMihuuToast(
                             sheetCtx,
-                            'Lengkapi label, penyedia, dan nomornya ya.',
+                            isEn
+                                ? 'Please fill in label, provider, and number.'
+                                : 'Lengkapi label, penyedia, dan nomornya ya.',
                           );
                           return;
                         }
