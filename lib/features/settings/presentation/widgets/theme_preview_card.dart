@@ -1,3 +1,4 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme_state.dart';
@@ -7,6 +8,7 @@ import '../../../../core/theme/mihuu_theme.dart';
 import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
 import '../../../../core/theme/widgets/mihuu_pattern_painter.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
 
 class ThemePreviewCard extends StatelessWidget {
   const ThemePreviewCard({
@@ -17,6 +19,7 @@ class ThemePreviewCard extends StatelessWidget {
     this.isSelected = false,
     this.isLarge = false,
     this.onTap,
+    this.onTapAt,
   });
 
   final MihuuThemePreset preset;
@@ -25,26 +28,32 @@ class ThemePreviewCard extends StatelessWidget {
   final bool isSelected;
   final bool isLarge;
   final VoidCallback? onTap;
+  final ValueChanged<Offset>? onTapAt;
 
   static const int _sampleBalance = 1250000;
 
   @override
   Widget build(BuildContext context) {
-    final outerScheme = Theme.of(context).colorScheme;
+    final outerTheme = Theme.of(context);
+    final outerScheme = outerTheme.colorScheme;
     final previewTheme = MihuuTheme.buildTheme(
       preset,
       customization: customization,
+      brightness: outerTheme.brightness,
     );
     final previewDs = previewTheme.extension<MihuuDesignSystem>()!;
     final isHighlighted = isSelected || isActive;
 
     return Theme(
       data: previewTheme,
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(isLarge ? 22 : 18),
+      child: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTapUp: onTapAt != null
+            ? (details) => onTapAt!(details.globalPosition)
+            : null,
+        child: MihuuPressable(
+          onTap: onTapAt != null ? null : onTap,
+          pressedScale: 0.975,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             curve: Curves.easeOutCubic,
@@ -229,7 +238,7 @@ class _MiniActionRow extends StatelessWidget {
             border: Border.all(color: ds.cardBorder, width: 1),
           ),
           child: Icon(
-            Icons.document_scanner_outlined,
+            LucideIcons.scanLine,
             size: isLarge ? 17 : 12,
             color: colorScheme.onSurface,
           ),
@@ -313,7 +322,7 @@ class _PreviewFooter extends StatelessWidget {
         ] else if (hasCustomColors) ...[
           const SizedBox(width: 4),
           Icon(
-            Icons.palette_rounded,
+            LucideIcons.palette,
             size: isLarge ? 16 : 12,
             color: colorScheme.primary,
           ),

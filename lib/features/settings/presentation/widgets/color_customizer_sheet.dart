@@ -1,12 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/contrast_helper.dart';
-import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/mihuu_theme.dart';
 import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
 import 'hsl_color_picker.dart';
 import 'theme_palette_catalog.dart';
 
@@ -74,16 +75,10 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
     await ref.read(appThemeProvider.notifier).resetPresetColors(widget.preset);
     if (!mounted) return;
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
-          ),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    showMihuuToast(
+      context,
+      'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
+    );
   }
 
   @override
@@ -95,6 +90,7 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
     final presetTheme = MihuuTheme.buildTheme(
       widget.preset,
       customization: customization,
+      brightness: Theme.of(context).brightness,
     );
     final isPresetDark = presetTheme.brightness == Brightness.dark;
     final swatches = ThemePaletteCatalog.swatchesFor(
@@ -104,7 +100,6 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
     final selectedColor = _currentSlotColor(presetTheme, _selectedSlot);
     final outerText = Theme.of(context).textTheme;
     final outerScheme = Theme.of(context).colorScheme;
-    final outerDs = MihuuDesignSystem.of(context);
 
     return MihuuSurfaceCard(
       padding: const EdgeInsets.all(16),
@@ -160,10 +155,10 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
             runSpacing: 8,
             children: [
               for (final slot in ThemeColorSlot.values)
-                ChoiceChip(
-                  label: Text(slot.label),
+                MihuuChip(
+                  label: slot.label,
                   selected: _selectedSlot == slot,
-                  onSelected: (_) => setState(() => _selectedSlot = slot),
+                  onTap: () => setState(() => _selectedSlot = slot),
                 ),
             ],
           ),
@@ -195,20 +190,21 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
             alignment: WrapAlignment.spaceBetween,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              OutlinedButton.icon(
+              MihuuButton(
+                label: 'Pilih Bebas',
+                icon: LucideIcons.slidersHorizontal,
+                variant: MihuuButtonVariant.secondary,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 onPressed: () => _openHslPicker(presetTheme),
-                icon: const Icon(Icons.tune_rounded, size: 18),
-                label: const Text('Pilih Bebas'),
               ),
-              TextButton.icon(
+              MihuuButton(
+                label: 'Reset Warna Asli',
+                icon: LucideIcons.refreshCw,
+                variant: MihuuButtonVariant.ghost,
+                height: 40,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 onPressed: hasCustomColors ? _resetColors : null,
-                style: TextButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(outerDs.buttonRadius),
-                  ),
-                ),
-                icon: const Icon(Icons.restart_alt_rounded, size: 18),
-                label: const Text('Reset Warna Asli'),
               ),
             ],
           ),
@@ -251,7 +247,7 @@ class _SwatchCircle extends StatelessWidget {
           ),
         ),
         child: isSelected
-            ? Icon(Icons.check_rounded, size: 18, color: checkColor)
+            ? Icon(LucideIcons.check, size: 18, color: checkColor)
             : null,
       ),
     );

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/contrast_helper.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/widgets/mihuu_ui.dart';
 
 class HslColorPickerSheet extends StatefulWidget {
   const HslColorPickerSheet({
@@ -177,19 +178,21 @@ class _HslColorPickerSheetState extends State<HslColorPickerSheet> {
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton(
+                    child: MihuuButton(
+                      label: 'Batal',
+                      variant: MihuuButtonVariant.secondary,
+                      height: 46,
+                      expand: true,
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Batal'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: FilledButton(
+                    child: MihuuButton(
+                      label: 'Pakai Warna',
+                      height: 46,
+                      expand: true,
                       onPressed: () => Navigator.of(context).pop(previewColor),
-                      child: const FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text('Pakai Warna', maxLines: 1),
-                      ),
                     ),
                   ),
                 ],
