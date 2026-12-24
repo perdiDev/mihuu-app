@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -9,6 +10,7 @@ import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/searchable_icon_picker.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
@@ -19,6 +21,9 @@ class TemplatesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final templatesAsync = ref.watch(templatesListProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -28,7 +33,7 @@ class TemplatesScreen extends ConsumerWidget {
         padding: const EdgeInsets.only(right: 4, bottom: 12),
         child: MihuuFab(
           icon: LucideIcons.plus,
-          tooltip: 'Tambah Template',
+          tooltip: isEn ? 'Add Template' : 'Tambah Template',
           onPressed: () => showModalBottomSheet<void>(
             context: context,
             useRootNavigator: true,
@@ -40,16 +45,20 @@ class TemplatesScreen extends ConsumerWidget {
       ),
       body: Column(
         children: [
-          const MihuuHeader(
-            title: 'Template Favorit',
-            subtitle: 'Catat pengeluaran rutin cukup 1 ketuk',
+          MihuuHeader(
+            title: isEn ? 'Favorite Templates' : 'Template Favorit',
+            subtitle: isEn
+                ? 'Log routine expenses in 1 tap'
+                : 'Catat pengeluaran rutin cukup 1 ketuk',
             showBack: true,
           ),
           Expanded(
             child: templatesAsync.when(
               loading: () => const Center(child: MihuuLoader()),
-              error: (_, _) => const Center(
-                child: Text('Gagal memuat template.'),
+              error: (_, _) => Center(
+                child: Text(
+                  isEn ? 'Failed to load templates.' : 'Gagal memuat template.',
+                ),
               ),
               data: (items) {
                 if (items.isEmpty) {
@@ -75,13 +84,15 @@ class TemplatesScreen extends ConsumerWidget {
                           ),
                           const SizedBox(height: 14),
                           Text(
-                            'Belum ada template',
+                            isEn ? 'No templates yet' : 'Belum ada template',
                             style: theme.textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tambahkan pintasan seperti Parkir 2rb, Kopi 20rb, atau Bensin 30rb.',
+                            isEn
+                                ? 'Add shortcuts like Parking 2k, Coffee 20k, or Fuel 30k.'
+                                : 'Tambahkan pintasan seperti Parkir 2rb, Kopi 20rb, atau Bensin 30rb.',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
@@ -178,13 +189,22 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
   int? _cardId;
   String? _error;
 
-  static const _iconChoices = [
+  static const _iconChoicesId = [
     (key: 'coffee', label: 'Kopi'),
     (key: 'parking', label: 'Parkir'),
     (key: 'fuel', label: 'Bensin'),
     (key: 'restaurant', label: 'Makan'),
     (key: 'cookie', label: 'Jajan'),
     (key: 'shopping_bag', label: 'Belanja'),
+  ];
+
+  static const _iconChoicesEn = [
+    (key: 'coffee', label: 'Coffee'),
+    (key: 'parking', label: 'Parking'),
+    (key: 'fuel', label: 'Fuel'),
+    (key: 'restaurant', label: 'Food'),
+    (key: 'cookie', label: 'Snacks'),
+    (key: 'shopping_bag', label: 'Shopping'),
   ];
 
   @override
@@ -194,15 +214,23 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save(bool isEn) async {
     final title = _titleCtrl.text.trim();
     final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
     if (title.isEmpty || amount == null || amount <= 0) {
-      setState(() => _error = 'Isi judul dan nominal lebih dari Rp0 ya.');
+      setState(
+        () => _error = isEn
+            ? 'Enter a title and amount greater than Rp0.'
+            : 'Isi judul dan nominal lebih dari Rp0 ya.',
+      );
       return;
     }
     if (_categoryId == null || _cardId == null) {
-      setState(() => _error = 'Pilih kategori dan kartu dulu ya.');
+      setState(
+        () => _error = isEn
+            ? 'Please choose a category and card first.'
+            : 'Pilih kategori dan kartu dulu ya.',
+      );
       return;
     }
     await ref.read(templatesRepositoryProvider).save(
@@ -218,6 +246,9 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final catsAsync = ref.watch(categoriesByTypeProvider(TransactionKind.expense));
@@ -236,26 +267,28 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tambah Template 1 Ketuk',
+              isEn ? 'Add 1-Tap Template' : 'Tambah Template 1 Ketuk',
               style: theme.textTheme.titleMedium
                   ?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _titleCtrl,
-              label: 'Nama pintasan',
-              hint: 'Mis. Kopi, Parkir, Bensin',
+              label: isEn ? 'Shortcut name' : 'Nama pintasan',
+              hint: isEn
+                  ? 'e.g. Coffee, Parking, Fuel'
+                  : 'Mis. Kopi, Parkir, Bensin',
             ),
             const SizedBox(height: 12),
             MihuuTextField(
               controller: _amountCtrl,
-              label: 'Nominal (Rp)',
-              hint: 'Mis. 20000',
+              label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
+              hint: isEn ? 'e.g. 20000' : 'Mis. 20000',
               textCapitalization: TextCapitalization.none,
             ),
             const SizedBox(height: 12),
             SearchableIconPicker(
-              choices: _iconChoices,
+              choices: isEn ? _iconChoicesEn : _iconChoicesId,
               selectedKey: _iconKey,
               onSelected: (key) => setState(() => _iconKey = key),
               iconBuilder: categoryIconFromKey,
@@ -320,10 +353,10 @@ class _TemplateFormSheetState extends ConsumerState<_TemplateFormSheet> {
             ],
             const SizedBox(height: 16),
             MihuuButton(
-              label: 'Simpan Template',
+              label: isEn ? 'Save Template' : 'Simpan Template',
               icon: LucideIcons.check,
               expand: true,
-              onPressed: _save,
+              onPressed: () => _save(isEn),
             ),
           ],
         ),
