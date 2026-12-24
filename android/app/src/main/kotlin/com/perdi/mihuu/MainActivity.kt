@@ -195,6 +195,8 @@ class MainActivity : FlutterActivity() {
                 private var lastShakeMs = 0L
 
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    shakeListener?.let { sensorManager?.unregisterListener(it) }
+                    shakeListener = null
                     val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
                     val accel = manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
                     sensorManager = manager
@@ -228,6 +230,8 @@ class MainActivity : FlutterActivity() {
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, tiltChannelName)
             .setStreamHandler(object : EventChannel.StreamHandler {
                 override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+                    tiltListener?.let { sensorManager?.unregisterListener(it) }
+                    tiltListener = null
                     val manager = getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
                     val sensor = manager.getDefaultSensor(Sensor.TYPE_GRAVITY)
                         ?: manager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
@@ -369,6 +373,23 @@ class MainActivity : FlutterActivity() {
         } catch (_: Exception) {
             // Safe no-op on audio errors.
         }
+    }
+
+    private fun unregisterSensors() {
+        shakeListener?.let { sensorManager?.unregisterListener(it) }
+        shakeListener = null
+        tiltListener?.let { sensorManager?.unregisterListener(it) }
+        tiltListener = null
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        unregisterSensors()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        unregisterSensors()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
