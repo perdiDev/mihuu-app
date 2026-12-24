@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 import '../../domain/entities/quick_draft_entity.dart';
 import '../providers/quick_inbox_provider.dart';
@@ -23,7 +25,6 @@ class QuickInboxScreen extends ConsumerStatefulWidget {
 }
 
 class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
-  static final _timeFormat = DateFormat('d MMM • HH:mm', 'id_ID');
   final _amountCtrl = TextEditingController();
   final _noteCtrl = TextEditingController();
   String? _error;
@@ -35,11 +36,15 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
     super.dispose();
   }
 
-  Future<void> _addQuickDraft() async {
+  Future<void> _addQuickDraft(bool isEn) async {
     final digits = _amountCtrl.text.replaceAll(RegExp(r'\D'), '');
     final amount = int.tryParse(digits) ?? 0;
     if (amount <= 0) {
-      setState(() => _error = 'Isi nominal dulu ya (angka bulat Rupiah).');
+      setState(
+        () => _error = isEn
+            ? 'Enter an amount first (whole Rupiah).'
+            : 'Isi nominal dulu ya (angka bulat Rupiah).',
+      );
       return;
     }
     setState(() => _error = null);
@@ -53,35 +58,39 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
     if (!mounted) return;
     showMihuuToast(
       context,
-      'Draf ${CurrencyFormatter.format(draft.amount)} masuk antrean!',
-      actionLabel: 'Batalkan',
+      isEn
+          ? 'Draft ${CurrencyFormatter.format(draft.amount)} added to queue!'
+          : 'Draf ${CurrencyFormatter.format(draft.amount)} masuk antrean!',
+      actionLabel: isEn ? 'Undo' : 'Batalkan',
       onAction: () => ref.read(quickInboxProvider.notifier).removeDraft(draft.id),
     );
   }
 
-  Future<void> _triageDraft(QuickDraftEntity draft) async {
+  Future<void> _triageDraft(QuickDraftEntity draft, bool isEn) async {
     await showTransactionFormSheet(
       context,
       initialTitle: draft.note,
       initialAmount: draft.amount,
       initialOccurredAt: draft.createdAtUtc.toLocal(),
-      initialNote: 'Dari Antrean Draf Cepat',
+      initialNote: isEn ? 'From Quick Draft Queue' : 'Dari Antrean Draf Cepat',
     );
     if (!mounted) return;
     final remove = await showMihuuConfirmDialog(
       context,
-      title: 'Sudah selesai dirapikan?',
-      message: 'Hapus draf ${CurrencyFormatter.format(draft.amount)} dari antrean?',
-      confirmLabel: 'Hapus Draf',
-      cancelLabel: 'Simpan Dulu',
+      title: isEn ? 'All tidied up?' : 'Sudah selesai dirapikan?',
+      message: isEn
+          ? 'Remove draft ${CurrencyFormatter.format(draft.amount)} from queue?'
+          : 'Hapus draf ${CurrencyFormatter.format(draft.amount)} dari antrean?',
+      confirmLabel: isEn ? 'Delete Draft' : 'Hapus Draf',
+      cancelLabel: isEn ? 'Keep for Now' : 'Simpan Dulu',
     );
     if (remove) {
       await ref.read(quickInboxProvider.notifier).removeDraft(draft.id);
       if (mounted) {
         showMihuuToast(
           context,
-          'Draf dihapus dari antrean.',
-          actionLabel: 'Batalkan',
+          isEn ? 'Draft removed from queue.' : 'Draf dihapus dari antrean.',
+          actionLabel: isEn ? 'Undo' : 'Batalkan',
           onAction: () =>
               ref.read(quickInboxProvider.notifier).restoreDraft(draft),
         );
@@ -91,6 +100,10 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final timeFormat = DateFormat('d MMM • HH:mm', isEn ? 'en_US' : 'id_ID');
     final drafts = ref.watch(quickInboxProvider);
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
@@ -107,8 +120,10 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
       body: Column(
         children: [
           MihuuHeader(
-            title: 'Antrean Draf Cepat',
-            subtitle: 'Catat kilat di kasir, rapikan nanti malam',
+            title: isEn ? 'Quick Draft Queue' : 'Antrean Draf Cepat',
+            subtitle: isEn
+                ? 'Log fast at checkout, tidy up tonight'
+                : 'Catat kilat di kasir, rapikan nanti malam',
             showBack: !widget.isShellTab,
           ),
           Expanded(
@@ -121,7 +136,7 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Tambah Draf 2 Detik',
+                        isEn ? 'Add 2-Second Draft' : 'Tambah Draf 2 Detik',
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -129,15 +144,19 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                       const SizedBox(height: 10),
                       MihuuTextField(
                         controller: _amountCtrl,
-                        label: 'Nominal (Rp)',
-                        hint: 'Mis. 25000',
+                        label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
+                        hint: isEn ? 'e.g. 25000' : 'Mis. 25000',
                         textCapitalization: TextCapitalization.none,
                       ),
                       const SizedBox(height: 10),
                       MihuuTextField(
                         controller: _noteCtrl,
-                        label: 'Catatan singkat (opsional)',
-                        hint: 'Mis. Kopi susu, minimarket',
+                        label: isEn
+                            ? 'Short note (optional)'
+                            : 'Catatan singkat (opsional)',
+                        hint: isEn
+                            ? 'e.g. Iced coffee, minimarket'
+                            : 'Mis. Kopi susu, minimarket',
                       ),
                       if (_error != null) ...[
                         const SizedBox(height: 8),
@@ -150,10 +169,10 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                       ],
                       const SizedBox(height: 12),
                       MihuuButton(
-                        label: 'Masukkan ke Antrean',
+                        label: isEn ? 'Add to Queue' : 'Masukkan ke Antrean',
                         icon: LucideIcons.zap,
                         expand: true,
-                        onPressed: _addQuickDraft,
+                        onPressed: () => _addQuickDraft(isEn),
                       ),
                     ],
                   ),
@@ -165,8 +184,10 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                       padding: const EdgeInsets.only(left: 4),
                       child: Text(
                         drafts.isEmpty
-                            ? 'Antrean Kosong'
-                            : '${drafts.length} Draf • ${CurrencyFormatter.format(totalDraftAmount)}',
+                            ? (isEn ? 'Queue Empty' : 'Antrean Kosong')
+                            : (isEn
+                                ? '${drafts.length} Drafts • ${CurrencyFormatter.format(totalDraftAmount)}'
+                                : '${drafts.length} Draf • ${CurrencyFormatter.format(totalDraftAmount)}'),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w700,
                           color: theme.colorScheme.onSurfaceVariant,
@@ -182,8 +203,10 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                           if (context.mounted) {
                             showMihuuToast(
                               context,
-                              'Semua draf dibersihkan.',
-                              actionLabel: 'Batalkan',
+                              isEn
+                                  ? 'All drafts cleared.'
+                                  : 'Semua draf dibersihkan.',
+                              actionLabel: isEn ? 'Undo' : 'Batalkan',
                               onAction: () async {
                                 for (final d in backup) {
                                   await ref
@@ -195,7 +218,7 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                           }
                         },
                         child: Text(
-                          'Kosongkan',
+                          isEn ? 'Clear All' : 'Kosongkan',
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: ds.expenseColor,
                             fontWeight: FontWeight.w700,
@@ -218,14 +241,18 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'Semua draf sudah rapi!',
+                          isEn
+                              ? 'All drafts are tidy!'
+                              : 'Semua draf sudah rapi!',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Saat buru-buru di kasir, cukup ketik nominal di atas lalu pilih kategori & dompet nanti.',
+                          isEn
+                              ? 'In a rush at checkout? Just enter the amount above and pick the category & wallet later.'
+                              : 'Saat buru-buru di kasir, cukup ketik nominal di atas lalu pilih kategori & dompet nanti.',
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
@@ -270,8 +297,8 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                                 ),
                                 Text(
                                   draft.note != null
-                                      ? '${draft.note} • ${_timeFormat.format(draft.createdAtUtc.toLocal())}'
-                                      : _timeFormat
+                                      ? '${draft.note} • ${timeFormat.format(draft.createdAtUtc.toLocal())}'
+                                      : timeFormat
                                           .format(draft.createdAtUtc.toLocal()),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -284,11 +311,11 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
                           ),
                           const SizedBox(width: 6),
                           MihuuButton(
-                            label: 'Rapikan',
+                            label: isEn ? 'Tidy Up' : 'Rapikan',
                             variant: MihuuButtonVariant.soft,
                             height: 36,
                             padding: const EdgeInsets.symmetric(horizontal: 12),
-                            onPressed: () => _triageDraft(draft),
+                            onPressed: () => _triageDraft(draft, isEn),
                           ),
                         ],
                       ),
