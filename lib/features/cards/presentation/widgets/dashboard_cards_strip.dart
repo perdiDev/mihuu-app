@@ -5,12 +5,16 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
-import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/card_providers.dart';
 import 'card_icon_helper.dart';
+import 'wallet_card_surface.dart';
+
+const String _maskedAmount = 'Rp••••••';
+const Color _negativeBalanceTint = Color(0xFFFFD6DC);
 
 class DashboardCardsStrip extends ConsumerWidget {
   const DashboardCardsStrip({super.key});
@@ -18,9 +22,13 @@ class DashboardCardsStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cardsAsync = ref.watch(cardBalanceSummariesProvider);
-    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
+    final isEn = ref.watch(
+      userProfileProvider.select((p) => p.language == AppLanguage.en),
+    );
+    final balanceHidden = ref.watch(
+      userProfileProvider.select((p) => p.balanceHidden),
+    );
     final theme = Theme.of(context);
-    final ds = MihuuDesignSystem.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -65,7 +73,7 @@ class DashboardCardsStrip extends ConsumerWidget {
         const SizedBox(height: 10),
         cardsAsync.when(
           loading: () => const SizedBox(
-            height: 88,
+            height: 112,
             child: Center(child: MihuuLoader(size: 18, strokeWidth: 2)),
           ),
           error: (_, _) => const SizedBox.shrink(),
@@ -84,7 +92,7 @@ class DashboardCardsStrip extends ConsumerWidget {
             }
 
             return SizedBox(
-              height: 92,
+              height: 112,
               child: ListView.separated(
                 padding: const EdgeInsets.symmetric(horizontal: 20),
                 scrollDirection: Axis.horizontal,
@@ -92,28 +100,31 @@ class DashboardCardsStrip extends ConsumerWidget {
                 separatorBuilder: (_, _) => const SizedBox(width: 10),
                 itemBuilder: (context, index) {
                   if (index == summaries.length) {
-                    return MihuuPressable(
-                      onTap: () => context.push('/kartu'),
-                      pressedScale: 0.96,
-                      child: MihuuSurfaceCard(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              LucideIcons.plus,
-                              size: 20,
-                              color: theme.colorScheme.primary,
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              isEn ? 'Add' : 'Tambah',
-                              style: theme.textTheme.labelSmall?.copyWith(
+                    return SizedBox(
+                      width: 84,
+                      child: MihuuPressable(
+                        onTap: () => context.push('/kartu'),
+                        pressedScale: 0.96,
+                        child: MihuuSurfaceCard(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                LucideIcons.plus,
+                                size: 20,
                                 color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w700,
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 4),
+                              Text(
+                                isEn ? 'Add' : 'Tambah',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.primary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -128,9 +139,12 @@ class DashboardCardsStrip extends ConsumerWidget {
                     onTap: () => context.push('/kartu'),
                     pressedScale: 0.97,
                     child: SizedBox(
-                      width: 158,
-                      child: MihuuSurfaceCard(
+                      width: 176,
+                      child: WalletCardSurface(
+                        accentColor: accent,
+                        isHidden: card.isHidden,
                         padding: const EdgeInsets.all(13),
+                        borderRadius: 18,
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -138,51 +152,70 @@ class DashboardCardsStrip extends ConsumerWidget {
                             Row(
                               children: [
                                 Container(
-                                  width: 28,
-                                  height: 28,
+                                  width: 30,
+                                  height: 30,
                                   decoration: BoxDecoration(
-                                    color: accent.withValues(alpha: 0.16),
+                                    color: Colors.white.withValues(alpha: 0.18),
                                     borderRadius: BorderRadius.circular(9),
+                                    border: Border.all(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.2),
+                                      width: 0.8,
+                                    ),
                                   ),
                                   child: Icon(
                                     cardIconFromKey(card.iconKey),
-                                    color: accent,
+                                    color: Colors.white,
                                     size: 15,
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    card.name,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                    ),
+                                const Spacer(),
+                                Text(
+                                  card.kind.label,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.72),
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
-                                if (card.isHidden)
+                                if (card.isHidden) ...[
+                                  const SizedBox(width: 4),
                                   Icon(
                                     LucideIcons.eyeOff,
-                                    size: 13,
-                                    color: theme.colorScheme.onSurfaceVariant,
+                                    size: 12,
+                                    color: Colors.white.withValues(alpha: 0.8),
                                   ),
+                                ],
                               ],
                             ),
-                            Text(
-                              CurrencyFormatter.format(balance),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.3,
-                                color: balance < 0
-                                    ? ds.expenseColor
-                                    : theme.colorScheme.onSurface,
-                                fontFeatures: const [
-                                  FontFeature.tabularFigures(),
-                                ],
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  card.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.88),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                SafeCurrencyText(
+                                  balanceHidden
+                                      ? _maskedAmount
+                                      : CurrencyFormatter.format(balance),
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -0.4,
+                                    color: balance < 0 && !balanceHidden
+                                        ? _negativeBalanceTint
+                                        : Colors.white,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

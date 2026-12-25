@@ -4,59 +4,73 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
-import '../../../../core/theme/mihuu_design_system.dart';
-import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/card_entity.dart';
 import 'card_icon_helper.dart';
+import 'wallet_card_surface.dart';
+
+const String _maskedAmount = 'Rp••••••';
+const Color _negativeBalanceTint = Color(0xFFFFD6DC);
+const Color _incomeTint = Color(0xFFA7F3D0);
+const Color _expenseTint = Color(0xFFFECDD3);
 
 class CardVisualTile extends ConsumerWidget {
   const CardVisualTile({
     super.key,
     required this.summary,
     required this.onTap,
-    required this.onDelete,
+    this.onMoreTap,
+    this.balanceShare,
+    this.balanceHidden = false,
   });
 
   final CardBalanceSummary summary;
   final VoidCallback onTap;
-  final VoidCallback onDelete;
+  final VoidCallback? onMoreTap;
+  final double? balanceShare;
+  final bool balanceHidden;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final ds = MihuuDesignSystem.of(context);
-    final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
+    final isEn = ref.watch(
+      userProfileProvider.select((p) => p.language == AppLanguage.en),
+    );
     final card = summary.card;
     final accent = Color(card.colorHex);
     final balance = summary.currentBalance;
+    final share = balanceShare;
+    final sharePercent = share != null ? (share * 100).round() : null;
 
     return MihuuPressable(
       onTap: onTap,
-      pressedScale: 0.985,
-      child: MihuuSurfaceCard(
-        padding: const EdgeInsets.all(16),
+      pressedScale: 0.98,
+      child: WalletCardSurface(
+        accentColor: accent,
+        isHidden: card.isHidden,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 40,
+                  height: 40,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(14),
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: accent.withValues(alpha: 0.35),
+                      color: Colors.white.withValues(alpha: 0.22),
                       width: 1,
                     ),
                   ),
                   child: Icon(
                     cardIconFromKey(card.iconKey),
-                    color: accent,
-                    size: 21,
+                    color: Colors.white,
+                    size: 19,
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -72,123 +86,151 @@ class CardVisualTile extends ConsumerWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.titleSmall?.copyWith(
+                                color: Colors.white,
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
                           if (card.isDefault) ...[
                             const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: accent.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                'Default',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontSize: 10,
-                                  color: accent,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
+                            _CardBadge(label: isEn ? 'Primary' : 'Utama'),
                           ],
                           if (card.isHidden) ...[
                             const SizedBox(width: 6),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.colorScheme.onSurface
-                                    .withValues(alpha: 0.08),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Icon(
-                                    LucideIcons.eyeOff,
-                                    size: 10,
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
-                                  const SizedBox(width: 3),
-                                  Text(
-                                    isEn ? 'Hidden' : 'Tersembunyi',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      color: theme.colorScheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
+                            _CardBadge(
+                              label: isEn ? 'Hidden' : 'Tersembunyi',
+                              icon: LucideIcons.eyeOff,
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 1),
                       Text(
                         card.kind.label,
                         style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                          color: Colors.white.withValues(alpha: 0.76),
                         ),
                       ),
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 MihuuIconButton(
-                  icon: LucideIcons.trash2,
-                  tooltip: isEn ? 'Delete card' : 'Hapus kartu',
+                  icon: LucideIcons.ellipsisVertical,
+                  tooltip: isEn ? 'Wallet options' : 'Opsi dompet',
                   size: 34,
                   iconSize: 17,
                   bordered: false,
-                  backgroundColor: ds.expenseSurface.withValues(alpha: 0.7),
-                  color: ds.expenseColor,
-                  onPressed: onDelete,
+                  backgroundColor: Colors.white.withValues(alpha: 0.14),
+                  color: Colors.white,
+                  onPressed: onMoreTap ?? onTap,
                 ),
               ],
             ),
             const SizedBox(height: 16),
-            Text(
-              isEn ? 'Current balance' : 'Saldo saat ini',
-              style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+            Row(
+              children: [
+                Text(
+                  isEn ? 'Current balance' : 'Saldo saat ini',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: Colors.white.withValues(alpha: 0.74),
+                  ),
+                ),
+                if (sharePercent != null && !balanceHidden) ...[
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '$sharePercent%',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: Colors.white,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
             const SizedBox(height: 2),
-            Text(
-              CurrencyFormatter.format(balance),
-              style: theme.textTheme.titleLarge?.copyWith(
+            SafeCurrencyText(
+              balanceHidden ? _maskedAmount : CurrencyFormatter.format(balance),
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
-                letterSpacing: -0.6,
-                color: balance < 0
-                    ? ds.expenseColor
-                    : theme.colorScheme.onSurface,
+                letterSpacing: -0.7,
+                color: balance < 0 && !balanceHidden
+                    ? _negativeBalanceTint
+                    : Colors.white,
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+            if (share != null && !balanceHidden) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(999),
+                child: SizedBox(
+                  height: 3.5,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final clamped = share.clamp(0.0, 1.0);
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          ColoredBox(
+                            color: Colors.white.withValues(alpha: 0.18),
+                          ),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: SizedBox(
+                              width: constraints.maxWidth * clamped,
+                              child: ColoredBox(
+                                color: Colors.white.withValues(alpha: 0.88),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
+            Container(
+              height: 1,
+              color: Colors.white.withValues(alpha: 0.14),
+            ),
+            const SizedBox(height: 10),
             Row(
               children: [
                 Expanded(
-                  child: _MiniStat(
+                  child: _CashflowItem(
+                    icon: LucideIcons.arrowDownLeft,
+                    iconColor: _incomeTint,
                     label: isEn ? 'Income' : 'Masuk',
-                    value: CurrencyFormatter.format(summary.totalIncome),
-                    color: ds.incomeColor,
+                    value: balanceHidden
+                        ? _maskedAmount
+                        : CurrencyFormatter.format(summary.totalIncome),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 12),
                 Expanded(
-                  child: _MiniStat(
+                  child: _CashflowItem(
+                    icon: LucideIcons.arrowUpRight,
+                    iconColor: _expenseTint,
                     label: isEn ? 'Expense' : 'Keluar',
-                    value: CurrencyFormatter.format(summary.totalExpense),
-                    color: ds.expenseColor,
+                    value: balanceHidden
+                        ? _maskedAmount
+                        : CurrencyFormatter.format(summary.totalExpense),
                   ),
                 ),
               ],
@@ -200,49 +242,91 @@ class CardVisualTile extends ConsumerWidget {
   }
 }
 
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({
+class _CardBadge extends StatelessWidget {
+  const _CardBadge({
     required this.label,
-    required this.value,
-    required this.color,
+    this.icon,
   });
 
   final String label;
-  final String value;
-  final Color color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
+        color: Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.2),
+          width: 0.8,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
+          if (icon != null) ...[
+            Icon(icon, size: 10, color: Colors.white),
+            const SizedBox(width: 3),
+          ],
           Text(
             label,
             style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-              fontSize: 10.5,
-            ),
-          ),
-          const SizedBox(height: 1),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: color,
+              fontSize: 10,
+              color: Colors.white,
               fontWeight: FontWeight.w700,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CashflowItem extends StatelessWidget {
+  const _CashflowItem({
+    required this.icon,
+    required this.iconColor,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final Color iconColor;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 13, color: iconColor),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: Colors.white.withValues(alpha: 0.72),
+            fontSize: 11,
+          ),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.right,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

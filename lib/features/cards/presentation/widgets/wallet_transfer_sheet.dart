@@ -26,18 +26,25 @@ import 'card_icon_helper.dart';
 /// Opens a minimalist bottom sheet for recording an atomic wallet-to-wallet
 /// transfer with optional admin fee, balance preview, date/time picker,
 /// favorite routes, and offline transfer-proof scanning.
-Future<void> showWalletTransferSheet(BuildContext context) {
+Future<void> showWalletTransferSheet(
+  BuildContext context, {
+  int? initialFromCardId,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => const _WalletTransferSheet(),
+    builder: (_) => _WalletTransferSheet(
+      initialFromCardId: initialFromCardId,
+    ),
   );
 }
 
 class _WalletTransferSheet extends ConsumerStatefulWidget {
-  const _WalletTransferSheet();
+  const _WalletTransferSheet({this.initialFromCardId});
+
+  final int? initialFromCardId;
 
   @override
   ConsumerState<_WalletTransferSheet> createState() =>
@@ -66,6 +73,7 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
   void initState() {
     super.initState();
     _selectedDateTime = DateTime.now();
+    _fromCardId = widget.initialFromCardId;
   }
 
   @override
@@ -567,7 +575,13 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                   if (!mounted) return;
                   setState(() {
                     _fromCardId ??= summaries.first.card.id;
-                    _toCardId ??= summaries[1].card.id;
+                    if (_toCardId == null) {
+                      final different = summaries
+                          .where((s) => s.card.id != _fromCardId)
+                          .firstOrNull;
+                      _toCardId =
+                          different?.card.id ?? summaries.first.card.id;
+                    }
                   });
                 });
               }
