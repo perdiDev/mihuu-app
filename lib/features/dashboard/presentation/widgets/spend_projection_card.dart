@@ -28,7 +28,6 @@ class SpendProjectionCard extends StatelessWidget {
     final accent = isWarning ? ds.expenseColor : theme.colorScheme.primary;
 
     return MihuuSurfaceCard(
-      margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

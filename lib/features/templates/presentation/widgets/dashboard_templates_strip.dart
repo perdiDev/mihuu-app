@@ -34,7 +34,7 @@ class DashboardTemplatesStrip extends ConsumerWidget {
               child: Row(
                 children: [
                   Text(
-                    isEn ? 'Quick Log (1 Tap)' : 'Catat Cepat (1 Ketuk)',
+                    isEn ? 'Quick Log' : 'Catat Cepat',
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       letterSpacing: -0.2,
