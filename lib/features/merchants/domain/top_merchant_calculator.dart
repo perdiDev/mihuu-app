@@ -1,3 +1,4 @@
+import '../../../core/utils/text_similarity.dart';
 import '../../transactions/domain/entities/category_entity.dart';
 import '../../transactions/domain/entities/transaction_entity.dart';
 
@@ -18,8 +19,10 @@ class MerchantSpendingEntry {
 class TopMerchantCalculator {
   const TopMerchantCalculator._();
 
-  /// Groups expense transactions by normalized merchant/title name and sorts
-  /// descending by total spending.
+  static const double _fuzzyClusterThreshold = 0.85;
+
+  /// Groups expense transactions by normalized + fuzzy-matched merchant name
+  /// and sorts descending by total spending.
   static List<MerchantSpendingEntry> compute(
     List<TransactionEntity> transactions,
   ) {
@@ -29,10 +32,23 @@ class TopMerchantCalculator {
       if (tx.type != TransactionKind.expense) continue;
       final cleaned = tx.title.trim();
       if (cleaned.isEmpty) continue;
-      final key = _normalizeKey(cleaned);
+      final key = TextSimilarity.normalizeMerchantText(cleaned);
+      if (key.isEmpty) continue;
 
-      final existing = buckets[key];
-      if (existing == null) {
+      String? matchedKey;
+      if (buckets.containsKey(key)) {
+        matchedKey = key;
+      } else {
+        for (final existingKey in buckets.keys) {
+          if (TextSimilarity.similarityScore(key, existingKey) >=
+              _fuzzyClusterThreshold) {
+            matchedKey = existingKey;
+            break;
+          }
+        }
+      }
+
+      if (matchedKey == null) {
         buckets[key] = _MerchantBucket(
           displayName: cleaned,
           totalAmount: tx.amount,
@@ -40,6 +56,7 @@ class TopMerchantCalculator {
           lastVisitedAt: tx.occurredAt,
         );
       } else {
+        final existing = buckets[matchedKey]!;
         existing.totalAmount += tx.amount;
         existing.visitCount += 1;
         if (tx.occurredAt.isAfter(existing.lastVisitedAt)) {
@@ -66,10 +83,6 @@ class TopMerchantCalculator {
       return b.visitCount.compareTo(a.visitCount);
     });
     return list;
-  }
-
-  static String _normalizeKey(String raw) {
-    return raw.toLowerCase().replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }
 
