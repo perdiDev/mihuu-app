@@ -196,42 +196,58 @@ void main() {
 
     final budgetId = await db.into(db.budgets).insert(
           BudgetsCompanion.insert(
-            categoryId: foodCategory.id,
-            year: 2026,
-            month: 12,
+            title: 'Makan & Minum',
+            inputAmount: 1500000,
+            year: const Value(2026),
+            month: const Value(12),
             limitAmount: 1500000,
+          ),
+        );
+    await db.into(db.budgetCategories).insert(
+          BudgetCategoriesCompanion.insert(
+            budgetId: budgetId,
+            categoryId: foodCategory.id,
           ),
         );
 
     final saved = await (db.select(db.budgets)
           ..where((t) => t.id.equals(budgetId)))
         .getSingle();
-    expect(saved.categoryId, foodCategory.id);
+    expect(saved.title, 'Makan & Minum');
     expect(saved.year, 2026);
     expect(saved.month, 12);
     expect(saved.limitAmount, 1500000);
+    expect(saved.inputAmount, 1500000);
 
-    // Duplicate (categoryId, year, month) rejected
-    await expectLater(
-      db.into(db.budgets).insert(
-            BudgetsCompanion.insert(
-              categoryId: foodCategory.id,
-              year: 2026,
-              month: 12,
-              limitAmount: 2000000,
-            ),
-          ),
-      throwsA(isA<SqliteException>()),
-    );
+    final links = await (db.select(db.budgetCategories)
+          ..where((t) => t.budgetId.equals(budgetId)))
+        .get();
+    expect(links.length, 1);
+    expect(links.first.categoryId, foodCategory.id);
 
     // Non-positive limit rejected
     await expectLater(
       db.into(db.budgets).insert(
             BudgetsCompanion.insert(
-              categoryId: foodCategory.id,
-              year: 2026,
-              month: 11,
+              title: 'Invalid Limit',
+              inputAmount: 500000,
+              year: const Value(2026),
+              month: const Value(11),
               limitAmount: 0,
+            ),
+          ),
+      throwsA(isA<SqliteException>()),
+    );
+
+    // Non-positive inputAmount rejected
+    await expectLater(
+      db.into(db.budgets).insert(
+            BudgetsCompanion.insert(
+              title: 'Invalid Input',
+              inputAmount: 0,
+              year: const Value(2026),
+              month: const Value(11),
+              limitAmount: 500000,
             ),
           ),
       throwsA(isA<SqliteException>()),
@@ -241,14 +257,22 @@ void main() {
     await expectLater(
       db.into(db.budgets).insert(
             BudgetsCompanion.insert(
-              categoryId: foodCategory.id,
-              year: 2026,
-              month: 13,
+              title: 'Invalid Month',
+              inputAmount: 500000,
+              year: const Value(2026),
+              month: const Value(13),
               limitAmount: 500000,
             ),
           ),
       throwsA(isA<SqliteException>()),
     );
+
+    // Deleting budget cascades to budget_categories
+    await (db.delete(db.budgets)..where((t) => t.id.equals(budgetId))).go();
+    final afterDeleteLinks = await (db.select(db.budgetCategories)
+          ..where((t) => t.budgetId.equals(budgetId)))
+        .get();
+    expect(afterDeleteLinks, isEmpty);
   });
 
   test(

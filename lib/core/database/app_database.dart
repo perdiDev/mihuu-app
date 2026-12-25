@@ -3,6 +3,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import 'tables/arisan_groups_table.dart';
+import 'tables/budget_categories_table.dart';
 import 'tables/budgets_table.dart';
 import 'tables/cards_table.dart';
 import 'tables/categories_table.dart';
@@ -21,6 +22,7 @@ import 'tables/transaction_templates_table.dart';
 import 'tables/transactions_table.dart';
 
 export 'tables/arisan_groups_table.dart';
+export 'tables/budget_categories_table.dart';
 export 'tables/budgets_table.dart';
 export 'tables/cards_table.dart';
 export 'tables/categories_table.dart';
@@ -46,6 +48,7 @@ part 'app_database.g.dart';
     Cards,
     Transactions,
     Budgets,
+    BudgetCategories,
     SavingsGoals,
     RecurringTransactions,
     TransactionTemplates,
@@ -65,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 13;
+  int get schemaVersion => 15;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -138,11 +141,112 @@ class AppDatabase extends _$AppDatabase {
         await _addColumnIfMissing(m, categories, categories.description);
         await _seedDefaultCategories();
       }
+      if (from < 14) {
+        await _migrateBudgetsToV14(m);
+      }
+      if (from < 15) {
+        await _migrateBudgetsToV15(m);
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
     },
   );
+
+  Future<void> _migrateBudgetsToV14(Migrator m) async {
+    if (!await _hasSchemaObject('table', budgets.actualTableName)) {
+      await m.createTable(budgets);
+      await _createTableIfMissing(m, budgetCategories);
+      await _createIndexIfMissing(m, idxBudgetsYearMonth);
+      await _createIndexIfMissing(m, idxBudgetsDateRange);
+      await _createIndexIfMissing(m, idxBudgetCategoriesBudgetId);
+      await _createIndexIfMissing(m, idxBudgetCategoriesCategoryId);
+      return;
+    }
+
+    if (await _hasColumn(budgets.actualTableName, 'title')) {
+      await _createTableIfMissing(m, budgetCategories);
+      await _createIndexIfMissing(m, idxBudgetsYearMonth);
+      await _createIndexIfMissing(m, idxBudgetsDateRange);
+      await _createIndexIfMissing(m, idxBudgetCategoriesBudgetId);
+      await _createIndexIfMissing(m, idxBudgetCategoriesCategoryId);
+      return;
+    }
+
+    await customStatement('ALTER TABLE budgets RENAME TO budgets_v13_legacy');
+    await customStatement('DROP INDEX IF EXISTS idx_budgets_year_month');
+    await m.createTable(budgets);
+    await _createTableIfMissing(m, budgetCategories);
+    await _createIndexIfMissing(m, idxBudgetsYearMonth);
+    await _createIndexIfMissing(m, idxBudgetsDateRange);
+    await _createIndexIfMissing(m, idxBudgetCategoriesBudgetId);
+    await _createIndexIfMissing(m, idxBudgetCategoriesCategoryId);
+
+    await customStatement('''
+      INSERT INTO budgets (
+        id, title, note, icon_key, color_hex, period_kind,
+        input_amount, custom_days, year, month, start_date, end_date,
+        limit_amount, created_at, updated_at
+      )
+      SELECT
+        b.id,
+        COALESCE(c.name, 'Budget'),
+        NULL,
+        COALESCE(c.icon_key, 'wallet'),
+        NULL,
+        'monthly',
+        b.limit_amount,
+        NULL,
+        b.year,
+        b.month,
+        NULL,
+        NULL,
+        b.limit_amount,
+        b.created_at,
+        b.updated_at
+      FROM budgets_v13_legacy b
+      LEFT JOIN categories c ON c.id = b.category_id
+    ''');
+
+    await customStatement('''
+      INSERT OR IGNORE INTO budget_categories (budget_id, category_id)
+      SELECT id, category_id FROM budgets_v13_legacy
+    ''');
+
+    await customStatement('DROP TABLE budgets_v13_legacy');
+  }
+
+  Future<void> _migrateBudgetsToV15(Migrator m) async {
+    await _addColumnIfMissing(m, budgets, budgets.isActive);
+    await _addColumnIfMissing(m, budgets, budgets.alertEnabled);
+    await _addColumnIfMissing(m, budgets, budgets.alertThresholdPercent);
+    await _createIndexIfMissing(m, idxBudgetsIsActive);
+
+    final now = DateTime.now();
+    final rows = await select(budgets).get();
+    for (final row in rows) {
+      if (row.periodKind == 'range') continue;
+      final rowYear = row.year;
+      final rowMonth = row.month;
+      if (rowYear == null || rowMonth == null) continue;
+
+      final startUtc = DateTime(rowYear, rowMonth, 1).toUtc();
+      final isPastMonth = rowYear < now.year ||
+          (rowYear == now.year && rowMonth < now.month);
+      final endUtc =
+          isPastMonth ? DateTime(rowYear, rowMonth + 1, 1).toUtc() : null;
+
+      await (update(budgets)..where((b) => b.id.equals(row.id))).write(
+        BudgetsCompanion(
+          limitAmount: Value(row.inputAmount),
+          startDate: Value(startUtc),
+          endDate: Value(endUtc),
+          year: const Value(null),
+          month: const Value(null),
+        ),
+      );
+    }
+  }
 
   Future<bool> _hasSchemaObject(String type, String name) async {
     final rows = await customSelect(
