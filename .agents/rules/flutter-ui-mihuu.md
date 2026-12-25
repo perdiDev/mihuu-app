@@ -33,5 +33,6 @@ description: Read when building or styling Flutter screens, widgets, themes, typ
 
 ## Indonesian Microcopy & Formatting
 - Write all user-facing text in concise, warm, natural **Bahasa Indonesia** (e.g., *"Catat transaksi"*, *"Belum ada catatan bulan ini"*, *"Total belum cocok, periksa dulu ya"*).
+- **No unnecessary colons (`:`) in UI labels/legends:** Write inline metric labels cleanly without colons (e.g., `Rata-rata Rp15.000/hari`, `Total Rp25.000`, `Sisa Rp10.000`, not `Rata-rata: Rp15.000/hari`).
 - Format all Rupiah figures via a shared formatter (`Rp25.000`, `-Rp15.000`, `+Rp500.000`) using `intl` with `id_ID` locale and `decimalDigits: 0`.
 - Provide clear empty, loading, and recoverable error states on every screen—never leave blank screens or raw Dart exception strings in the UI.
