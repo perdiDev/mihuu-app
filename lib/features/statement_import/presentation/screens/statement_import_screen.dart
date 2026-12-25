@@ -15,6 +15,8 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/entities/transaction_entity.dart';
+import '../../../transactions/domain/usecases/smart_transaction_classifier.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/bank_statement_parser.dart';
 
@@ -74,6 +76,34 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
         bytes: bytes,
         fileName: file.name,
       );
+      final expenseCats =
+          await ref.read(categoriesByTypeProvider(TransactionKind.expense).future);
+      final incomeCats =
+          await ref.read(categoriesByTypeProvider(TransactionKind.income).future);
+      final now = DateTime.now();
+      final history = await ref.read(
+        transactionsInRangeProvider(
+          start: now.subtract(const Duration(days: 90)),
+          end: now.add(const Duration(days: 1)),
+        ).future,
+      ).catchError((_) => const <TransactionEntity>[]);
+      final enriched = parsed.map((d) {
+        final cats = d.type == TransactionKind.income ? incomeCats : expenseCats;
+        final suggestion = SmartTransactionClassifier.suggest(
+          title: d.title,
+          type: d.type,
+          categories: cats,
+          history: history,
+          now: now,
+        );
+        if (suggestion == null || suggestion.confidence < 60) return d;
+        return d.copyWith(
+          suggestedCategoryId: suggestion.categoryId,
+          suggestedTag: suggestion.suggestedTags.isNotEmpty
+              ? suggestion.suggestedTags.first
+              : null,
+        );
+      }).toList(growable: false);
       stepNotifier.value = 2;
       await Future<void>.delayed(const Duration(milliseconds: 160));
       if (dialogShown && mounted) {
@@ -83,7 +113,7 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
       if (!mounted) return;
       setState(() {
         _fileName = file.name;
-        _drafts = parsed;
+        _drafts = enriched;
       });
       if (parsed.isEmpty) {
         showMihuuToast(
@@ -158,12 +188,14 @@ class _StatementImportScreenState extends ConsumerState<StatementImportScreen> {
           title: d.title,
           amount: d.amount,
           type: d.type,
-          categoryId: d.type == TransactionKind.income
-              ? defaultIncomeCat
-              : defaultExpenseCat,
+          categoryId: d.suggestedCategoryId ??
+              (d.type == TransactionKind.income
+                  ? defaultIncomeCat
+                  : defaultExpenseCat),
           cardId: cardId,
           occurredAt: d.occurredAt,
           note: d.note,
+          tag: d.suggestedTag,
         );
         saved += 1;
       }

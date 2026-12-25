@@ -12,6 +12,8 @@ class ImportedTransactionDraft {
     required this.occurredAt,
     this.note,
     this.selected = true,
+    this.suggestedCategoryId,
+    this.suggestedTag,
   });
 
   final String title;
@@ -20,8 +22,14 @@ class ImportedTransactionDraft {
   final DateTime occurredAt;
   final String? note;
   final bool selected;
+  final int? suggestedCategoryId;
+  final String? suggestedTag;
 
-  ImportedTransactionDraft copyWith({bool? selected}) {
+  ImportedTransactionDraft copyWith({
+    bool? selected,
+    int? suggestedCategoryId,
+    String? suggestedTag,
+  }) {
     return ImportedTransactionDraft(
       title: title,
       amount: amount,
@@ -29,6 +37,8 @@ class ImportedTransactionDraft {
       occurredAt: occurredAt,
       note: note,
       selected: selected ?? this.selected,
+      suggestedCategoryId: suggestedCategoryId ?? this.suggestedCategoryId,
+      suggestedTag: suggestedTag ?? this.suggestedTag,
     );
   }
 }
