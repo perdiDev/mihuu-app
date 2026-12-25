@@ -15,6 +15,10 @@ import '../providers/budget_providers.dart';
 import '../screens/budget_form_screen.dart';
 import '../widgets/budget_category_card.dart';
 
+enum _BudgetConditionFilter { overBudget, nearLimit, safe, unused }
+
+enum _BudgetSortOption { priority, highestUsage, lowestRemaining, nameAsc }
+
 const _kGroupOrder = [
   BudgetPeriodKind.daily,
   BudgetPeriodKind.weekly,
@@ -22,6 +26,27 @@ const _kGroupOrder = [
   BudgetPeriodKind.yearly,
   BudgetPeriodKind.customDays,
   BudgetPeriodKind.range,
+];
+
+const _kStatusOrder = [
+  BudgetLifecycleStatus.active,
+  BudgetLifecycleStatus.upcoming,
+  BudgetLifecycleStatus.paused,
+  BudgetLifecycleStatus.ended,
+];
+
+const _kConditionOrder = [
+  _BudgetConditionFilter.overBudget,
+  _BudgetConditionFilter.nearLimit,
+  _BudgetConditionFilter.safe,
+  _BudgetConditionFilter.unused,
+];
+
+const _kSortOrder = [
+  _BudgetSortOption.priority,
+  _BudgetSortOption.highestUsage,
+  _BudgetSortOption.lowestRemaining,
+  _BudgetSortOption.nameAsc,
 ];
 
 class BudgetScreen extends ConsumerStatefulWidget {
@@ -32,7 +57,71 @@ class BudgetScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetScreenState extends ConsumerState<BudgetScreen> {
-  BudgetPeriodKind? _periodFilter;
+  final Set<BudgetPeriodKind> _selectedPeriods = {};
+  final Set<BudgetLifecycleStatus> _selectedStatuses = {};
+  final Set<_BudgetConditionFilter> _selectedConditions = {};
+  bool _showAllStatuses = false;
+  _BudgetSortOption _sortOption = _BudgetSortOption.priority;
+
+  bool get _hasActiveFilter =>
+      _showAllStatuses ||
+      _selectedStatuses.isNotEmpty ||
+      _selectedPeriods.isNotEmpty ||
+      _selectedConditions.isNotEmpty ||
+      _sortOption != _BudgetSortOption.priority;
+
+  void _resetFilters() {
+    setState(() {
+      _showAllStatuses = false;
+      _selectedStatuses.clear();
+      _selectedPeriods.clear();
+      _selectedConditions.clear();
+      _sortOption = _BudgetSortOption.priority;
+    });
+  }
+
+  bool _matchesCondition(
+    BudgetProgressItem item,
+    _BudgetConditionFilter condition,
+  ) {
+    return switch (condition) {
+      _BudgetConditionFilter.overBudget => item.isOverBudget,
+      _BudgetConditionFilter.nearLimit => item.isNearLimit,
+      _BudgetConditionFilter.safe =>
+        !item.isOverBudget && !item.isNearLimit && item.spentAmount > 0,
+      _BudgetConditionFilter.unused => item.spentAmount == 0,
+    };
+  }
+
+  int _compareItems(BudgetProgressItem a, BudgetProgressItem b) {
+    switch (_sortOption) {
+      case _BudgetSortOption.priority:
+        if (a.isOverBudget != b.isOverBudget) {
+          return a.isOverBudget ? -1 : 1;
+        }
+        final pct = b.usagePercent.compareTo(a.usagePercent);
+        if (pct != 0) return pct;
+        return a.budget.title.toLowerCase().compareTo(
+              b.budget.title.toLowerCase(),
+            );
+      case _BudgetSortOption.highestUsage:
+        final pct = b.usagePercent.compareTo(a.usagePercent);
+        if (pct != 0) return pct;
+        return a.budget.title.toLowerCase().compareTo(
+              b.budget.title.toLowerCase(),
+            );
+      case _BudgetSortOption.lowestRemaining:
+        final rem = a.remainingAmount.compareTo(b.remainingAmount);
+        if (rem != 0) return rem;
+        return a.budget.title.toLowerCase().compareTo(
+              b.budget.title.toLowerCase(),
+            );
+      case _BudgetSortOption.nameAsc:
+        return a.budget.title.toLowerCase().compareTo(
+              b.budget.title.toLowerCase(),
+            );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,20 +138,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         .where((item) => item.status != BudgetLifecycleStatus.active)
         .toList();
 
-    final periodCounts = <BudgetPeriodKind, int>{};
-    for (final item in activeItems) {
-      periodCounts.update(
-        item.budget.periodKind,
-        (count) => count + 1,
-        ifAbsent: () => 1,
-      );
-    }
-    final presentKinds =
-        _kGroupOrder.where((k) => (periodCounts[k] ?? 0) > 0).toList();
-    final effectivePeriodFilter =
-        (_periodFilter != null && presentKinds.contains(_periodFilter))
-            ? _periodFilter
-            : null;
+    final hasActiveFilter = _hasActiveFilter;
 
     final fabBottomOffset =
         MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4;
@@ -86,26 +162,39 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             subtitle: isEn
                 ? 'Track active budgets by their own period'
                 : 'Pantau budget aktif sesuai periodenya masing-masing',
-            trailing: inactiveItems.isEmpty
+            trailing: allItems.isEmpty
                 ? null
-                : _ArchiveHeaderButton(
-                    count: inactiveItems.length,
-                    tooltip: isEn ? 'Paused & Ended' : 'Dijeda & Berakhir',
-                    onTap: () => _showArchiveSheet(
-                      context,
-                      inactiveItems,
-                      isEn: isEn,
-                    ),
+                : _FilterHeaderButton(
+                    hasActiveFilter: hasActiveFilter,
+                    tooltip: isEn ? 'Filter budgets' : 'Filter budget',
+                    onTap: () => _showFilterSheet(context, isEn: isEn),
                   ),
           ),
-          if (presentKinds.length > 1)
-            _SmartPeriodChipBar(
-              presentKinds: presentKinds,
-              periodCounts: periodCounts,
-              totalActiveCount: activeItems.length,
-              selectedPeriod: effectivePeriodFilter,
+          if (hasActiveFilter)
+            _ActiveFilterPillBar(
+              showAllStatuses: _showAllStatuses,
+              selectedStatuses: _kStatusOrder
+                  .where(_selectedStatuses.contains)
+                  .toList(),
+              selectedKinds: _kGroupOrder
+                  .where(_selectedPeriods.contains)
+                  .toList(),
+              selectedConditions: _kConditionOrder
+                  .where(_selectedConditions.contains)
+                  .toList(),
+              sortOption: _sortOption,
               isEn: isEn,
-              onPeriodChanged: (next) => setState(() => _periodFilter = next),
+              onRemoveAllStatuses: () =>
+                  setState(() => _showAllStatuses = false),
+              onRemoveStatus: (status) =>
+                  setState(() => _selectedStatuses.remove(status)),
+              onRemovePeriod: (kind) =>
+                  setState(() => _selectedPeriods.remove(kind)),
+              onRemoveCondition: (condition) =>
+                  setState(() => _selectedConditions.remove(condition)),
+              onRemoveSort: () =>
+                  setState(() => _sortOption = _BudgetSortOption.priority),
+              onReset: _resetFilters,
             ),
           Expanded(
             child: itemsAsync.when(
@@ -134,36 +223,68 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   );
                 }
 
-                if (activeItems.isEmpty && inactiveItems.isNotEmpty) {
+                if (!hasActiveFilter &&
+                    activeItems.isEmpty &&
+                    inactiveItems.isNotEmpty) {
                   return _BudgetEmptyState(
                     title: isEn
                         ? 'No active budgets'
                         : 'Belum ada budget aktif',
                     subtitle: isEn
-                        ? 'You have ${inactiveItems.length} paused or ended budgets.'
-                        : 'Kamu punya ${inactiveItems.length} budget yang dijeda atau berakhir.',
+                        ? 'You have ${inactiveItems.length} paused, upcoming, or ended budgets.'
+                        : 'Kamu punya ${inactiveItems.length} budget yang dijeda, akan datang, atau berakhir.',
                     buttonLabel: strings.budgetAdd,
                     onAdd: () => context.push(
                       '/budget-form',
                       extra: const BudgetFormRouteArgs(),
                     ),
                     secondaryLabel: isEn ? 'View archive' : 'Lihat arsip',
-                    onSecondary: () => _showArchiveSheet(
-                      context,
-                      inactiveItems,
-                      isEn: isEn,
-                    ),
+                    onSecondary: () => setState(() {
+                      _selectedStatuses
+                        ..clear()
+                        ..addAll(const [
+                          BudgetLifecycleStatus.paused,
+                          BudgetLifecycleStatus.ended,
+                        ]);
+                    }),
                   );
                 }
 
-                final filtered = effectivePeriodFilter == null
-                    ? activeItems
-                    : activeItems
-                        .where(
-                          (item) =>
-                              item.budget.periodKind == effectivePeriodFilter,
-                        )
-                        .toList();
+                final filtered = dataItems.where((item) {
+                  if (!_showAllStatuses) {
+                    if (_selectedStatuses.isEmpty) {
+                      if (item.status != BudgetLifecycleStatus.active) {
+                        return false;
+                      }
+                    } else if (!_selectedStatuses.contains(item.status)) {
+                      return false;
+                    }
+                  }
+                  if (_selectedPeriods.isNotEmpty &&
+                      !_selectedPeriods.contains(item.budget.periodKind)) {
+                    return false;
+                  }
+                  if (_selectedConditions.isNotEmpty &&
+                      !_selectedConditions.any(
+                        (condition) => _matchesCondition(item, condition),
+                      )) {
+                    return false;
+                  }
+                  return true;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return _BudgetEmptyState(
+                    title: isEn
+                        ? 'No matching budgets'
+                        : 'Tidak ada budget yang cocok',
+                    subtitle: isEn
+                        ? 'Try removing or resetting some filters.'
+                        : 'Coba hapus atau reset beberapa filter.',
+                    buttonLabel: isEn ? 'Reset filter' : 'Reset filter',
+                    onAdd: _resetFilters,
+                  );
+                }
 
                 final grouped =
                     <BudgetPeriodKind, List<BudgetProgressItem>>{};
@@ -178,14 +299,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 for (final kind in _kGroupOrder) {
                   final list = grouped[kind];
                   if (list == null || list.isEmpty) continue;
-                  list.sort((a, b) {
-                    if (a.isOverBudget != b.isOverBudget) {
-                      return a.isOverBudget ? -1 : 1;
-                    }
-                    final pct = b.usagePercent.compareTo(a.usagePercent);
-                    if (pct != 0) return pct;
-                    return a.budget.title.compareTo(b.budget.title);
-                  });
+                  list.sort(_compareItems);
 
                   entries.add(
                     _GroupHeader(
@@ -196,7 +310,6 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                         localeCode: language.localeCode,
                         isEn: isEn,
                       ),
-                      count: list.length,
                       theme: theme,
                     ),
                   );
@@ -224,19 +337,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     );
   }
 
-  Future<void> _showArchiveSheet(
-    BuildContext context,
-    List<BudgetProgressItem> inactiveItems, {
+  Future<void> _showFilterSheet(
+    BuildContext context, {
     required bool isEn,
   }) {
     final ds = MihuuDesignSystem.of(context);
-    final sorted = [...inactiveItems]..sort((a, b) {
-        final aPaused = a.status == BudgetLifecycleStatus.paused ? 0 : 1;
-        final bPaused = b.status == BudgetLifecycleStatus.paused ? 0 : 1;
-        if (aPaused != bPaused) return aPaused.compareTo(bPaused);
-        return a.budget.title.compareTo(b.budget.title);
-      });
-
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -245,12 +350,28 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) => _BudgetArchiveSheet(
-        items: sorted,
+      builder: (sheetContext) => _BudgetFilterSheet(
+        initialShowAllStatuses: _showAllStatuses,
+        initialStatuses: _selectedStatuses,
+        initialPeriods: _selectedPeriods,
+        initialConditions: _selectedConditions,
+        initialSortOption: _sortOption,
         isEn: isEn,
-        onItemTap: (item) {
+        onApply: (showAll, statuses, periods, conditions, sortOption) {
+          setState(() {
+            _showAllStatuses = showAll;
+            _selectedStatuses
+              ..clear()
+              ..addAll(statuses);
+            _selectedPeriods
+              ..clear()
+              ..addAll(periods);
+            _selectedConditions
+              ..clear()
+              ..addAll(conditions);
+            _sortOption = sortOption;
+          });
           Navigator.of(sheetContext).pop();
-          context.push('/budget-detail?budgetId=${item.budget.id}');
         },
       ),
     );
@@ -267,7 +388,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     };
   }
 
-  String _periodGroupSubtitle(
+  String? _periodGroupSubtitle(
     BudgetPeriodKind kind, {
     required DateTime now,
     required String localeCode,
@@ -289,21 +410,65 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
       case BudgetPeriodKind.yearly:
         return '${now.year}';
       case BudgetPeriodKind.customDays:
-        return isEn ? 'Rolling cycle' : 'Siklus bergulir';
       case BudgetPeriodKind.range:
-        return isEn ? 'Fixed window' : 'Jadwal khusus';
+        return null;
     }
   }
 }
 
-class _ArchiveHeaderButton extends StatelessWidget {
-  const _ArchiveHeaderButton({
-    required this.count,
+String _statusChipLabel(BudgetLifecycleStatus status, {required bool isEn}) {
+  return switch (status) {
+    BudgetLifecycleStatus.active => isEn ? 'Active' : 'Aktif',
+    BudgetLifecycleStatus.upcoming => isEn ? 'Upcoming' : 'Akan Datang',
+    BudgetLifecycleStatus.paused => isEn ? 'Paused' : 'Dijeda',
+    BudgetLifecycleStatus.ended => isEn ? 'Ended' : 'Berakhir',
+  };
+}
+
+String _conditionChipLabel(
+  _BudgetConditionFilter condition, {
+  required bool isEn,
+}) {
+  return switch (condition) {
+    _BudgetConditionFilter.overBudget =>
+      isEn ? 'Over budget' : 'Melebihi batas',
+    _BudgetConditionFilter.nearLimit =>
+      isEn ? 'Almost full' : 'Hampir habis',
+    _BudgetConditionFilter.safe => isEn ? 'Safe' : 'Aman',
+    _BudgetConditionFilter.unused => isEn ? 'Unused' : 'Belum terpakai',
+  };
+}
+
+String _sortOptionLabel(_BudgetSortOption option, {required bool isEn}) {
+  return switch (option) {
+    _BudgetSortOption.priority => isEn ? 'Priority' : 'Prioritas',
+    _BudgetSortOption.highestUsage =>
+      isEn ? 'Highest usage' : 'Pemakaian tertinggi',
+    _BudgetSortOption.lowestRemaining =>
+      isEn ? 'Lowest remaining' : 'Sisa terkecil',
+    _BudgetSortOption.nameAsc => isEn ? 'Name (A–Z)' : 'Nama (A–Z)',
+  };
+}
+
+String _periodChipLabel(BudgetPeriodKind kind, {required bool isEn}) {
+  return switch (kind) {
+    BudgetPeriodKind.daily => isEn ? 'Daily' : 'Harian',
+    BudgetPeriodKind.weekly => isEn ? 'Weekly' : 'Mingguan',
+    BudgetPeriodKind.monthly => isEn ? 'Monthly' : 'Bulanan',
+    BudgetPeriodKind.yearly => isEn ? 'Yearly' : 'Tahunan',
+    BudgetPeriodKind.customDays => isEn ? 'Custom' : 'Kustom',
+    BudgetPeriodKind.range => isEn ? 'Range' : 'Rentang',
+  };
+}
+
+class _FilterHeaderButton extends StatelessWidget {
+  const _FilterHeaderButton({
+    required this.hasActiveFilter,
     required this.tooltip,
     required this.onTap,
   });
 
-  final int count;
+  final bool hasActiveFilter;
   final String tooltip;
   final VoidCallback onTap;
 
@@ -318,30 +483,261 @@ class _ArchiveHeaderButton extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(999),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+          padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: BorderRadius.circular(999),
+            color: hasActiveFilter
+                ? theme.colorScheme.primary
+                : ds.cardBackground,
+            shape: BoxShape.circle,
             border: Border.all(
-              color: ds.cardBorder.withValues(alpha: 0.72),
+              color: hasActiveFilter
+                  ? theme.colorScheme.primary
+                  : ds.cardBorder.withValues(alpha: 0.72),
               width: ds.borderWidth,
             ),
           ),
-          child: Row(
+          child: Icon(
+            LucideIcons.slidersHorizontal,
+            size: 16,
+            color: hasActiveFilter
+                ? theme.colorScheme.onPrimary
+                : theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BudgetFilterSheet extends StatefulWidget {
+  const _BudgetFilterSheet({
+    required this.initialShowAllStatuses,
+    required this.initialStatuses,
+    required this.initialPeriods,
+    required this.initialConditions,
+    required this.initialSortOption,
+    required this.isEn,
+    required this.onApply,
+  });
+
+  final bool initialShowAllStatuses;
+  final Set<BudgetLifecycleStatus> initialStatuses;
+  final Set<BudgetPeriodKind> initialPeriods;
+  final Set<_BudgetConditionFilter> initialConditions;
+  final _BudgetSortOption initialSortOption;
+  final bool isEn;
+  final void Function(
+    bool showAllStatuses,
+    Set<BudgetLifecycleStatus> statuses,
+    Set<BudgetPeriodKind> periods,
+    Set<_BudgetConditionFilter> conditions,
+    _BudgetSortOption sortOption,
+  ) onApply;
+
+  @override
+  State<_BudgetFilterSheet> createState() => _BudgetFilterSheetState();
+}
+
+class _BudgetFilterSheetState extends State<_BudgetFilterSheet> {
+  late bool _draftShowAllStatuses = widget.initialShowAllStatuses;
+  late final Set<BudgetLifecycleStatus> _draftStatuses = {
+    ...widget.initialStatuses,
+  };
+  late final Set<BudgetPeriodKind> _draftPeriods = {...widget.initialPeriods};
+  late final Set<_BudgetConditionFilter> _draftConditions = {
+    ...widget.initialConditions,
+  };
+  late _BudgetSortOption _draftSortOption = widget.initialSortOption;
+
+  bool get _hasDraft =>
+      _draftShowAllStatuses ||
+      _draftStatuses.isNotEmpty ||
+      _draftPeriods.isNotEmpty ||
+      _draftConditions.isNotEmpty ||
+      _draftSortOption != _BudgetSortOption.priority;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isEn = widget.isEn;
+    final sectionStyle = theme.textTheme.labelMedium?.copyWith(
+      fontWeight: FontWeight.w700,
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.85,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+          child: Column(
             mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                LucideIcons.archive,
-                size: 15,
-                color: theme.colorScheme.onSurfaceVariant,
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
               ),
-              const SizedBox(width: 5),
-              Text(
-                '$count',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.onSurface,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      isEn ? 'Filter Budgets' : 'Filter Budget',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.3,
+                      ),
+                    ),
+                  ),
+                  if (_hasDraft)
+                    MihuuButton(
+                      label: 'Reset',
+                      variant: MihuuButtonVariant.ghost,
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      onPressed: () => setState(() {
+                        _draftShowAllStatuses = false;
+                        _draftStatuses.clear();
+                        _draftPeriods.clear();
+                        _draftConditions.clear();
+                        _draftSortOption = _BudgetSortOption.priority;
+                      }),
+                    ),
+                  const SizedBox(width: 4),
+                  MihuuIconButton(
+                    icon: LucideIcons.x,
+                    iconSize: 18,
+                    size: 36,
+                    tooltip: isEn ? 'Close' : 'Tutup',
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Status', style: sectionStyle),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          MihuuChip(
+                            label: isEn ? 'All' : 'Semua',
+                            selected: _draftShowAllStatuses,
+                            onTap: () {
+                              setState(() {
+                                _draftShowAllStatuses = !_draftShowAllStatuses;
+                                if (_draftShowAllStatuses) {
+                                  _draftStatuses.clear();
+                                }
+                              });
+                            },
+                          ),
+                          for (final status in _kStatusOrder)
+                            MihuuChip(
+                              label: _statusChipLabel(status, isEn: isEn),
+                              selected: _draftStatuses.contains(status),
+                              onTap: () {
+                                setState(() {
+                                  _draftShowAllStatuses = false;
+                                  if (!_draftStatuses.add(status)) {
+                                    _draftStatuses.remove(status);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(isEn ? 'Period' : 'Periode', style: sectionStyle),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final kind in _kGroupOrder)
+                            MihuuChip(
+                              label: _periodChipLabel(kind, isEn: isEn),
+                              selected: _draftPeriods.contains(kind),
+                              onTap: () {
+                                setState(() {
+                                  if (!_draftPeriods.add(kind)) {
+                                    _draftPeriods.remove(kind);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(isEn ? 'Condition' : 'Kondisi', style: sectionStyle),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final condition in _kConditionOrder)
+                            MihuuChip(
+                              label:
+                                  _conditionChipLabel(condition, isEn: isEn),
+                              selected: _draftConditions.contains(condition),
+                              onTap: () {
+                                setState(() {
+                                  if (!_draftConditions.add(condition)) {
+                                    _draftConditions.remove(condition);
+                                  }
+                                });
+                              },
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(isEn ? 'Sort' : 'Urutkan', style: sectionStyle),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final option in _kSortOrder)
+                            MihuuChip(
+                              label: _sortOptionLabel(option, isEn: isEn),
+                              selected: _draftSortOption == option,
+                              onTap: () =>
+                                  setState(() => _draftSortOption = option),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              MihuuButton(
+                label: isEn ? 'Apply' : 'Terapkan',
+                expand: true,
+                height: 46,
+                onPressed: () => widget.onApply(
+                  _draftShowAllStatuses,
+                  _draftStatuses,
+                  _draftPeriods,
+                  _draftConditions,
+                  _draftSortOption,
                 ),
               ),
             ],
@@ -352,198 +748,49 @@ class _ArchiveHeaderButton extends StatelessWidget {
   }
 }
 
-class _BudgetArchiveSheet extends StatelessWidget {
-  const _BudgetArchiveSheet({
-    required this.items,
+class _ActiveFilterPillBar extends StatelessWidget {
+  const _ActiveFilterPillBar({
+    required this.showAllStatuses,
+    required this.selectedStatuses,
+    required this.selectedKinds,
+    required this.selectedConditions,
+    required this.sortOption,
     required this.isEn,
-    required this.onItemTap,
+    required this.onRemoveAllStatuses,
+    required this.onRemoveStatus,
+    required this.onRemovePeriod,
+    required this.onRemoveCondition,
+    required this.onRemoveSort,
+    required this.onReset,
   });
 
-  final List<BudgetProgressItem> items;
+  final bool showAllStatuses;
+  final List<BudgetLifecycleStatus> selectedStatuses;
+  final List<BudgetPeriodKind> selectedKinds;
+  final List<_BudgetConditionFilter> selectedConditions;
+  final _BudgetSortOption sortOption;
   final bool isEn;
-  final ValueChanged<BudgetProgressItem> onItemTap;
+  final VoidCallback onRemoveAllStatuses;
+  final ValueChanged<BudgetLifecycleStatus> onRemoveStatus;
+  final ValueChanged<BudgetPeriodKind> onRemovePeriod;
+  final ValueChanged<_BudgetConditionFilter> onRemoveCondition;
+  final VoidCallback onRemoveSort;
+  final VoidCallback onReset;
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPill(
+    BuildContext context, {
+    required String label,
+    required VoidCallback onTap,
+  }) {
     final theme = Theme.of(context);
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.78;
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const SizedBox(height: 10),
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 16, 10),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            isEn ? 'Paused & Ended' : 'Dijeda & Berakhir',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.3,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: theme.colorScheme.onSurface
-                                .withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            '${items.length}',
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  MihuuIconButton(
-                    icon: LucideIcons.x,
-                    iconSize: 18,
-                    size: 36,
-                    tooltip: isEn ? 'Close' : 'Tutup',
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            Flexible(
-              child: ListView.builder(
-                shrinkWrap: true,
-                padding: const EdgeInsets.only(top: 2, bottom: 20),
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  return BudgetCategoryCard(
-                    item: item,
-                    onTap: () => onItemTap(item),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _SmartPeriodChipBar extends StatelessWidget {
-  const _SmartPeriodChipBar({
-    required this.presentKinds,
-    required this.periodCounts,
-    required this.totalActiveCount,
-    required this.selectedPeriod,
-    required this.isEn,
-    required this.onPeriodChanged,
-  });
-
-  final List<BudgetPeriodKind> presentKinds;
-  final Map<BudgetPeriodKind, int> periodCounts;
-  final int totalActiveCount;
-  final BudgetPeriodKind? selectedPeriod;
-  final bool isEn;
-  final ValueChanged<BudgetPeriodKind?> onPeriodChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Row(
-          children: [
-            _PeriodChip(
-              label: isEn ? 'All' : 'Semua',
-              count: totalActiveCount,
-              selected: selectedPeriod == null,
-              onTap: () => onPeriodChanged(null),
-            ),
-            for (final kind in presentKinds) ...[
-              const SizedBox(width: 8),
-              _PeriodChip(
-                label: switch (kind) {
-                  BudgetPeriodKind.daily => isEn ? 'Daily' : 'Harian',
-                  BudgetPeriodKind.weekly => isEn ? 'Weekly' : 'Mingguan',
-                  BudgetPeriodKind.monthly => isEn ? 'Monthly' : 'Bulanan',
-                  BudgetPeriodKind.yearly => isEn ? 'Yearly' : 'Tahunan',
-                  BudgetPeriodKind.customDays => isEn ? 'Custom' : 'Kustom',
-                  BudgetPeriodKind.range => isEn ? 'Range' : 'Rentang',
-                },
-                count: periodCounts[kind] ?? 0,
-                selected: selectedPeriod == kind,
-                onTap: () => onPeriodChanged(kind),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PeriodChip extends StatelessWidget {
-  const _PeriodChip({
-    required this.label,
-    required this.count,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final int count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ds = MihuuDesignSystem.of(context);
     return MihuuPressable(
       onTap: onTap,
       borderRadius: BorderRadius.circular(999),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        padding: const EdgeInsets.fromLTRB(12, 6, 9, 6),
         decoration: BoxDecoration(
-          color: selected ? theme.colorScheme.primary : ds.cardBackground,
+          color: theme.colorScheme.primary,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: selected
-                ? theme.colorScheme.primary
-                : ds.cardBorder.withValues(alpha: 0.72),
-            width: ds.borderWidth,
-          ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -551,30 +798,94 @@ class _PeriodChip extends StatelessWidget {
             Text(
               label,
               style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                color: selected
-                    ? theme.colorScheme.onPrimary
-                    : theme.colorScheme.onSurface,
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.onPrimary,
               ),
             ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: selected
-                    ? theme.colorScheme.onPrimary.withValues(alpha: 0.18)
-                    : theme.colorScheme.onSurface.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(999),
+            const SizedBox(width: 5),
+            Icon(
+              LucideIcons.x,
+              size: 13,
+              color: theme.colorScheme.onPrimary.withValues(alpha: 0.85),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: Row(
+          children: [
+            if (showAllStatuses) ...[
+              _buildPill(
+                context,
+                label: isEn ? 'All' : 'Semua',
+                onTap: onRemoveAllStatuses,
               ),
-              child: Text(
-                '$count',
-                style: theme.textTheme.labelSmall?.copyWith(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                  color: selected
-                      ? theme.colorScheme.onPrimary
-                      : theme.colorScheme.onSurfaceVariant,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              const SizedBox(width: 8),
+            ],
+            for (final status in selectedStatuses) ...[
+              _buildPill(
+                context,
+                label: _statusChipLabel(status, isEn: isEn),
+                onTap: () => onRemoveStatus(status),
+              ),
+              const SizedBox(width: 8),
+            ],
+            for (final kind in selectedKinds) ...[
+              _buildPill(
+                context,
+                label: _periodChipLabel(kind, isEn: isEn),
+                onTap: () => onRemovePeriod(kind),
+              ),
+              const SizedBox(width: 8),
+            ],
+            for (final condition in selectedConditions) ...[
+              _buildPill(
+                context,
+                label: _conditionChipLabel(condition, isEn: isEn),
+                onTap: () => onRemoveCondition(condition),
+              ),
+              const SizedBox(width: 8),
+            ],
+            if (sortOption != _BudgetSortOption.priority) ...[
+              _buildPill(
+                context,
+                label: _sortOptionLabel(sortOption, isEn: isEn),
+                onTap: onRemoveSort,
+              ),
+              const SizedBox(width: 8),
+            ],
+            MihuuPressable(
+              onTap: onReset,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                decoration: BoxDecoration(
+                  color: ds.cardBackground,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: ds.cardBorder.withValues(alpha: 0.72),
+                    width: ds.borderWidth,
+                  ),
+                ),
+                child: Text(
+                  'Reset',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ),
             ),
@@ -589,13 +900,11 @@ class _GroupHeader extends StatelessWidget {
   const _GroupHeader({
     required this.title,
     required this.subtitle,
-    required this.count,
     required this.theme,
   });
 
   final String title;
-  final String subtitle;
-  final int count;
+  final String? subtitle;
   final ThemeData theme;
 
   @override
@@ -605,39 +914,28 @@ class _GroupHeader extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                Text(
-                  subtitle,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(999),
-            ),
             child: Text(
-              '$count',
-              style: theme.textTheme.labelSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurfaceVariant,
-                fontFeatures: const [FontFeature.tabularFigures()],
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
+          if (subtitle != null) ...[
+            const SizedBox(width: 12),
+            Text(
+              subtitle!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w500,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ],
         ],
       ),
     );
