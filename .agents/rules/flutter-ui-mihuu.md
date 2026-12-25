@@ -12,6 +12,7 @@ description: Read when building or styling Flutter screens, widgets, themes, typ
 - Keep `package:material_ui/material_ui.dart` strictly as a low-level host (app root, `Scaffold`, `Icons`, `ThemeData`, `TextField` engine, `showDatePicker`, `showModalBottomSheet`)—never expose its default styling or ripple splash (`NoSplash.splashFactory`).
 - Never hardcode raw hex `Color(...)`, magic spacing numbers, or ad-hoc `TextStyle` definitions inside feature widgets. Define and consume design tokens from `lib/core/theme/` (`MihuuDesignSystem`, `ThemeData`, `ColorScheme`, `TextTheme`).
 - Maintain readable contrast (WCAG AA) for text and currency figures on all theme surfaces.
+- **No downward arrow/chevron on calendar/period triggers:** Calendar, date, and period selector pills or buttons must **never** include a downward arrow/chevron icon (`chevronDown`, `arrow_drop_down`, `keyboard_arrow_down`, etc.).
 
 ## Widget Composition & Performance
 - Use `const` constructors and `const` widget instances wherever possible to minimize unnecessary rebuilds.
