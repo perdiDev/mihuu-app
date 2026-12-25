@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../services/feedback_config.dart';
 import '../services/sound_effects_service.dart';
 import '../theme/mihuu_design_system.dart';
+import 'mihuu_animated_mascot.dart';
 
 enum MihuuButtonVariant { primary, secondary, soft, ghost, danger }
 
@@ -776,54 +777,83 @@ class MihuuBottomNav extends StatelessWidget {
 
     final isCompact = items.length >= 6;
     final horizontalMargin = isCompact ? 12.0 : 20.0;
+    final hasMascot = ds.mascotCharacter != MihuuMascotCharacter.none;
+    final safeIndex = items.isEmpty ? 0 : currentIndex.clamp(0, items.length - 1);
+    final alignX = items.length <= 1
+        ? 0.0
+        : -1.0 + (2.0 * safeIndex / (items.length - 1));
+
+    final navPill = Container(
+      height: 62,
+      padding: EdgeInsets.all(isCompact ? 5 : 6),
+      decoration: BoxDecoration(
+        color: ds.cardBackground.withValues(alpha: isDark ? 0.94 : 0.96),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: ds.cardBorder.withValues(alpha: isHardOffset ? 1.0 : 0.65),
+          width: isHardOffset ? ds.borderWidth : 1,
+        ),
+        boxShadow: isHardOffset
+            ? [
+                BoxShadow(
+                  color: ds.shadowColor,
+                  blurRadius: 0,
+                  offset: const Offset(3, 3),
+                ),
+              ]
+            : [
+                BoxShadow(
+                  color: ds.shadowColor.withValues(
+                    alpha: ds.shadowColor.a * 0.65,
+                  ),
+                  blurRadius: 24,
+                  offset: const Offset(0, 8),
+                ),
+              ],
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < items.length; i++)
+            Expanded(
+              child: _MihuuNavTile(
+                item: items[i],
+                selected: i == currentIndex,
+                showLabel: showLabels,
+                compact: isCompact,
+                onTap: () => onTap(i),
+              ),
+            ),
+        ],
+      ),
+    );
 
     return SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(horizontalMargin, 4, horizontalMargin, 12),
-        child: Container(
-          height: 62,
-          padding: EdgeInsets.all(isCompact ? 5 : 6),
-          decoration: BoxDecoration(
-            color: ds.cardBackground.withValues(alpha: isDark ? 0.94 : 0.96),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(
-              color: ds.cardBorder.withValues(alpha: isHardOffset ? 1.0 : 0.65),
-              width: isHardOffset ? ds.borderWidth : 1,
-            ),
-            boxShadow: isHardOffset
-                ? [
-                    BoxShadow(
-                      color: ds.shadowColor,
-                      blurRadius: 0,
-                      offset: const Offset(3, 3),
-                    ),
-                  ]
-                : [
-                    BoxShadow(
-                      color: ds.shadowColor.withValues(
-                        alpha: ds.shadowColor.a * 0.65,
+        child: hasMascot
+            ? Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  navPill,
+                  Positioned(
+                    top: -22,
+                    left: isCompact ? 14 : 20,
+                    right: isCompact ? 14 : 20,
+                    child: AnimatedAlign(
+                      alignment: Alignment(alignX, 1.0),
+                      duration: const Duration(milliseconds: 340),
+                      curve: Curves.easeOutBack,
+                      child: MihuuAnimatedMascot(
+                        character: ds.mascotCharacter,
+                        pose: MihuuMascotPose.perched,
+                        size: 31,
                       ),
-                      blurRadius: 24,
-                      offset: const Offset(0, 8),
                     ),
-                  ],
-          ),
-          child: Row(
-            children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: _MihuuNavTile(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    showLabel: showLabels,
-                    compact: isCompact,
-                    onTap: () => onTap(i),
                   ),
-                ),
-            ],
-          ),
-        ),
+                ],
+              )
+            : navPill,
       ),
     );
   }
