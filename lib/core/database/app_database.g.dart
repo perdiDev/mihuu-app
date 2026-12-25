@@ -1180,6 +1180,17 @@ class $TransactionsTable extends Transactions
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _transferGroupIdMeta = const VerificationMeta(
+    'transferGroupId',
+  );
+  @override
+  late final GeneratedColumn<String> transferGroupId = GeneratedColumn<String>(
+    'transfer_group_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _imagePathMeta = const VerificationMeta(
     'imagePath',
   );
@@ -1275,6 +1286,7 @@ class $TransactionsTable extends Transactions
     occurredAt,
     note,
     tag,
+    transferGroupId,
     imagePath,
     mood,
     isWorthIt,
@@ -1348,6 +1360,15 @@ class $TransactionsTable extends Transactions
       context.handle(
         _tagMeta,
         tag.isAcceptableOrUnknown(data['tag']!, _tagMeta),
+      );
+    }
+    if (data.containsKey('transfer_group_id')) {
+      context.handle(
+        _transferGroupIdMeta,
+        transferGroupId.isAcceptableOrUnknown(
+          data['transfer_group_id']!,
+          _transferGroupIdMeta,
+        ),
       );
     }
     if (data.containsKey('image_path')) {
@@ -1442,6 +1463,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}tag'],
       ),
+      transferGroupId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}transfer_group_id'],
+      ),
       imagePath: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}image_path'],
@@ -1492,6 +1517,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final DateTime occurredAt;
   final String? note;
   final String? tag;
+  final String? transferGroupId;
   final String? imagePath;
   final String? mood;
   final bool isWorthIt;
@@ -1509,6 +1535,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     required this.occurredAt,
     this.note,
     this.tag,
+    this.transferGroupId,
     this.imagePath,
     this.mood,
     required this.isWorthIt,
@@ -1536,6 +1563,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     }
     if (!nullToAbsent || tag != null) {
       map['tag'] = Variable<String>(tag);
+    }
+    if (!nullToAbsent || transferGroupId != null) {
+      map['transfer_group_id'] = Variable<String>(transferGroupId);
     }
     if (!nullToAbsent || imagePath != null) {
       map['image_path'] = Variable<String>(imagePath);
@@ -1566,6 +1596,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       occurredAt: Value(occurredAt),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       tag: tag == null && nullToAbsent ? const Value.absent() : Value(tag),
+      transferGroupId: transferGroupId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transferGroupId),
       imagePath: imagePath == null && nullToAbsent
           ? const Value.absent()
           : Value(imagePath),
@@ -1599,6 +1632,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
       note: serializer.fromJson<String?>(json['note']),
       tag: serializer.fromJson<String?>(json['tag']),
+      transferGroupId: serializer.fromJson<String?>(json['transferGroupId']),
       imagePath: serializer.fromJson<String?>(json['imagePath']),
       mood: serializer.fromJson<String?>(json['mood']),
       isWorthIt: serializer.fromJson<bool>(json['isWorthIt']),
@@ -1625,6 +1659,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'occurredAt': serializer.toJson<DateTime>(occurredAt),
       'note': serializer.toJson<String?>(note),
       'tag': serializer.toJson<String?>(tag),
+      'transferGroupId': serializer.toJson<String?>(transferGroupId),
       'imagePath': serializer.toJson<String?>(imagePath),
       'mood': serializer.toJson<String?>(mood),
       'isWorthIt': serializer.toJson<bool>(isWorthIt),
@@ -1645,6 +1680,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     DateTime? occurredAt,
     Value<String?> note = const Value.absent(),
     Value<String?> tag = const Value.absent(),
+    Value<String?> transferGroupId = const Value.absent(),
     Value<String?> imagePath = const Value.absent(),
     Value<String?> mood = const Value.absent(),
     bool? isWorthIt,
@@ -1662,6 +1698,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     occurredAt: occurredAt ?? this.occurredAt,
     note: note.present ? note.value : this.note,
     tag: tag.present ? tag.value : this.tag,
+    transferGroupId: transferGroupId.present
+        ? transferGroupId.value
+        : this.transferGroupId,
     imagePath: imagePath.present ? imagePath.value : this.imagePath,
     mood: mood.present ? mood.value : this.mood,
     isWorthIt: isWorthIt ?? this.isWorthIt,
@@ -1687,6 +1726,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           : this.occurredAt,
       note: data.note.present ? data.note.value : this.note,
       tag: data.tag.present ? data.tag.value : this.tag,
+      transferGroupId: data.transferGroupId.present
+          ? data.transferGroupId.value
+          : this.transferGroupId,
       imagePath: data.imagePath.present ? data.imagePath.value : this.imagePath,
       mood: data.mood.present ? data.mood.value : this.mood,
       isWorthIt: data.isWorthIt.present ? data.isWorthIt.value : this.isWorthIt,
@@ -1711,6 +1753,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('occurredAt: $occurredAt, ')
           ..write('note: $note, ')
           ..write('tag: $tag, ')
+          ..write('transferGroupId: $transferGroupId, ')
           ..write('imagePath: $imagePath, ')
           ..write('mood: $mood, ')
           ..write('isWorthIt: $isWorthIt, ')
@@ -1733,6 +1776,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     occurredAt,
     note,
     tag,
+    transferGroupId,
     imagePath,
     mood,
     isWorthIt,
@@ -1754,6 +1798,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.occurredAt == this.occurredAt &&
           other.note == this.note &&
           other.tag == this.tag &&
+          other.transferGroupId == this.transferGroupId &&
           other.imagePath == this.imagePath &&
           other.mood == this.mood &&
           other.isWorthIt == this.isWorthIt &&
@@ -1773,6 +1818,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<DateTime> occurredAt;
   final Value<String?> note;
   final Value<String?> tag;
+  final Value<String?> transferGroupId;
   final Value<String?> imagePath;
   final Value<String?> mood;
   final Value<bool> isWorthIt;
@@ -1790,6 +1836,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.occurredAt = const Value.absent(),
     this.note = const Value.absent(),
     this.tag = const Value.absent(),
+    this.transferGroupId = const Value.absent(),
     this.imagePath = const Value.absent(),
     this.mood = const Value.absent(),
     this.isWorthIt = const Value.absent(),
@@ -1808,6 +1855,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     required DateTime occurredAt,
     this.note = const Value.absent(),
     this.tag = const Value.absent(),
+    this.transferGroupId = const Value.absent(),
     this.imagePath = const Value.absent(),
     this.mood = const Value.absent(),
     this.isWorthIt = const Value.absent(),
@@ -1831,6 +1879,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<DateTime>? occurredAt,
     Expression<String>? note,
     Expression<String>? tag,
+    Expression<String>? transferGroupId,
     Expression<String>? imagePath,
     Expression<String>? mood,
     Expression<bool>? isWorthIt,
@@ -1849,6 +1898,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (occurredAt != null) 'occurred_at': occurredAt,
       if (note != null) 'note': note,
       if (tag != null) 'tag': tag,
+      if (transferGroupId != null) 'transfer_group_id': transferGroupId,
       if (imagePath != null) 'image_path': imagePath,
       if (mood != null) 'mood': mood,
       if (isWorthIt != null) 'is_worth_it': isWorthIt,
@@ -1870,6 +1920,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<DateTime>? occurredAt,
     Value<String?>? note,
     Value<String?>? tag,
+    Value<String?>? transferGroupId,
     Value<String?>? imagePath,
     Value<String?>? mood,
     Value<bool>? isWorthIt,
@@ -1888,6 +1939,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       occurredAt: occurredAt ?? this.occurredAt,
       note: note ?? this.note,
       tag: tag ?? this.tag,
+      transferGroupId: transferGroupId ?? this.transferGroupId,
       imagePath: imagePath ?? this.imagePath,
       mood: mood ?? this.mood,
       isWorthIt: isWorthIt ?? this.isWorthIt,
@@ -1930,6 +1982,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (tag.present) {
       map['tag'] = Variable<String>(tag.value);
     }
+    if (transferGroupId.present) {
+      map['transfer_group_id'] = Variable<String>(transferGroupId.value);
+    }
     if (imagePath.present) {
       map['image_path'] = Variable<String>(imagePath.value);
     }
@@ -1966,6 +2021,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('occurredAt: $occurredAt, ')
           ..write('note: $note, ')
           ..write('tag: $tag, ')
+          ..write('transferGroupId: $transferGroupId, ')
           ..write('imagePath: $imagePath, ')
           ..write('mood: $mood, ')
           ..write('isWorthIt: $isWorthIt, ')
@@ -10352,6 +10408,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_transactions_deleted_at',
     'CREATE INDEX idx_transactions_deleted_at ON transactions (deleted_at)',
   );
+  late final Index idxTransactionsTransferGroupId = Index(
+    'idx_transactions_transfer_group_id',
+    'CREATE INDEX idx_transactions_transfer_group_id ON transactions (transfer_group_id)',
+  );
   late final Index idxBudgetsYearMonth = Index(
     'idx_budgets_year_month',
     'CREATE INDEX idx_budgets_year_month ON budgets (year, month)',
@@ -10428,6 +10488,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxTransactionsCardId,
     idxTransactionsType,
     idxTransactionsDeletedAt,
+    idxTransactionsTransferGroupId,
     idxBudgetsYearMonth,
     idxBudgetsDateRange,
     idxBudgetsIsActive,
@@ -11814,6 +11875,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required DateTime occurredAt,
       Value<String?> note,
       Value<String?> tag,
+      Value<String?> transferGroupId,
       Value<String?> imagePath,
       Value<String?> mood,
       Value<bool> isWorthIt,
@@ -11833,6 +11895,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<DateTime> occurredAt,
       Value<String?> note,
       Value<String?> tag,
+      Value<String?> transferGroupId,
       Value<String?> imagePath,
       Value<String?> mood,
       Value<bool> isWorthIt,
@@ -11962,6 +12025,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get tag => $composableBuilder(
     column: $table.tag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get transferGroupId => $composableBuilder(
+    column: $table.transferGroupId,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -12141,6 +12209,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get transferGroupId => $composableBuilder(
+    column: $table.transferGroupId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get imagePath => $composableBuilder(
     column: $table.imagePath,
     builder: (column) => ColumnOrderings(column),
@@ -12254,6 +12327,11 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumn<String> get tag =>
       $composableBuilder(column: $table.tag, builder: (column) => column);
+
+  GeneratedColumn<String> get transferGroupId => $composableBuilder(
+    column: $table.transferGroupId,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<String> get imagePath =>
       $composableBuilder(column: $table.imagePath, builder: (column) => column);
@@ -12418,6 +12496,7 @@ class $$TransactionsTableTableManager
                 Value<DateTime> occurredAt = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<String?> tag = const Value.absent(),
+                Value<String?> transferGroupId = const Value.absent(),
                 Value<String?> imagePath = const Value.absent(),
                 Value<String?> mood = const Value.absent(),
                 Value<bool> isWorthIt = const Value.absent(),
@@ -12435,6 +12514,7 @@ class $$TransactionsTableTableManager
                 occurredAt: occurredAt,
                 note: note,
                 tag: tag,
+                transferGroupId: transferGroupId,
                 imagePath: imagePath,
                 mood: mood,
                 isWorthIt: isWorthIt,
@@ -12454,6 +12534,7 @@ class $$TransactionsTableTableManager
                 required DateTime occurredAt,
                 Value<String?> note = const Value.absent(),
                 Value<String?> tag = const Value.absent(),
+                Value<String?> transferGroupId = const Value.absent(),
                 Value<String?> imagePath = const Value.absent(),
                 Value<String?> mood = const Value.absent(),
                 Value<bool> isWorthIt = const Value.absent(),
@@ -12471,6 +12552,7 @@ class $$TransactionsTableTableManager
                 occurredAt: occurredAt,
                 note: note,
                 tag: tag,
+                transferGroupId: transferGroupId,
                 imagePath: imagePath,
                 mood: mood,
                 isWorthIt: isWorthIt,

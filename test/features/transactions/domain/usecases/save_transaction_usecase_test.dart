@@ -80,6 +80,25 @@ class _FakeTransactionRepository implements TransactionRepository {
   Future<void> setPostPurchaseRating(int id, {required String rating}) async {}
 
   @override
+  Future<String> saveWalletTransfer({
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  }) async =>
+      'tr_fake';
+
+  @override
   Future<void> deleteTransaction(int id) async {}
 
   @override

@@ -8,6 +8,10 @@ import 'categories_table.dart';
 @TableIndex(name: 'idx_transactions_card_id', columns: {#cardId})
 @TableIndex(name: 'idx_transactions_type', columns: {#type})
 @TableIndex(name: 'idx_transactions_deleted_at', columns: {#deletedAt})
+@TableIndex(
+  name: 'idx_transactions_transfer_group_id',
+  columns: {#transferGroupId},
+)
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text().withLength(min: 1, max: 200)();
@@ -18,6 +22,7 @@ class Transactions extends Table {
   DateTimeColumn get occurredAt => dateTime()();
   TextColumn get note => text().nullable()();
   TextColumn get tag => text().nullable()();
+  TextColumn get transferGroupId => text().nullable()();
   TextColumn get imagePath => text().nullable()();
   TextColumn get mood => text().nullable()();
   BoolColumn get isWorthIt => boolean().withDefault(const Constant(false))();

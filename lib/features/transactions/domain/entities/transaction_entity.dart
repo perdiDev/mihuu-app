@@ -17,6 +17,7 @@ abstract class TransactionEntity with _$TransactionEntity {
     required DateTime occurredAt,
     String? note,
     String? tag,
+    String? transferGroupId,
     String? imagePath,
     String? mood,
     @Default(false) bool isWorthIt,
@@ -32,4 +33,14 @@ abstract class TransactionEntity with _$TransactionEntity {
     int? cardColorHex,
     @Default(<TransactionSplitEntity>[]) List<TransactionSplitEntity> splits,
   }) = _TransactionEntity;
+}
+
+extension TransactionEntityX on TransactionEntity {
+  bool get isTransfer {
+    final groupId = transferGroupId;
+    if (groupId != null && groupId.isNotEmpty) return true;
+    final rawTag = tag;
+    if (rawTag == null || rawTag.isEmpty) return false;
+    return rawTag.toLowerCase().split(RegExp(r'\s+')).contains('#transfer');
+  }
 }

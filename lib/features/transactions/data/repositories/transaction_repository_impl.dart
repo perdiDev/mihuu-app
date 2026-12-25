@@ -172,6 +172,47 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   @override
+  Future<String> saveWalletTransfer({
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  }) async {
+    try {
+      return await _dataSource.insertWalletTransfer(
+        fromCardId: fromCardId,
+        toCardId: toCardId,
+        amount: amount,
+        expenseCategoryId: expenseCategoryId,
+        incomeCategoryId: incomeCategoryId,
+        occurredAt: occurredAt,
+        outgoingTitle: outgoingTitle,
+        incomingTitle: incomingTitle,
+        outgoingNote: outgoingNote,
+        incomingNote: incomingNote,
+        adminFee: adminFee,
+        adminFeeCategoryId: adminFeeCategoryId,
+        adminFeeTitle: adminFeeTitle,
+        adminFeeNote: adminFeeNote,
+      );
+    } on Exception catch (_) {
+      throw const TransactionFailure(
+        'Gagal menyimpan transfer. Coba lagi sebentar ya.',
+      );
+    }
+  }
+
+  @override
   Future<void> deleteTransaction(int id) async {
     try {
       final deletedCount = await _dataSource.deleteTransaction(id);
@@ -301,6 +342,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       occurredAt: t.occurredAt,
       note: t.note,
       tag: t.tag,
+      transferGroupId: t.transferGroupId,
       imagePath: t.imagePath,
       mood: t.mood,
       isWorthIt: t.isWorthIt,

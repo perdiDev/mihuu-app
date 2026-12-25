@@ -1,8 +1,9 @@
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mihuu/core/database/app_database.dart';
 import 'package:mihuu/core/theme/currency_formatter.dart';
+import 'package:mihuu/features/transactions/data/datasources/transaction_local_datasource.dart';
 
 void main() {
   late AppDatabase db;
@@ -353,6 +354,97 @@ void main() {
       expect(arisan, isEmpty);
       expect(accounts, isEmpty);
       expect(splits, isEmpty);
+    },
+  );
+
+  test(
+    'inserts atomic wallet transfer with admin fee and syncs delete/restore/update',
+    () async {
+      expect(db.schemaVersion, 16);
+      final dataSource = TransactionLocalDataSource(db);
+      final cards = await db.select(db.cards).get();
+      final expenseCats = await (db.select(db.categories)
+            ..where((c) => c.type.equalsValue(TransactionType.expense)))
+          .get();
+      final incomeCats = await (db.select(db.categories)
+            ..where((c) => c.type.equalsValue(TransactionType.income)))
+          .get();
+
+      final occurredAt = DateTime.utc(2026, 12, 25, 8, 30);
+      final groupId = await dataSource.insertWalletTransfer(
+        fromCardId: cards[0].id,
+        toCardId: cards[1].id,
+        amount: 250000,
+        expenseCategoryId: expenseCats.last.id,
+        incomeCategoryId: incomeCats.last.id,
+        occurredAt: occurredAt,
+        outgoingTitle: 'Transfer ke ${cards[1].name}',
+        incomingTitle: 'Transfer dari ${cards[0].name}',
+        adminFee: 2500,
+        adminFeeCategoryId: expenseCats.first.id,
+        adminFeeTitle: 'Biaya admin',
+      );
+
+      final allRows = await db.select(db.transactions).get();
+      expect(allRows.length, 3);
+
+      final transferRows =
+          allRows.where((r) => r.transferGroupId == groupId).toList();
+      final feeRows =
+          allRows.where((r) => r.transferGroupId == null).toList();
+
+      expect(transferRows.length, 2);
+      expect(feeRows.length, 1);
+      expect(feeRows.single.amount, 2500);
+      expect(feeRows.single.tag, '#biaya_admin');
+      expect(feeRows.single.cardId, cards[0].id);
+
+      // Update amount & date on one leg syncs to sibling leg
+      final updatedDate = DateTime.utc(2026, 12, 26, 9, 0);
+      await dataSource.updateTransaction(
+        id: transferRows[0].id,
+        title: transferRows[0].title,
+        amount: 300000,
+        type: transferRows[0].type,
+        categoryId: transferRows[0].categoryId,
+        cardId: transferRows[0].cardId,
+        occurredAt: updatedDate,
+        note: transferRows[0].note,
+        tag: transferRows[0].tag,
+      );
+      final afterUpdate = await (db.select(db.transactions)
+            ..where((t) => t.transferGroupId.equals(groupId)))
+          .get();
+      expect(afterUpdate.every((r) => r.amount == 300000), isTrue);
+      expect(afterUpdate.every((r) => r.occurredAt.isAtSameMomentAs(updatedDate)), isTrue);
+
+      // Soft-delete one leg deletes both legs, leaves admin fee intact
+      await dataSource.deleteTransaction(transferRows[0].id);
+      final afterDelete = await db.select(db.transactions).get();
+      expect(
+        afterDelete
+            .where((r) => r.transferGroupId == groupId)
+            .every((r) => r.deletedAt != null),
+        isTrue,
+      );
+      expect(
+        afterDelete.where((r) => r.transferGroupId == null).single.deletedAt,
+        isNull,
+      );
+
+      // Restore one leg restores both legs
+      await dataSource.restoreTransaction(transferRows[1].id);
+      final afterRestore = await (db.select(db.transactions)
+            ..where((t) => t.transferGroupId.equals(groupId)))
+          .get();
+      expect(afterRestore.every((r) => r.deletedAt == null), isTrue);
+
+      // Permanently delete one leg deletes both legs
+      await dataSource.permanentlyDeleteTransaction(transferRows[0].id);
+      final afterPurge = await (db.select(db.transactions)
+            ..where((t) => t.transferGroupId.equals(groupId)))
+          .get();
+      expect(afterPurge, isEmpty);
     },
   );
 }

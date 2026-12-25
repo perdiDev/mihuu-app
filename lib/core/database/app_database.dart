@@ -68,7 +68,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -146,6 +146,16 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 15) {
         await _migrateBudgetsToV15(m);
+      }
+      if (from < 16) {
+        if (await _hasSchemaObject('table', transactions.actualTableName)) {
+          await _addColumnIfMissing(
+            m,
+            transactions,
+            transactions.transferGroupId,
+          );
+          await _createIndexIfMissing(m, idxTransactionsTransferGroupId);
+        }
       }
     },
     beforeOpen: (details) async {

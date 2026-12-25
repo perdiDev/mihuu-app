@@ -221,6 +221,25 @@ class TransactionLocalDataSource {
         ),
       );
       if (updatedCount > 0) {
+        final existing = await (_db.select(_db.transactions)
+              ..where((t) => t.id.equals(id)))
+            .getSingleOrNull();
+        final groupId = existing?.transferGroupId;
+        if (groupId != null && groupId.isNotEmpty) {
+          await (_db.update(_db.transactions)
+                ..where(
+                  (t) =>
+                      t.transferGroupId.equals(groupId) &
+                      t.id.equals(id).not(),
+                ))
+              .write(
+            TransactionsCompanion(
+              amount: Value(amount),
+              occurredAt: Value(occurredAt),
+            ),
+          );
+        }
+
         await (_db.delete(_db.transactionSplits)
               ..where((s) => s.transactionId.equals(id)))
             .go();
@@ -274,23 +293,125 @@ class TransactionLocalDataSource {
     );
   }
 
+  Future<String> insertWalletTransfer({
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  }) {
+    final occurredAtUtc = occurredAt.toUtc();
+    final transferGroupId =
+        'tr_${DateTime.now().toUtc().microsecondsSinceEpoch}_${fromCardId}_$toCardId';
+
+    return _db.transaction(() async {
+      await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              title: outgoingTitle,
+              amount: amount,
+              type: TransactionType.expense,
+              categoryId: expenseCategoryId,
+              cardId: fromCardId,
+              occurredAt: occurredAtUtc,
+              note: Value(outgoingNote),
+              tag: const Value('#transfer'),
+              transferGroupId: Value(transferGroupId),
+            ),
+          );
+
+      await _db.into(_db.transactions).insert(
+            TransactionsCompanion.insert(
+              title: incomingTitle,
+              amount: amount,
+              type: TransactionType.income,
+              categoryId: incomeCategoryId,
+              cardId: toCardId,
+              occurredAt: occurredAtUtc,
+              note: Value(incomingNote),
+              tag: const Value('#transfer'),
+              transferGroupId: Value(transferGroupId),
+            ),
+          );
+
+      if (adminFee > 0 && adminFeeCategoryId != null) {
+        await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                title: adminFeeTitle ?? 'Biaya Admin Transfer',
+                amount: adminFee,
+                type: TransactionType.expense,
+                categoryId: adminFeeCategoryId,
+                cardId: fromCardId,
+                occurredAt: occurredAtUtc,
+                note: Value(adminFeeNote),
+                tag: const Value('#biaya_admin'),
+                transferGroupId: const Value(null),
+              ),
+            );
+      }
+
+      return transferGroupId;
+    });
+  }
+
   Future<int> deleteTransaction(int id) {
-    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
-    return query.write(
-      TransactionsCompanion(deletedAt: Value(DateTime.now().toUtc())),
-    );
+    return _db.transaction(() async {
+      final existing = await (_db.select(_db.transactions)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (existing == null) return 0;
+      final now = DateTime.now().toUtc();
+      final groupId = existing.transferGroupId;
+      final query = _db.update(_db.transactions)
+        ..where(
+          (t) => (groupId != null && groupId.isNotEmpty)
+              ? t.transferGroupId.equals(groupId)
+              : t.id.equals(id),
+        );
+      return query.write(TransactionsCompanion(deletedAt: Value(now)));
+    });
   }
 
   Future<int> restoreTransaction(int id) {
-    final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
-    return query.write(
-      const TransactionsCompanion(deletedAt: Value(null)),
-    );
+    return _db.transaction(() async {
+      final existing = await (_db.select(_db.transactions)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (existing == null) return 0;
+      final groupId = existing.transferGroupId;
+      final query = _db.update(_db.transactions)
+        ..where(
+          (t) => (groupId != null && groupId.isNotEmpty)
+              ? t.transferGroupId.equals(groupId)
+              : t.id.equals(id),
+        );
+      return query.write(const TransactionsCompanion(deletedAt: Value(null)));
+    });
   }
 
   Future<int> permanentlyDeleteTransaction(int id) {
-    final query = _db.delete(_db.transactions)..where((t) => t.id.equals(id));
-    return query.go();
+    return _db.transaction(() async {
+      final existing = await (_db.select(_db.transactions)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (existing == null) return 0;
+      final groupId = existing.transferGroupId;
+      final query = _db.delete(_db.transactions)
+        ..where(
+          (t) => (groupId != null && groupId.isNotEmpty)
+              ? t.transferGroupId.equals(groupId)
+              : t.id.equals(id),
+        );
+      return query.go();
+    });
   }
 
   Future<int> purgeExpiredTrash({int retentionDays = 30}) {
