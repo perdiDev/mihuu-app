@@ -13,6 +13,9 @@ import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../budget/presentation/providers/budget_providers.dart';
 import '../../../dashboard/presentation/providers/dashboard_providers.dart';
+import '../../../post_purchase/domain/regret_risk_predictor.dart';
+import '../../../post_purchase/presentation/providers/regret_risk_providers.dart';
+import '../../../post_purchase/presentation/widgets/regret_risk_banner.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/safe_to_spend_calculator.dart';
 
@@ -62,6 +65,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
   @override
   void initState() {
     super.initState();
+    _priceCtrl.addListener(_onPriceChanged);
     _coinCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 900),
@@ -87,8 +91,13 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
       });
   }
 
+  void _onPriceChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _priceCtrl.removeListener(_onPriceChanged);
     _priceCtrl.dispose();
     _optionCtrl.dispose();
     _coinCtrl.dispose();
@@ -96,17 +105,20 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
     super.dispose();
   }
 
-  void _flipCoin(int safeToSpend) {
+  void _flipCoin(int safeToSpend, RegretRiskAssessment assessment) {
     if (_isFlipping) return;
     HapticFeedback.selectionClick();
     final price =
         int.tryParse(_priceCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
-    // Slightly bias toward holding if Safe-to-Spend is tight.
-    final buyChance = safeToSpend <= 0
+    // Slightly bias toward holding if Safe-to-Spend is tight or regret risk is high.
+    var buyChance = safeToSpend <= 0
         ? 0.25
         : (price > 0 && price > safeToSpend)
             ? 0.35
             : 0.55;
+    if (assessment.hasEnoughData && assessment.level == RegretRiskLevel.high) {
+      buyChance = (buyChance - 0.10).clamp(0.15, 0.85);
+    }
     final result = _random.nextDouble() < buyChance;
 
     setState(() {
@@ -169,6 +181,13 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
     final ds = MihuuDesignSystem.of(context);
     final desiredPrice =
         int.tryParse(_priceCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+    final regretHistory =
+        ref.watch(regretRiskHistoryProvider).asData?.value ?? const [];
+    final regretAssessment = RegretRiskPredictor.assess(
+      transactions: regretHistory,
+      amount: desiredPrice,
+      atTime: now,
+    );
 
     return MihuuThemedScaffold(
       body: Column(
@@ -269,7 +288,13 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                     hint: isEn ? 'e.g. 28000' : 'Mis. 28000',
                     textCapitalization: TextCapitalization.none,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 12),
+                  RegretRiskBanner(
+                    assessment: regretAssessment,
+                    isEn: isEn,
+                    showColdStartHint: true,
+                  ),
+                  const SizedBox(height: 20),
                   Center(
                     child: AnimatedBuilder(
                       animation: _coinCtrl,
@@ -350,7 +375,9 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
                         : (isEn ? 'Flip Coin!' : 'Lempar Koin!'),
                     icon: LucideIcons.sparkles,
                     expand: true,
-                    onPressed: _isFlipping ? null : () => _flipCoin(safeToSpend),
+                    onPressed: _isFlipping
+                        ? null
+                        : () => _flipCoin(safeToSpend, regretAssessment),
                   ),
                 ] else ...[
                   Center(

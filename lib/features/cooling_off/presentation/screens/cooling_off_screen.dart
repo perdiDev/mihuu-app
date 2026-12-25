@@ -10,6 +10,9 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../post_purchase/domain/regret_risk_predictor.dart';
+import '../../../post_purchase/presentation/providers/regret_risk_providers.dart';
+import '../../../post_purchase/presentation/widgets/regret_risk_banner.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/cooling_off_item.dart';
 import '../providers/cooling_off_providers.dart';
@@ -263,6 +266,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
     final nameController = TextEditingController();
     final priceController = TextEditingController();
     final noteController = TextEditingController();
+    final history = ref.read(regretRiskHistoryProvider).asData?.value ?? const [];
     var durationHours = 24;
 
     return showModalBottomSheet<void>(
@@ -275,6 +279,15 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
           builder: (sheetContext, setSheetState) {
             final ds = MihuuDesignSystem.of(sheetContext);
             final bottom = MediaQuery.viewInsetsOf(sheetContext).bottom;
+            final parsedPrice = int.tryParse(
+                  priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+                ) ??
+                0;
+            final assessment = RegretRiskPredictor.assess(
+              transactions: history,
+              amount: parsedPrice,
+              atTime: DateTime.now(),
+            );
             return Container(
               decoration: BoxDecoration(
                 color: ds.cardBackground,
@@ -310,6 +323,7 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                           : 'Perkiraan Harga (Rp)',
                       hint: isEn ? 'e.g. 150000' : 'Mis. 150000',
                       textCapitalization: TextCapitalization.none,
+                      onChanged: (_) => setSheetState(() {}),
                     ),
                     const SizedBox(height: 10),
                     MihuuTextField(
@@ -322,7 +336,16 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                           : 'Mis. Lagi diskon 12.12',
                     ),
                     const SizedBox(height: 12),
-                    Row(
+                    RegretRiskBanner(
+                      assessment: assessment,
+                      isEn: isEn,
+                      showColdStartHint: true,
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         MihuuChip(
                           label: isEn ? '24 Hours' : '24 Jam',
@@ -330,13 +353,24 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
                           onTap: () =>
                               setSheetState(() => durationHours = 24),
                         ),
-                        const SizedBox(width: 8),
                         MihuuChip(
                           label: isEn ? '72 Hours' : '72 Jam',
                           selected: durationHours == 72,
                           onTap: () =>
                               setSheetState(() => durationHours = 72),
                         ),
+                        if (assessment.hasEnoughData &&
+                            assessment.level == RegretRiskLevel.high)
+                          Text(
+                            isEn ? 'Suggested: 72h' : 'Saran: 72 Jam',
+                            style: Theme.of(sheetContext)
+                                .textTheme
+                                .labelSmall
+                                ?.copyWith(
+                                  color: ds.expenseColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
                       ],
                     ),
                     const SizedBox(height: 18),
@@ -377,7 +411,11 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
           },
         );
       },
-    );
+    ).whenComplete(() {
+      nameController.dispose();
+      priceController.dispose();
+      noteController.dispose();
+    });
   }
 }
 
