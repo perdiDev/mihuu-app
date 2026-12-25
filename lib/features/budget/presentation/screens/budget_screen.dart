@@ -13,6 +13,7 @@ import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/budget_entity.dart';
 import '../providers/budget_providers.dart';
 import '../screens/budget_form_screen.dart';
+import '../widgets/adaptive_budget_recommendations_card.dart';
 import '../widgets/budget_category_card.dart';
 
 enum _BudgetConditionFilter { overBudget, nearLimit, safe, unused }
@@ -212,14 +213,20 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               ),
               data: (dataItems) {
                 if (dataItems.isEmpty) {
-                  return _BudgetEmptyState(
-                    title: strings.budgetEmptyTitle,
-                    subtitle: strings.budgetEmptySubtitle,
-                    buttonLabel: strings.budgetAdd,
-                    onAdd: () => context.push(
-                      '/budget-form',
-                      extra: const BudgetFormRouteArgs(),
-                    ),
+                  return ListView(
+                    padding: const EdgeInsets.only(top: 4, bottom: 180),
+                    children: [
+                      AdaptiveBudgetRecommendationsCard(isEn: isEn),
+                      _BudgetEmptyState(
+                        title: strings.budgetEmptyTitle,
+                        subtitle: strings.budgetEmptySubtitle,
+                        buttonLabel: strings.budgetAdd,
+                        onAdd: () => context.push(
+                          '/budget-form',
+                          extra: const BudgetFormRouteArgs(),
+                        ),
+                      ),
+                    ],
                   );
                 }
 
@@ -294,7 +301,10 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       .add(item);
                 }
 
-                final entries = <Widget>[];
+                final entries = <Widget>[
+                  if (!hasActiveFilter)
+                    AdaptiveBudgetRecommendationsCard(isEn: isEn),
+                ];
                 final now = DateTime.now();
                 for (final kind in _kGroupOrder) {
                   final list = grouped[kind];

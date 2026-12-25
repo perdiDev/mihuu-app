@@ -199,6 +199,114 @@ final class ComputeBudgetSummaryUseCaseProvider
 String _$computeBudgetSummaryUseCaseHash() =>
     r'ce7fa1a5a1716b996e11914756d95949e8a84b8e';
 
+@ProviderFor(computeAdaptiveBudgetRecommendationsUseCase)
+final computeAdaptiveBudgetRecommendationsUseCaseProvider =
+    ComputeAdaptiveBudgetRecommendationsUseCaseProvider._();
+
+final class ComputeAdaptiveBudgetRecommendationsUseCaseProvider
+    extends
+        $FunctionalProvider<
+          ComputeAdaptiveBudgetRecommendationsUseCase,
+          ComputeAdaptiveBudgetRecommendationsUseCase,
+          ComputeAdaptiveBudgetRecommendationsUseCase
+        >
+    with $Provider<ComputeAdaptiveBudgetRecommendationsUseCase> {
+  ComputeAdaptiveBudgetRecommendationsUseCaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'computeAdaptiveBudgetRecommendationsUseCaseProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() =>
+      _$computeAdaptiveBudgetRecommendationsUseCaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<ComputeAdaptiveBudgetRecommendationsUseCase> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ComputeAdaptiveBudgetRecommendationsUseCase create(Ref ref) {
+    return computeAdaptiveBudgetRecommendationsUseCase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(
+    ComputeAdaptiveBudgetRecommendationsUseCase value,
+  ) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<ComputeAdaptiveBudgetRecommendationsUseCase>(
+            value,
+          ),
+    );
+  }
+}
+
+String _$computeAdaptiveBudgetRecommendationsUseCaseHash() =>
+    r'245105cc2407f60b83de34a6f035440e68540312';
+
+@ProviderFor(adaptiveBudgetRecommendations)
+final adaptiveBudgetRecommendationsProvider =
+    AdaptiveBudgetRecommendationsProvider._();
+
+final class AdaptiveBudgetRecommendationsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<AdaptiveBudgetRecommendation>>,
+          AsyncValue<List<AdaptiveBudgetRecommendation>>,
+          AsyncValue<List<AdaptiveBudgetRecommendation>>
+        >
+    with $Provider<AsyncValue<List<AdaptiveBudgetRecommendation>>> {
+  AdaptiveBudgetRecommendationsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adaptiveBudgetRecommendationsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adaptiveBudgetRecommendationsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<List<AdaptiveBudgetRecommendation>>>
+  $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<List<AdaptiveBudgetRecommendation>> create(Ref ref) {
+    return adaptiveBudgetRecommendations(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(
+    AsyncValue<List<AdaptiveBudgetRecommendation>> value,
+  ) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<AsyncValue<List<AdaptiveBudgetRecommendation>>>(
+            value,
+          ),
+    );
+  }
+}
+
+String _$adaptiveBudgetRecommendationsHash() =>
+    r'218b981b6794dfbef34ec8213739467186ec06dc';
+
 @ProviderFor(budgetAlertService)
 final budgetAlertServiceProvider = BudgetAlertServiceProvider._();
 

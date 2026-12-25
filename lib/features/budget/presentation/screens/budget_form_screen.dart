@@ -315,6 +315,16 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     final categoriesAsync = ref.watch(
       categoriesByTypeProvider(TransactionKind.expense),
     );
+    final adaptiveRecs =
+        ref.watch(adaptiveBudgetRecommendationsProvider).asData?.value ??
+            const [];
+    final adaptiveSum = (_selectedCategoryIds.isNotEmpty &&
+            !_useCustomRange &&
+            _periodKind == BudgetPeriodKind.monthly)
+        ? adaptiveRecs
+            .where((r) => _selectedCategoryIds.contains(r.category.id))
+            .fold<int>(0, (sum, r) => sum + r.recommendedLimit)
+        : 0;
     final isCustomColor = _selectedColorHex != null &&
         !kCategoryColorOptions.contains(_selectedColorHex);
     final previewColor = _selectedColorHex != null
@@ -641,6 +651,23 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         },
                       ),
                       const SizedBox(height: 10),
+                      if (adaptiveSum > 0) ...[
+                        MihuuChip(
+                          label: isEn
+                              ? 'Adaptive suggestion: ${CurrencyFormatter.format(adaptiveSum)}'
+                              : 'Saran adaptif: ${CurrencyFormatter.format(adaptiveSum)}',
+                          icon: LucideIcons.sparkles,
+                          selected: _parseAmount() == adaptiveSum,
+                          onTap: () {
+                            _amountController.text =
+                                RupiahInputFormatter.formatDigits(
+                              adaptiveSum.toString(),
+                            );
+                            setState(() => _errorText = null);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
