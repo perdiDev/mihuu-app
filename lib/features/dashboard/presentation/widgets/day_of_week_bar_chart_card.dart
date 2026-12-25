@@ -83,8 +83,8 @@ class _DayOfWeekBarChartCardState extends ConsumerState<DayOfWeekBarChartCard> {
         : _selectedWeekdayIndex != null
             ? '${fullDays[activeIdx]} · ${activePoint.transactionCount}x · ${activePoint.sharePercent}%'
             : (isEn
-                ? 'Peak: ${fullDays[peakIndex]}'
-                : 'Paling tinggi: ${fullDays[peakIndex]}');
+                ? 'Peak ${fullDays[peakIndex]}'
+                : 'Paling tinggi ${fullDays[peakIndex]}');
 
     return MihuuSurfaceCard(
       padding: const EdgeInsets.all(16),

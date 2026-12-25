@@ -130,7 +130,7 @@ class _TransactionsHistoryScreenState
         totalExpense += tx.amount;
       }
     }
-    if (hideAmount) return 'Total: Rp ••••';
+    if (hideAmount) return 'Total Rp ••••';
     if (totalIncome > 0 && totalExpense > 0) {
       return _s.txSelectionSummaryInOut(
         CurrencyFormatter.format(totalIncome),
@@ -138,7 +138,7 @@ class _TransactionsHistoryScreenState
       );
     }
     final total = totalExpense > 0 ? totalExpense : totalIncome;
-    return 'Total: ${CurrencyFormatter.format(total)}';
+    return 'Total ${CurrencyFormatter.format(total)}';
   }
 
   Future<void> _togglePin(TransactionEntity tx) async {

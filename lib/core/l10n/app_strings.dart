@@ -791,8 +791,8 @@ class AppStrings {
   String get splitMatched =>
       _en ? 'Split total matches!' : 'Total pecahan cocok!';
   String splitRemaining(String amount) =>
-      _en ? 'Remaining: $amount' : 'Sisa: $amount';
-  String splitOver(String amount) => _en ? 'Over: $amount' : 'Lebih: $amount';
+      _en ? 'Remaining $amount' : 'Sisa $amount';
+  String splitOver(String amount) => _en ? 'Over $amount' : 'Lebih $amount';
   String get splitAdd => _en ? 'Add' : 'Tambah';
   String splitPart(int number) => _en ? 'Part $number' : 'Bagian $number';
   String get splitRemovePart => _en ? 'Remove part' : 'Hapus bagian';
@@ -989,11 +989,11 @@ class AppStrings {
       ? 'Drag across the chart to inspect each day'
       : 'Geser jari pada grafik untuk cek tiap hari';
   String get dailyTrendAvgHidden => _en
-      ? 'Average line: Rp ••••/day'
-      : 'Garis rata-rata: Rp ••••/hari';
+      ? 'Average line Rp ••••/day'
+      : 'Garis rata-rata Rp ••••/hari';
   String dailyTrendAvg(String formatted) => _en
-      ? 'Average: $formatted/day'
-      : 'Rata-rata: $formatted/hari';
+      ? 'Average $formatted/day'
+      : 'Rata-rata $formatted/hari';
   String get dailyTrendToday => _en ? 'Today' : 'Hari ini';
 
   // Financial Health Score Card
@@ -1112,8 +1112,8 @@ class AppStrings {
             ? 'Amounts hidden (Privacy Mode)'
             : 'Nominal disembunyikan (Mode Privasi)')
         : (_en
-            ? 'Net savings: $formattedNetSaved'
-            : 'Tabungan bersih: $formattedNetSaved');
+            ? 'Net savings $formattedNetSaved'
+            : 'Tabungan bersih $formattedNetSaved');
     return _en
         ? 'Mihuu Recap $monthLabel\n'
             '• Logging streak: $streakDays days\n'
