@@ -100,9 +100,9 @@ class BottomNavConfig {
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.dashboard,
-      label: 'Dashboard',
-      labelEn: 'Dashboard',
-      routePath: '/dashboard',
+      label: 'Analitik',
+      labelEn: 'Analytics',
+      routePath: '/analytics',
       description: 'Grafik arus kas & analitik pengeluaran',
       descriptionEn: 'Cashflow charts & spending analytics',
     ),

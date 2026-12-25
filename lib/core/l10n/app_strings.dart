@@ -27,7 +27,7 @@ class AppStrings {
         'beranda' => 'Beranda',
         'riwayat' => 'Transaksi',
         'budget' => 'Budget',
-        'dashboard' => 'Dashboard',
+        'dashboard' => 'Analitik',
         'pengaturan' => 'Pengaturan',
         'kartu' => 'Kartu',
         'tabungan' => 'Tabungan',
@@ -41,7 +41,7 @@ class AppStrings {
       'beranda' => 'Home',
       'riwayat' => 'Transactions',
       'budget' => 'Budget',
-      'dashboard' => 'Dashboard',
+      'dashboard' => 'Analytics',
       'pengaturan' => 'Settings',
       'kartu' => 'Cards',
       'tabungan' => 'Savings',
@@ -459,11 +459,11 @@ class AppStrings {
     return id[index];
   }
 
-  // Home / Dashboard
-  String get dashboardTitle => _en ? 'Dashboard' : 'Dashboard';
+  // Home / Analytics
+  String get dashboardTitle => _en ? 'Analytics' : 'Analitik';
   String get dashboardSubtitle => _en
-      ? 'Spending patterns, trends & financial health'
-      : 'Pola pengeluaran, tren & kesehatan finansial';
+      ? 'Cashflow summary & spending patterns'
+      : 'Ringkasan arus kas & pola pengeluaran';
   String get homeQuickAdd => _en ? 'Add' : 'Catat';
   String get homeQuickScan => _en ? 'Scan' : 'Pindai';
   String get homeIncome => _en ? 'Income' : 'Pemasukan';
@@ -485,13 +485,43 @@ class AppStrings {
 
   // Analytics / Dashboard
   String get analyticsMonthGestureTip => _en
-      ? 'Tip: Tap the month name to jump quickly, or swipe the balance card left/right to switch months.'
-      : 'Tip: Ketuk nama bulan untuk lompat cepat, atau geser kartu saldo kiri/kanan untuk pindah bulan.';
+      ? 'Tip: Tap the period pill to choose month, week, quarter, year, or a custom date range.'
+      : 'Tip: Ketuk label periode untuk pilih bulan, minggu, kuartal, tahun, atau rentang tanggal bebas.';
   String get analyticsLoadError => _en
-      ? 'Sorry, this month\'s dashboard could not be loaded.'
-      : 'Maaf, dashboard bulan ini belum bisa dimuat.';
-  String get previousMonth => _en ? 'Previous month' : 'Bulan sebelumnya';
-  String get nextMonth => _en ? 'Next month' : 'Bulan berikutnya';
+      ? 'Sorry, analytics data could not be loaded.'
+      : 'Maaf, data analitik belum bisa dimuat.';
+  String get analyticsTabOverview => _en ? 'Overview' : 'Ringkasan';
+  String get analyticsTabTrends => _en ? 'Trends' : 'Tren';
+  String get analyticsTabHabits => _en ? 'Habits' : 'Pola';
+  String get analyticsAdvancedToggle =>
+      _en ? 'More Insights' : 'Eksplorasi Lanjutan';
+  String get analyticsAdvancedSubtitle => _en
+      ? 'Mood, worth-it, tags & spending clock'
+      : 'Suasana hati, worth-it, tag & jam belanja';
+  String get analyticsEmptyTitle => _en
+      ? 'No records in this period yet'
+      : 'Belum ada catatan di periode ini';
+  String get analyticsEmptySubtitle => _en
+      ? 'Add an income or expense to unlock charts and insights.'
+      : 'Catat pemasukan atau pengeluaran supaya grafik dan analisis mulai muncul.';
+  String get analyticsActionRecord =>
+      _en ? 'Record Transaction' : 'Catat Transaksi';
+  String get previousMonth => _en ? 'Previous period' : 'Periode sebelumnya';
+  String get nextMonth => _en ? 'Next period' : 'Periode berikutnya';
+  String get analyticsAllCards => _en ? 'All Cards' : 'Semua Kartu';
+  String get analyticsPeriodTitle => _en ? 'Choose Period' : 'Pilih Periode';
+  String get analyticsPeriodMonth => _en ? 'Month' : 'Bulan';
+  String get analyticsPeriodWeek => _en ? 'Week' : 'Minggu';
+  String get analyticsPeriod7Days => _en ? '7 Days' : '7 Hari';
+  String get analyticsPeriod30Days => _en ? '30 Days' : '30 Hari';
+  String get analyticsPeriodQuarter => _en ? 'Quarter' : 'Kuartal';
+  String get analyticsPeriodYear => _en ? 'Year' : 'Tahun';
+  String get analyticsPeriodAllTime => _en ? 'All Time' : 'Semua';
+  String get analyticsPeriodCustom => _en ? 'Custom' : 'Rentang';
+  String get analyticsPickMonth => _en ? 'Jump to Month' : 'Pilih Bulan';
+  String get analyticsPickRange =>
+      _en ? 'Pick Date Range' : 'Pilih Rentang Tanggal';
+  String get analyticsResetToday => _en ? 'This Month' : 'Bulan Ini';
   String get totalRecords => _en ? 'Total Records' : 'Total Catatan';
   String transactionCount(int count) =>
       _en ? '$count transactions' : '$count transaksi';

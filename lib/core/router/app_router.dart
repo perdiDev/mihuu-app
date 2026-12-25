@@ -77,6 +77,10 @@ final appRouter = GoRouter(
   initialLocation: '/beranda',
   routes: [
     GoRoute(
+      path: '/dashboard',
+      redirect: (context, state) => '/analytics',
+    ),
+    GoRoute(
       path: '/riwayat',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) => const TransactionsHistoryScreen(),
@@ -321,7 +325,7 @@ final appRouter = GoRouter(
         StatefulShellBranch(
           routes: [
             GoRoute(
-              path: '/dashboard',
+              path: '/analytics',
               builder: (context, state) => const AnalyticsScreen(),
             ),
           ],
