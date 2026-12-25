@@ -10,6 +10,7 @@ import '../../../../core/theme/mihuu_theme.dart';
 import '../../../../core/theme/theme_preset.dart';
 import '../../../../core/theme/widgets/mihuu_balance_frame.dart';
 import '../../../../core/theme/widgets/mihuu_pattern_painter.dart';
+import '../../../../core/widgets/mihuu_animated_mascot.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../providers/user_profile_provider.dart';
 
@@ -275,6 +276,16 @@ class _PreviewFooter extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
+        if (ds.mascotCharacter != MihuuMascotCharacter.none) ...[
+          MihuuAnimatedMascot(
+            character: ds.mascotCharacter,
+            pose: MihuuMascotPose.miniBadge,
+            size: isLarge ? 26 : 20,
+            animate: false,
+            interactive: false,
+          ),
+          SizedBox(width: isLarge ? 6 : 4),
+        ],
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
