@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,30 +8,37 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
-import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
-import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
-import '../../../../core/widgets/gentle_coach_mark.dart';
 import '../../../../core/widgets/jump_to_today_pill.dart';
 import '../../../../core/widgets/mihuu_error_state.dart';
 import '../../../../core/widgets/mihuu_skeleton.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
-import '../../../../core/widgets/month_year_grid_picker.dart';
 import '../../../budget/presentation/providers/budget_providers.dart';
-import '../../../micro_leak/presentation/widgets/micro_leak_card.dart';
+import '../../../cards/domain/entities/card_entity.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../cards/presentation/widgets/card_icon_helper.dart';
+import '../../../recurring/domain/entities/recurring_entity.dart';
+import '../../../recurring/presentation/providers/recurring_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
+import '../../../subscriptions/domain/entities/subscription_entity.dart';
+import '../../../subscriptions/presentation/providers/subscriptions_providers.dart';
+import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/entities/transaction_entity.dart';
+import '../../../transactions/domain/entities/transaction_filter.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 import '../../domain/usecases/compute_financial_health_score.dart';
+import '../../domain/usecases/compute_period_comparison_usecase.dart';
+import '../../domain/usecases/compute_spend_projection_usecase.dart';
 import '../providers/dashboard_providers.dart';
-import '../widgets/balance_summary_card.dart';
-import '../widgets/calendar_heatmap_card.dart';
-import '../widgets/category_breakdown_card.dart';
-import '../widgets/daily_trend_scrub_chart.dart';
-import '../widgets/financial_health_score_card.dart';
-import '../widgets/month_compare_card.dart';
-import '../widgets/mood_breakdown_card.dart';
-import '../widgets/spending_clock_card.dart';
+import '../widgets/analytics/analytics_empty_state.dart';
+import '../widgets/analytics/analytics_habits_tab.dart';
+import '../widgets/analytics/analytics_overview_tab.dart';
+import '../widgets/analytics/analytics_segmented_tabs.dart';
+import '../widgets/analytics/analytics_trends_tab.dart';
+import '../widgets/analytics_period_sheet.dart';
+import '../widgets/stacked_balance_card_deck.dart';
 
 class AnalyticsScreen extends ConsumerStatefulWidget {
   const AnalyticsScreen({super.key});
@@ -43,6 +49,7 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   final ScrollController _scrollController = ScrollController();
+  AnalyticsTab _activeTab = AnalyticsTab.overview;
 
   @override
   void dispose() {
@@ -67,240 +74,383 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
       }
     });
 
-    final selectedMonth = ref.watch(selectedMonthProvider);
+    final period = ref.watch(analyticsPeriodFilterProvider);
+    final selectedCardId = ref.watch(selectedAnalyticsCardProvider);
+    final cards = ref.watch(cardsListProvider).value ?? const <CardEntity>[];
+    final selectedCard = selectedCardId == null
+        ? null
+        : cards.where((c) => c.id == selectedCardId).firstOrNull;
+
     final now = DateTime.now();
-    final isCurrentMonth =
-        selectedMonth.year == now.year && selectedMonth.month == now.month;
-    final profile = ref.watch(userProfileProvider);
-    final hideAmount = profile.balanceHidden;
-    final strings = AppStrings.of(profile.language);
-    final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
-    final analyticsAsync = ref.watch(
-      monthlyDashboardAnalyticsProvider(
-        year: selectedMonth.year,
-        month: selectedMonth.month,
+    final isCurrentPeriod = period.isCurrentPeriod(now);
+    final periodStart = period.startDate(now);
+    final periodEndInclusive = period.endDateInclusive(now);
+    final periodEndExclusive = period.endExclusive(now);
+    final anchorMonth = DateTime(period.anchorDate.year, period.anchorDate.month);
+
+    final hideAmount = ref.watch(
+      userProfileProvider.select((p) => p.balanceHidden),
+    );
+    final reduceMotion = ref.watch(
+      userProfileProvider.select((p) => p.reduceMotion),
+    );
+    final weekStartsOnMonday = ref.watch(
+      userProfileProvider.select((p) => p.weekStartsOnMonday),
+    );
+    final language = ref.watch(
+      userProfileProvider.select((p) => p.language),
+    );
+    final strings = AppStrings.of(language);
+    final periodLabel = formatAnalyticsPeriodLabel(
+      period: period,
+      strings: strings,
+      localeCode: language.localeCode,
+    );
+
+    final analyticsAsync = ref.watch(dashboardFilteredAnalyticsProvider);
+    final filteredTxAsync = ref.watch(dashboardFilteredTransactionsProvider);
+    final periodAllTxAsync = ref.watch(
+      transactionsInRangeProvider(
+        start: periodStart,
+        end: periodEndExclusive,
       ),
     );
+    final periodAllTx =
+        periodAllTxAsync.value ?? const <TransactionEntity>[];
+
+    final previousPeriod = period.canStep ? period.previous() : null;
+    final previousPeriodLabel = previousPeriod == null
+        ? null
+        : formatAnalyticsPeriodLabel(
+            period: previousPeriod,
+            strings: strings,
+            localeCode: language.localeCode,
+          );
+    final previousTxAsync = previousPeriod == null
+        ? null
+        : ref.watch(
+            transactionsInRangeProvider(
+              start: previousPeriod.startDate(now),
+              end: previousPeriod.endExclusive(now),
+            ),
+          );
+    final previousFilteredTx = previousTxAsync?.value
+            ?.where(
+              (tx) => selectedCardId == null || tx.cardId == selectedCardId,
+            )
+            .toList(growable: false) ??
+        const <TransactionEntity>[];
+    final periodComparison = previousPeriod == null
+        ? null
+        : const ComputePeriodComparisonUseCase().call(
+            currentTransactions:
+                filteredTxAsync.value ?? const <TransactionEntity>[],
+            previousTransactions: previousFilteredTx,
+          );
+
+    DateTime? allTimeEarliest;
+    DateTime? allTimeLatest;
+    if (periodAllTx.isNotEmpty) {
+      allTimeEarliest = periodAllTx.first.occurredAt;
+      allTimeLatest = periodAllTx.first.occurredAt;
+      for (final tx in periodAllTx) {
+        if (tx.occurredAt.isBefore(allTimeEarliest!)) {
+          allTimeEarliest = tx.occurredAt;
+        }
+        if (tx.occurredAt.isAfter(allTimeLatest!)) {
+          allTimeLatest = tx.occurredAt;
+        }
+      }
+    }
+
+    final periodRangeSubtitle = formatAnalyticsPeriodRangeSubtitle(
+      period: period,
+      localeCode: language.localeCode,
+      now: now,
+      allTimeEarliest: allTimeEarliest,
+      allTimeLatest: allTimeLatest,
+    );
+
     final budgetSummaryAsync = ref.watch(
       monthlyBudgetSummaryProvider(
-        year: selectedMonth.year,
-        month: selectedMonth.month,
-      ),
-    );
-    final monthTxAsync = ref.watch(
-      monthlyTransactionsProvider(
-        year: selectedMonth.year,
-        month: selectedMonth.month,
+        year: anchorMonth.year,
+        month: anchorMonth.month,
       ),
     );
     final yearTxAsync = ref.watch(
       transactionsInRangeProvider(
-        start: DateTime(selectedMonth.year - 1, 1, 1),
-        end: DateTime(selectedMonth.year + 2, 1, 1),
+        start: DateTime(anchorMonth.year - 1, 1, 1),
+        end: DateTime(anchorMonth.year + 2, 1, 1),
       ),
     );
     final monthsWithData = <String>{
       for (final tx in yearTxAsync.value ?? const [])
         '${tx.occurredAt.year}-${tx.occurredAt.month.toString().padLeft(2, '0')}',
     };
-    final monthLabel = monthFormat.format(selectedMonth);
+
+    var allIncome = 0;
+    var allExpense = 0;
+    final cardIncome = <int, int>{};
+    final cardExpense = <int, int>{};
+    for (final tx in periodAllTx) {
+      final cid = tx.cardId;
+      if (tx.type == TransactionKind.income) {
+        allIncome += tx.amount;
+        cardIncome[cid] = (cardIncome[cid] ?? 0) + tx.amount;
+      } else {
+        allExpense += tx.amount;
+        cardExpense[cid] = (cardExpense[cid] ?? 0) + tx.amount;
+      }
+    }
+
+    final deckItems = <BalanceDeckItem>[
+      BalanceDeckItem(
+        id: null,
+        title: strings.analyticsAllCards,
+        monthLabel: periodLabel,
+        balance: allIncome - allExpense,
+        totalIncome: allIncome,
+        totalExpense: allExpense,
+        badgeIcon: LucideIcons.layers,
+      ),
+      for (final card in cards)
+        () {
+          final inc = cardIncome[card.id] ?? 0;
+          final exp = cardExpense[card.id] ?? 0;
+          return BalanceDeckItem(
+            id: card.id,
+            title: card.name,
+            monthLabel: periodLabel,
+            balance: inc - exp,
+            totalIncome: inc,
+            totalExpense: exp,
+            badgeIcon: cardIconFromKey(card.iconKey),
+            accentColor: Color(card.colorHex),
+          );
+        }(),
+    ];
+    final activeDeckIndex = () {
+      if (selectedCardId == null) return 0;
+      final idx = deckItems.indexWhere((item) => item.id == selectedCardId);
+      return idx >= 0 ? idx : 0;
+    }();
+
+    void openHistory({TransactionKind? type}) {
+      ref.read(historyFilterProvider.notifier).setFilter(
+            TransactionFilter(
+              cardId: selectedCardId,
+              type: type,
+              startDate: periodStart,
+              endDate: periodEndInclusive,
+            ),
+          );
+      context.push('/riwayat');
+    }
 
     return MihuuThemedScaffold(
       body: Stack(
         children: [
           Column(
-        children: [
-          MihuuHeader(
-            title: strings.dashboardTitle,
-            subtitle: strings.dashboardSubtitle,
-          ),
-          _AnalyticsMonthBar(
-            label: monthLabel,
-            previousTooltip: strings.previousMonth,
-            nextTooltip: strings.nextMonth,
-            onTapLabel: () async {
-              final picked = await showMonthYearGridPicker(
-                context,
-                initialMonth: selectedMonth,
-                monthsWithData: monthsWithData,
-              );
-              if (picked != null) {
-                ref.read(selectedMonthProvider.notifier).setMonth(picked);
-              }
-            },
-            onPrevious: () {
-              HapticFeedback.selectionClick();
-              ref.read(selectedMonthProvider.notifier).previousMonth();
-            },
-            onNext: () {
-              HapticFeedback.selectionClick();
-              ref.read(selectedMonthProvider.notifier).nextMonth();
-            },
-          ),
-          GentleCoachMark(
-            markKey: 'analytics_month_gestures',
-            icon: LucideIcons.calendarRange,
-            message: strings.analyticsMonthGestureTip,
-            margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          ),
-          Expanded(
-            child: analyticsAsync.when(
-              loading: () => const MihuuAnalyticsSkeleton(),
-              error: (error, stackTrace) => MihuuErrorState(
-                message: strings.analyticsLoadError,
-                error: error,
-                stackTrace: stackTrace,
-                contextLabel: 'while loading analytics summary',
-                onRetry: () {
-                  ref.invalidate(
-                    monthlyTransactionsProvider(
-                      year: selectedMonth.year,
-                      month: selectedMonth.month,
-                    ),
+            children: [
+              MihuuHeader(
+                title: strings.dashboardTitle,
+                subtitle: strings.dashboardSubtitle,
+              ),
+              _AnalyticsPeriodBar(
+                label: periodLabel,
+                subtitle: periodRangeSubtitle,
+                canStep: period.canStep,
+                previousTooltip: strings.previousMonth,
+                nextTooltip: strings.nextMonth,
+                onTapLabel: () async {
+                  final picked = await showAnalyticsPeriodSheet(
+                    context,
+                    initialPeriod: period,
+                    monthsWithData: monthsWithData,
                   );
+                  if (picked != null) {
+                    ref
+                        .read(analyticsPeriodFilterProvider.notifier)
+                        .setPeriod(picked);
+                  }
+                },
+                onPrevious: () {
+                  HapticFeedback.selectionClick();
+                  ref.read(analyticsPeriodFilterProvider.notifier).previous();
+                },
+                onNext: () {
+                  HapticFeedback.selectionClick();
+                  ref.read(analyticsPeriodFilterProvider.notifier).next();
                 },
               ),
-              data: (analytics) => MihuuHideOnScrollListener(
-                child: ListView(
-                key: const PageStorageKey<String>('analytics_scroll'),
-                controller: _scrollController,
-                padding: const EdgeInsets.only(top: 4, bottom: 140),
-                children: [
-                  GestureDetector(
-                    onHorizontalDragEnd: (details) {
-                      final vx = details.primaryVelocity ?? 0;
-                      if (vx < -220) {
-                        HapticFeedback.selectionClick();
-                        ref.read(selectedMonthProvider.notifier).nextMonth();
-                      } else if (vx > 220) {
-                        HapticFeedback.selectionClick();
-                        ref
-                            .read(selectedMonthProvider.notifier)
-                            .previousMonth();
-                      }
+              AnalyticsSegmentedTabs(
+                activeTab: _activeTab,
+                overviewLabel: strings.analyticsTabOverview,
+                trendsLabel: strings.analyticsTabTrends,
+                habitsLabel: strings.analyticsTabHabits,
+                onChanged: (nextTab) {
+                  setState(() => _activeTab = nextTab);
+                  _scrollToTop();
+                },
+              ),
+              Expanded(
+                child: analyticsAsync.when(
+                  loading: () => const MihuuAnalyticsSkeleton(),
+                  error: (error, stackTrace) => MihuuErrorState(
+                    message: strings.analyticsLoadError,
+                    error: error,
+                    stackTrace: stackTrace,
+                    contextLabel: 'while loading analytics summary',
+                    onRetry: () {
+                      ref.invalidate(
+                        transactionsInRangeProvider(
+                          start: periodStart,
+                          end: periodEndExclusive,
+                        ),
+                      );
                     },
-                    child: BalanceSummaryCard(
-                      monthLabel: monthLabel,
-                      balance: analytics.netBalance,
+                  ),
+                  data: (analytics) {
+                    final filteredTxs =
+                        filteredTxAsync.value ?? const <TransactionEntity>[];
+
+                    if (analytics.totalCount == 0 && periodAllTx.isEmpty) {
+                      return AnalyticsEmptyState(
+                        title: strings.analyticsEmptyTitle,
+                        subtitle: strings.analyticsEmptySubtitle,
+                        recordLabel: strings.analyticsActionRecord,
+                        onRecord: () => showTransactionFormSheet(context),
+                        resetPeriodLabel:
+                            isCurrentPeriod ? null : strings.analyticsResetToday,
+                        onResetPeriod: isCurrentPeriod
+                            ? null
+                            : () {
+                                ref
+                                    .read(analyticsPeriodFilterProvider.notifier)
+                                    .resetToCurrentMonth();
+                              },
+                      );
+                    }
+
+                    final recurring =
+                        ref.watch(recurringListProvider).value ??
+                            const <RecurringTransactionEntity>[];
+                    final subscriptions =
+                        ref.watch(subscriptionsProvider).value ??
+                            const <SubscriptionEntity>[];
+                    final projection = filteredTxAsync.hasValue
+                        ? const ComputeSpendProjectionUseCase().call(
+                            period: period,
+                            transactions: filteredTxs,
+                            now: now,
+                            budgetLimit:
+                                period.isSingleMonth && selectedCard == null
+                                    ? budgetSummaryAsync.value?.totalLimit
+                                    : null,
+                            recurring: recurring,
+                            subscriptions: subscriptions,
+                            filterCardId: selectedCardId,
+                          )
+                        : null;
+                    final healthScore =
+                        FinancialHealthScoreCalculator.calculate(
                       totalIncome: analytics.totalIncome,
                       totalExpense: analytics.totalExpense,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  if (monthTxAsync.hasValue) ...[
-                    FinancialHealthScoreCard(
-                      score: FinancialHealthScoreCalculator.calculate(
-                        totalIncome: analytics.totalIncome,
-                        totalExpense: analytics.totalExpense,
-                        totalBudgetLimit:
-                            budgetSummaryAsync.value?.totalLimit ?? 0,
-                        totalBudgetSpent:
-                            budgetSummaryAsync.value?.totalSpent ?? 0,
-                        overBudgetCount:
-                            budgetSummaryAsync.value?.overBudgetCount ?? 0,
-                        transactions: monthTxAsync.value ?? const [],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    MicroLeakCard(
-                      transactions: monthTxAsync.value ?? const [],
-                      hideAmount: ref.watch(
-                        userProfileProvider.select((s) => s.balanceHidden),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  _QuickStatsRow(
-                    totalRecordsLabel: strings.totalRecords,
-                    transactionCountLabel: strings.transactionCount(
-                      analytics.incomeCount + analytics.expenseCount,
-                    ),
-                    topCategoryLabel: strings.topCategory,
-                    topCategoryName:
-                        analytics.topExpenseCategory?.categoryName ?? '-',
-                  ),
-                  const SizedBox(height: 16),
-                  CategoryBreakdownCard(
-                    breakdown: analytics.expenseBreakdown,
-                    transactions: monthTxAsync.value ?? const [],
-                    hideAmount: hideAmount,
-                  ),
-                  const SizedBox(height: 16),
-                  monthTxAsync.when(
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, _) => const SizedBox.shrink(),
-                    data: (txs) => Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16),
-                      child: Column(
-                        children: [
-                          DailyTrendScrubChart(
-                            year: selectedMonth.year,
-                            month: selectedMonth.month,
-                            transactions: txs,
-                            hideAmount: hideAmount,
-                          ),
-                          const SizedBox(height: 16),
-                          MonthCompareCard(
-                            initialBaseMonth: selectedMonth,
-                            hideAmount: hideAmount,
-                          ),
-                          const SizedBox(height: 16),
-                          CalendarHeatmapCard(
-                            year: selectedMonth.year,
-                            month: selectedMonth.month,
-                            transactions: txs,
-                            weekStartsOnMonday: ref.watch(
-                              userProfileProvider
-                                  .select((s) => s.weekStartsOnMonday),
+                      totalBudgetLimit:
+                          period.isSingleMonth && selectedCard == null
+                              ? (budgetSummaryAsync.value?.totalLimit ?? 0)
+                              : 0,
+                      totalBudgetSpent:
+                          period.isSingleMonth && selectedCard == null
+                              ? (budgetSummaryAsync.value?.totalSpent ?? 0)
+                              : 0,
+                      overBudgetCount:
+                          period.isSingleMonth && selectedCard == null
+                              ? (budgetSummaryAsync.value?.overBudgetCount ?? 0)
+                              : 0,
+                      transactions: filteredTxs,
+                    );
+
+                    return MihuuHideOnScrollListener(
+                      child: AnimatedSwitcher(
+                        duration: reduceMotion
+                            ? Duration.zero
+                            : const Duration(milliseconds: 200),
+                        child: switch (_activeTab) {
+                          AnalyticsTab.overview => AnalyticsOverviewTab(
+                              key: const ValueKey('tab_overview'),
+                              scrollController: _scrollController,
+                              deckItems: deckItems,
+                              activeDeckIndex: activeDeckIndex,
+                              reduceMotion: reduceMotion,
+                              onSelectedDeckIndexChanged: (nextIndex) {
+                                if (nextIndex < 0 ||
+                                    nextIndex >= deckItems.length) {
+                                  return;
+                                }
+                                ref
+                                    .read(
+                                      selectedAnalyticsCardProvider.notifier,
+                                    )
+                                    .select(deckItems[nextIndex].id);
+                              },
+                              onTapCard: () => openHistory(),
+                              onTapIncome: () =>
+                                  openHistory(type: TransactionKind.income),
+                              onTapExpense: () =>
+                                  openHistory(type: TransactionKind.expense),
+                              analytics: analytics,
+                              transactions: filteredTxs,
+                              periodStart: periodStart,
+                              periodEndInclusive: periodEndInclusive,
+                              hideAmount: hideAmount,
+                              isSingleMonth: period.isSingleMonth,
+                              budgetLabel: strings.budgetStatus,
+                              budgetOverCount:
+                                  budgetSummaryAsync.value?.overBudgetCount ??
+                                      0,
+                              wrappedLabel: 'Wrapped',
+                              historyLabel: strings.historyShortcutTitle,
+                              onOpenBudget: () => context.go('/budget'),
+                              onOpenWrapped: () => context.push('/wrapped'),
+                              onOpenHistory: () => openHistory(),
+                              periodComparison: periodComparison,
+                              previousPeriodLabel: previousPeriodLabel,
                             ),
-                          ),
-                          const SizedBox(height: 16),
-                          MoodBreakdownCard(transactions: txs),
-                          const SizedBox(height: 16),
-                          SpendingClockCard(transactions: txs),
-                        ],
+                          AnalyticsTab.trends => AnalyticsTrendsTab(
+                              key: const ValueKey('tab_trends'),
+                              scrollController: _scrollController,
+                              anchorMonth: anchorMonth,
+                              isSingleMonth: period.isSingleMonth,
+                              periodStart: periodStart,
+                              periodEndInclusive: periodEndInclusive,
+                              selectedCardId: selectedCardId,
+                              transactions: filteredTxs,
+                              hideAmount: hideAmount,
+                              weekStartsOnMonday: weekStartsOnMonday,
+                              projection: projection,
+                            ),
+                          AnalyticsTab.habits => AnalyticsHabitsTab(
+                              key: const ValueKey('tab_habits'),
+                              scrollController: _scrollController,
+                              healthScore: healthScore,
+                              analytics: analytics,
+                              transactions: filteredTxs,
+                              periodAllTransactions: periodAllTx,
+                              selectedCardId: selectedCardId,
+                              hideAmount: hideAmount,
+                              advancedTitle: strings.analyticsAdvancedToggle,
+                              advancedSubtitle:
+                                  strings.analyticsAdvancedSubtitle,
+                              periodComparison: periodComparison,
+                            ),
+                        },
                       ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _WrappedShortcutCard(
-                    subtitle: strings.wrappedShortcutSubtitle(monthLabel),
-                    onTap: () => context.push('/wrapped'),
-                  ),
-                  const SizedBox(height: 16),
-                  budgetSummaryAsync.when(
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, _) => const SizedBox.shrink(),
-                    data: (budgetSummary) => _BudgetSnapshotCard(
-                      title: strings.budgetStatus,
-                      subtitle: budgetSummary.items.isNotEmpty
-                          ? strings.budgetStatusUsed(
-                              budgetSummary.overallPercent,
-                              CurrencyFormatter.format(
-                                budgetSummary.totalSpent,
-                              ),
-                              CurrencyFormatter.format(
-                                budgetSummary.totalLimit,
-                              ),
-                            )
-                          : strings.budgetStatusEmpty,
-                      overBudgetCount: budgetSummary.overBudgetCount,
-                      onOpenBudget: () => context.go('/budget'),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  _HistoryShortcutCard(
-                    title: strings.historyShortcutTitle,
-                    subtitle:
-                        strings.historyShortcutSubtitle(analytics.totalCount),
-                    onTap: () => context.push('/riwayat'),
-                  ),
-                ],
+                    );
+                  },
+                ),
               ),
-              ),
-            ),
-          ),
-        ],
+            ],
           ),
           Positioned(
             bottom: MihuuBottomNav.visualHeight +
@@ -310,11 +460,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
             right: 0,
             child: Center(
               child: JumpToTodayPill(
-                visible: !isCurrentMonth,
+                visible: !isCurrentPeriod,
                 onTap: () {
                   ref
-                      .read(selectedMonthProvider.notifier)
-                      .setMonth(DateTime(now.year, now.month));
+                      .read(analyticsPeriodFilterProvider.notifier)
+                      .resetToCurrentMonth();
                   _scrollToTop();
                 },
               ),
@@ -326,17 +476,21 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   }
 }
 
-class _AnalyticsMonthBar extends StatelessWidget {
-  const _AnalyticsMonthBar({
+class _AnalyticsPeriodBar extends StatelessWidget {
+  const _AnalyticsPeriodBar({
     required this.label,
+    required this.canStep,
     required this.previousTooltip,
     required this.nextTooltip,
     required this.onTapLabel,
     required this.onPrevious,
     required this.onNext,
+    this.subtitle,
   });
 
   final String label;
+  final String? subtitle;
+  final bool canStep;
   final String previousTooltip;
   final String nextTooltip;
   final VoidCallback onTapLabel;
@@ -348,7 +502,7 @@ class _AnalyticsMonthBar extends StatelessWidget {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
@@ -362,334 +516,65 @@ class _AnalyticsMonthBar extends StatelessWidget {
         ),
         child: Row(
           children: [
-            MihuuIconButton(
-              tooltip: previousTooltip,
-              icon: LucideIcons.chevronLeft,
-              size: 34,
-              iconSize: 20,
-              bordered: false,
-              backgroundColor: Colors.transparent,
-              onPressed: onPrevious,
-            ),
+            if (canStep)
+              MihuuIconButton(
+                tooltip: previousTooltip,
+                icon: LucideIcons.chevronLeft,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onPrevious,
+              )
+            else
+              const SizedBox(width: 34, height: 34),
             Expanded(
               child: MihuuPressable(
                 onTap: onTapLabel,
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  child: Center(
-                    child: Text(
-                      label,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          subtitle!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
             ),
-            MihuuIconButton(
-              tooltip: nextTooltip,
-              icon: LucideIcons.chevronRight,
-              size: 34,
-              iconSize: 20,
-              bordered: false,
-              backgroundColor: Colors.transparent,
-              onPressed: onNext,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _QuickStatsRow extends StatelessWidget {
-  const _QuickStatsRow({
-    required this.totalRecordsLabel,
-    required this.transactionCountLabel,
-    required this.topCategoryLabel,
-    required this.topCategoryName,
-  });
-
-  final String totalRecordsLabel;
-  final String transactionCountLabel;
-  final String topCategoryLabel;
-  final String topCategoryName;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: MihuuSurfaceCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    totalRecordsLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    transactionCountLabel,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: MihuuSurfaceCard(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    topCategoryLabel,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    topCategoryName,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BudgetSnapshotCard extends StatelessWidget {
-  const _BudgetSnapshotCard({
-    required this.title,
-    required this.subtitle,
-    required this.overBudgetCount,
-    required this.onOpenBudget,
-  });
-
-  final String title;
-  final String subtitle;
-  final int overBudgetCount;
-  final VoidCallback onOpenBudget;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final ds = MihuuDesignSystem.of(context);
-    final isOver = overBudgetCount > 0;
-
-    return MihuuPressable(
-      onTap: onOpenBudget,
-      pressedScale: 0.985,
-      child: MihuuSurfaceCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: (isOver ? ds.expenseColor : theme.colorScheme.primary)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                LucideIcons.chartPie,
-                size: 21,
-                color: isOver ? ds.expenseColor : theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: isOver
-                          ? ds.expenseColor
-                          : theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              LucideIcons.chevronRight,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _WrappedShortcutCard extends StatelessWidget {
-  const _WrappedShortcutCard({
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return MihuuPressable(
-      onTap: onTap,
-      pressedScale: 0.985,
-      child: MihuuSurfaceCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                LucideIcons.sparkles,
-                size: 20,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mihuu Wrapped',
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              LucideIcons.chevronRight,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryShortcutCard extends StatelessWidget {
-  const _HistoryShortcutCard({
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return MihuuPressable(
-      onTap: onTap,
-      pressedScale: 0.985,
-      child: MihuuSurfaceCard(
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                LucideIcons.receipt,
-                size: 20,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              LucideIcons.chevronRight,
-              size: 20,
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
+            if (canStep)
+              MihuuIconButton(
+                tooltip: nextTooltip,
+                icon: LucideIcons.chevronRight,
+                size: 34,
+                iconSize: 20,
+                bordered: false,
+                backgroundColor: Colors.transparent,
+                onPressed: onNext,
+              )
+            else
+              const SizedBox(width: 34, height: 34),
           ],
         ),
       ),

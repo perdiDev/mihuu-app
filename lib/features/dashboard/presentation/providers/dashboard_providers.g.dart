@@ -164,6 +164,112 @@ abstract class _$SelectedDashboardCard extends $Notifier<int?> {
   }
 }
 
+@ProviderFor(SelectedAnalyticsCard)
+final selectedAnalyticsCardProvider = SelectedAnalyticsCardProvider._();
+
+final class SelectedAnalyticsCardProvider
+    extends $NotifierProvider<SelectedAnalyticsCard, int?> {
+  SelectedAnalyticsCardProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'selectedAnalyticsCardProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$selectedAnalyticsCardHash();
+
+  @$internal
+  @override
+  SelectedAnalyticsCard create() => SelectedAnalyticsCard();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(int? value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<int?>(value),
+    );
+  }
+}
+
+String _$selectedAnalyticsCardHash() =>
+    r'86b4f6132fb1a5656ed11604430542e874ad48dd';
+
+abstract class _$SelectedAnalyticsCard extends $Notifier<int?> {
+  int? build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<int?, int?>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<int?, int?>,
+              int?,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
+@ProviderFor(AnalyticsPeriodFilter)
+final analyticsPeriodFilterProvider = AnalyticsPeriodFilterProvider._();
+
+final class AnalyticsPeriodFilterProvider
+    extends $NotifierProvider<AnalyticsPeriodFilter, AnalyticsPeriod> {
+  AnalyticsPeriodFilterProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'analyticsPeriodFilterProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$analyticsPeriodFilterHash();
+
+  @$internal
+  @override
+  AnalyticsPeriodFilter create() => AnalyticsPeriodFilter();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AnalyticsPeriod value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AnalyticsPeriod>(value),
+    );
+  }
+}
+
+String _$analyticsPeriodFilterHash() =>
+    r'77cd807cbddcd2639fc5add800607e188b7f5d81';
+
+abstract class _$AnalyticsPeriodFilter extends $Notifier<AnalyticsPeriod> {
+  AnalyticsPeriod build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<AnalyticsPeriod, AnalyticsPeriod>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<AnalyticsPeriod, AnalyticsPeriod>,
+              AnalyticsPeriod,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(currentMonthDashboardSummary)
 final currentMonthDashboardSummaryProvider =
     CurrentMonthDashboardSummaryProvider._();
@@ -312,3 +418,105 @@ final class MonthlyDashboardAnalyticsFamily extends $Family
   @override
   String toString() => r'monthlyDashboardAnalyticsProvider';
 }
+
+@ProviderFor(dashboardFilteredTransactions)
+final dashboardFilteredTransactionsProvider =
+    DashboardFilteredTransactionsProvider._();
+
+final class DashboardFilteredTransactionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TransactionEntity>>,
+          AsyncValue<List<TransactionEntity>>,
+          AsyncValue<List<TransactionEntity>>
+        >
+    with $Provider<AsyncValue<List<TransactionEntity>>> {
+  DashboardFilteredTransactionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'dashboardFilteredTransactionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$dashboardFilteredTransactionsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<List<TransactionEntity>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<List<TransactionEntity>> create(Ref ref) {
+    return dashboardFilteredTransactions(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<List<TransactionEntity>> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<List<TransactionEntity>>>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$dashboardFilteredTransactionsHash() =>
+    r'712a9614e4de5cf8a2c8e446e914c89925f68690';
+
+@ProviderFor(dashboardFilteredAnalytics)
+final dashboardFilteredAnalyticsProvider =
+    DashboardFilteredAnalyticsProvider._();
+
+final class DashboardFilteredAnalyticsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<DashboardAnalytics>,
+          AsyncValue<DashboardAnalytics>,
+          AsyncValue<DashboardAnalytics>
+        >
+    with $Provider<AsyncValue<DashboardAnalytics>> {
+  DashboardFilteredAnalyticsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'dashboardFilteredAnalyticsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$dashboardFilteredAnalyticsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<DashboardAnalytics>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<DashboardAnalytics> create(Ref ref) {
+    return dashboardFilteredAnalytics(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<DashboardAnalytics> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<DashboardAnalytics>>(
+        value,
+      ),
+    );
+  }
+}
+
+String _$dashboardFilteredAnalyticsHash() =>
+    r'0f696d790973fbd3bea6ae938707a5ff3bc995ed';

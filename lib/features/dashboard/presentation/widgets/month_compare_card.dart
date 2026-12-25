@@ -18,10 +18,12 @@ class MonthCompareCard extends ConsumerStatefulWidget {
   const MonthCompareCard({
     super.key,
     required this.initialBaseMonth,
+    this.cardId,
     this.hideAmount = false,
   });
 
   final DateTime initialBaseMonth;
+  final int? cardId;
   final bool hideAmount;
 
   @override
@@ -77,10 +79,23 @@ class _MonthCompareCardState extends ConsumerState<MonthCompareCard> {
       ),
     );
 
+    final baseRaw = baseAsync.value ?? const [];
+    final compareRaw = compareAsync.value ?? const [];
+    final baseFiltered = widget.cardId == null
+        ? baseRaw
+        : baseRaw
+            .where((tx) => tx.cardId == widget.cardId)
+            .toList(growable: false);
+    final compareFiltered = widget.cardId == null
+        ? compareRaw
+        : compareRaw
+            .where((tx) => tx.cardId == widget.cardId)
+            .toList(growable: false);
+
     final result = (baseAsync.hasValue && compareAsync.hasValue)
         ? ComputeMonthComparison.compare(
-            baseTransactions: baseAsync.value ?? const [],
-            compareTransactions: compareAsync.value ?? const [],
+            baseTransactions: baseFiltered,
+            compareTransactions: compareFiltered,
           )
         : null;
 

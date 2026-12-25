@@ -94,7 +94,7 @@ class RecentTransactionsSection extends ConsumerWidget {
         ),
         const SizedBox(height: 6),
         MihuuSurfaceCard(
-          margin: const EdgeInsets.symmetric(horizontal: 16),
+          margin: const EdgeInsets.symmetric(horizontal: 20),
           padding: EdgeInsets.zero,
           child: Column(
             children: [

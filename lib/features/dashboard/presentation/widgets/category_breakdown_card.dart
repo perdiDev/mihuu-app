@@ -21,11 +21,13 @@ class CategoryBreakdownCard extends ConsumerStatefulWidget {
   const CategoryBreakdownCard({
     super.key,
     required this.breakdown,
+    this.incomeBreakdown = const [],
     this.transactions = const [],
     this.hideAmount = false,
   });
 
   final List<CategoryExpenseBreakdown> breakdown;
+  final List<CategoryExpenseBreakdown> incomeBreakdown;
   final List<TransactionEntity> transactions;
   final bool hideAmount;
 
@@ -36,6 +38,12 @@ class CategoryBreakdownCard extends ConsumerStatefulWidget {
 
 class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
   int? _selectedCategoryId;
+  TransactionKind _activeKind = TransactionKind.expense;
+
+  List<CategoryExpenseBreakdown> get _activeBreakdown =>
+      _activeKind == TransactionKind.income
+          ? widget.incomeBreakdown
+          : widget.breakdown;
 
   void _toggleCategory(int categoryId) {
     HapticFeedback.selectionClick();
@@ -45,8 +53,18 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
     });
   }
 
+  void _switchKind(TransactionKind kind) {
+    if (_activeKind == kind) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _activeKind = kind;
+      _selectedCategoryId = null;
+    });
+  }
+
   void _handleDonutTap(Offset localPos, double size) {
-    if (widget.breakdown.isEmpty) return;
+    final active = _activeBreakdown;
+    if (active.isEmpty) return;
     final center = Offset(size / 2, size / 2);
     final dx = localPos.dx - center.dx;
     final dy = localPos.dy - center.dy;
@@ -64,11 +82,11 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
     var angle = math.atan2(dy, dx) + math.pi / 2;
     if (angle < 0) angle += math.pi * 2;
 
-    final total = widget.breakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
+    final total = active.fold<int>(0, (sum, e) => sum + e.totalAmount);
     if (total <= 0) return;
 
     var cursor = 0.0;
-    for (final item in widget.breakdown) {
+    for (final item in active) {
       final sweep = (item.totalAmount / total) * math.pi * 2;
       if (angle >= cursor && angle <= cursor + sweep) {
         _toggleCategory(item.categoryId);
@@ -87,9 +105,10 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
     );
     final s = AppStrings.of(language);
     final dateFmt = DateFormat('d MMM', language.localeCode);
+    final activeBreakdown = _activeBreakdown;
     final selectedItem = _selectedCategoryId == null
         ? null
-        : widget.breakdown
+        : activeBreakdown
             .where((e) => e.categoryId == _selectedCategoryId)
             .firstOrNull;
     final filteredTx = selectedItem == null
@@ -97,12 +116,12 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
         : widget.transactions
             .where(
               (tx) =>
-                  tx.type == TransactionKind.expense &&
+                  tx.type == _activeKind &&
                   tx.categoryId == selectedItem.categoryId,
             )
             .toList(growable: false);
-    final totalExpense =
-        widget.breakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
+    final totalAmount =
+        activeBreakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
 
     return MihuuSurfaceCard(
       margin: const EdgeInsets.symmetric(horizontal: 16),
@@ -128,8 +147,24 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
                 ),
             ],
           ),
-          if (widget.breakdown.isNotEmpty) ...[
-            const SizedBox(height: 6),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              MihuuChip(
+                label: 'Pengeluaran',
+                selected: _activeKind == TransactionKind.expense,
+                onTap: () => _switchKind(TransactionKind.expense),
+              ),
+              const SizedBox(width: 8),
+              MihuuChip(
+                label: 'Pemasukan',
+                selected: _activeKind == TransactionKind.income,
+                onTap: () => _switchKind(TransactionKind.income),
+              ),
+            ],
+          ),
+          if (activeBreakdown.isNotEmpty) ...[
+            const SizedBox(height: 10),
             Text(
               s.catBreakdownHint,
               style: theme.textTheme.labelSmall?.copyWith(
@@ -150,8 +185,8 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
                       CustomPaint(
                         size: const Size(168, 168),
                         painter: _DonutChartPainter(
-                          breakdown: widget.breakdown,
-                          total: totalExpense,
+                          breakdown: activeBreakdown,
+                          total: totalAmount,
                           selectedCategoryId: _selectedCategoryId,
                           fallbackColor: theme.colorScheme.primary,
                           gapColor: ds.cardBackground,
@@ -179,7 +214,7 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
                               widget.hideAmount
                                   ? '•••'
                                   : CurrencyFormatter.formatWithStyle(
-                                      selectedItem?.totalAmount ?? totalExpense,
+                                      selectedItem?.totalAmount ?? totalAmount,
                                       AmountDisplayStyle.compact,
                                     ),
                               maxLines: 1,
@@ -210,28 +245,29 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
             const SizedBox(height: 16),
           ] else
             const SizedBox(height: 14),
-          if (widget.breakdown.isEmpty)
+          if (activeBreakdown.isEmpty)
             Text(
-              s.catBreakdownEmpty,
+              _activeKind == TransactionKind.income
+                  ? 'Belum ada pemasukan pada periode ini.'
+                  : s.catBreakdownEmpty,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             )
           else
-            for (var i = 0; i < widget.breakdown.length; i++) ...[
+            for (var i = 0; i < activeBreakdown.length; i++) ...[
               _BreakdownRow(
-                item: widget.breakdown[i],
-                selected:
-                    widget.breakdown[i].categoryId == _selectedCategoryId,
+                item: activeBreakdown[i],
+                selected: activeBreakdown[i].categoryId == _selectedCategoryId,
                 dimmed: _selectedCategoryId != null &&
-                    widget.breakdown[i].categoryId != _selectedCategoryId,
+                    activeBreakdown[i].categoryId != _selectedCategoryId,
                 hideAmount: widget.hideAmount,
                 txCountLabel: s.catBreakdownTxCount(
-                  widget.breakdown[i].transactionCount,
+                  activeBreakdown[i].transactionCount,
                 ),
-                onTap: () => _toggleCategory(widget.breakdown[i].categoryId),
+                onTap: () => _toggleCategory(activeBreakdown[i].categoryId),
               ),
-              if (i < widget.breakdown.length - 1)
+              if (i < activeBreakdown.length - 1)
                 Divider(
                   height: 18,
                   thickness: 1,

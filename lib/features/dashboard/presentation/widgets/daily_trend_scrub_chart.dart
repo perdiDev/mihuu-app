@@ -21,12 +21,16 @@ class DailyTrendScrubChart extends ConsumerStatefulWidget {
     required this.year,
     required this.month,
     required this.transactions,
+    this.startDate,
+    this.endDate,
     this.hideAmount = false,
   });
 
   final int year;
   final int month;
   final List<TransactionEntity> transactions;
+  final DateTime? startDate;
+  final DateTime? endDate;
   final bool hideAmount;
 
   @override
@@ -37,19 +41,55 @@ class DailyTrendScrubChart extends ConsumerStatefulWidget {
 class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
   int? _activeDayIndex;
 
-  List<int> _buildDailyExpenses() {
+  bool get _hasExplicitRange =>
+      widget.startDate != null && widget.endDate != null;
+
+  (DateTime, DateTime) _resolvedRange() {
+    if (_hasExplicitRange) {
+      final s = DateTime(
+        widget.startDate!.year,
+        widget.startDate!.month,
+        widget.startDate!.day,
+      );
+      final e = DateTime(
+        widget.endDate!.year,
+        widget.endDate!.month,
+        widget.endDate!.day,
+      );
+      return s.isAfter(e) ? (e, s) : (s, e);
+    }
     final daysInMonth = DateUtils.getDaysInMonth(widget.year, widget.month);
-    final totals = List<int>.filled(daysInMonth, 0);
+    return (
+      DateTime(widget.year, widget.month, 1),
+      DateTime(widget.year, widget.month, daysInMonth),
+    );
+  }
+
+  (List<int>, List<DateTime>) _buildSeries() {
+    final (start, end) = _resolvedRange();
+    final totalDays = end.difference(start).inDays + 1;
+    final safeTotalDays = totalDays < 1 ? 1 : totalDays;
+    final bucketCount = safeTotalDays <= 62 ? safeTotalDays : 31;
+    final bucketSpanDays =
+        safeTotalDays <= 62 ? 1 : (safeTotalDays / bucketCount).ceil();
+
+    final totals = List<int>.filled(bucketCount, 0);
+    final dates = <DateTime>[
+      for (var i = 0; i < bucketCount; i++)
+        start.add(Duration(days: i * bucketSpanDays)),
+    ];
+
     for (final tx in widget.transactions) {
       if (tx.type != TransactionKind.expense) continue;
       final local = tx.occurredAt.toLocal();
-      if (local.year != widget.year || local.month != widget.month) continue;
-      final idx = local.day - 1;
-      if (idx >= 0 && idx < daysInMonth) {
-        totals[idx] += tx.amount;
-      }
+      final txDay = DateTime(local.year, local.month, local.day);
+      final offsetDays = txDay.difference(start).inDays;
+      if (offsetDays < 0 || offsetDays >= safeTotalDays) continue;
+      final idx = (offsetDays ~/ bucketSpanDays).clamp(0, bucketCount - 1);
+      totals[idx] += tx.amount;
     }
-    return totals;
+
+    return (totals, dates);
   }
 
   void _updateScrub(double localX, double width, int count) {
@@ -73,18 +113,25 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
       userProfileProvider.select((s) => s.outdoorContrastMode),
     );
     final now = DateTime.now();
-    final isCurrentMonth =
-        now.year == widget.year && now.month == widget.month;
-    final todayIndex = isCurrentMonth ? now.day - 1 : null;
-    final daily = _buildDailyExpenses();
+    final today = DateTime(now.year, now.month, now.day);
+    final (rangeStart, rangeEnd) = _resolvedRange();
+    final (daily, bucketDates) = _buildSeries();
+    final totalDays = rangeEnd.difference(rangeStart).inDays + 1;
+    final bucketSpanDays =
+        totalDays <= 62 ? 1 : (totalDays / daily.length).ceil();
+    final todayOffset = today.difference(rangeStart).inDays;
+    final todayIndex = (todayOffset >= 0 && todayOffset < totalDays)
+        ? (todayOffset ~/ bucketSpanDays).clamp(0, daily.length - 1)
+        : null;
     final maxVal = daily.fold<int>(0, math.max);
     final total = daily.fold<int>(0, (sum, v) => sum + v);
     final activeDays = daily.where((v) => v > 0).length;
     final avgExpense = activeDays > 0 ? total ~/ activeDays : 0;
-    final activeIdx = _activeDayIndex;
-    final activeDate = activeIdx != null
-        ? DateTime(widget.year, widget.month, activeIdx + 1)
-        : null;
+    final activeIdx =
+        (_activeDayIndex != null && _activeDayIndex! < bucketDates.length)
+            ? _activeDayIndex
+            : null;
+    final activeDate = activeIdx != null ? bucketDates[activeIdx] : null;
     final activeAmount = activeIdx != null ? daily[activeIdx] : null;
 
     return MihuuSurfaceCard(
@@ -185,19 +232,23 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                '1',
+                _hasExplicitRange ? dateFmt.format(rangeStart) : '1',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               Text(
-                '${daily.length ~/ 2}',
+                _hasExplicitRange
+                    ? dateFmt.format(bucketDates[bucketDates.length ~/ 2])
+                    : '${daily.length ~/ 2}',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               Text(
-                '${daily.length}',
+                _hasExplicitRange
+                    ? dateFmt.format(rangeEnd)
+                    : '${daily.length}',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
