@@ -15,7 +15,9 @@ import '../../../transactions/presentation/providers/transaction_providers.dart'
 import '../../domain/reconcile_calculation.dart';
 
 class ReconcileScreen extends ConsumerStatefulWidget {
-  const ReconcileScreen({super.key});
+  const ReconcileScreen({super.key, this.initialCardId});
+
+  final int? initialCardId;
 
   @override
   ConsumerState<ReconcileScreen> createState() => _ReconcileScreenState();
@@ -25,6 +27,12 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
   final _actualCtrl = TextEditingController();
   int? _selectedCardId;
   bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCardId = widget.initialCardId;
+  }
 
   @override
   void dispose() {

@@ -169,7 +169,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/cek-selisih',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const ReconcileScreen(),
+      builder: (context, state) {
+        final initialCardId = state.extra is int ? state.extra as int : null;
+        return ReconcileScreen(initialCardId: initialCardId);
+      },
     ),
     GoRoute(
       path: '/kalkulator-promo',
