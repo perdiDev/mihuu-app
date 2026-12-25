@@ -10,6 +10,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_animated_mascot.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
@@ -123,7 +124,7 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
     final totalAmount =
         activeBreakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
 
-    return MihuuSurfaceCard(
+    final card = MihuuSurfaceCard(
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
       child: Column(
@@ -393,6 +394,26 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
           ],
         ],
       ),
+    );
+
+    if (ds.mascotCharacter == MihuuMascotCharacter.none) {
+      return card;
+    }
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        card,
+        Positioned(
+          top: -24,
+          right: 30,
+          child: MihuuAnimatedMascot(
+            character: ds.mascotCharacter,
+            pose: MihuuMascotPose.peeking,
+            size: 38,
+          ),
+        ),
+      ],
     );
   }
 }

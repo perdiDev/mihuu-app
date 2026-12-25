@@ -79,9 +79,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         context.go('/welcome-story');
         return;
       }
-      _processDueRecurring();
       _handleWidgetLaunchAction();
-      _runMaintenanceTasks();
+      // Defer background DB writes and auto-backup so initial frame renders
+      // without competing for SQLite or disk I/O.
+      Future<void>.delayed(const Duration(milliseconds: 800), () {
+        if (!mounted) return;
+        _processDueRecurring();
+      });
+      Future<void>.delayed(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        _runMaintenanceTasks();
+      });
     });
   }
 

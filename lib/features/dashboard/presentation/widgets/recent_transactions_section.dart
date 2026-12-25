@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_animated_mascot.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
@@ -93,65 +94,80 @@ class RecentTransactionsSection extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 6),
-        MihuuSurfaceCard(
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              for (var i = 0; i < transactions.length; i++) ...[
-                if (i == 0 ||
-                    !_isSameDay(
-                      transactions[i - 1].occurredAt,
-                      transactions[i].occurredAt,
-                    ))
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-                    color: theme.colorScheme.surfaceContainerHighest
-                        .withValues(alpha: 0.25),
-                    child: Text(
-                      _formatDateLabel(transactions[i].occurredAt, s),
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
+        Stack(
+          clipBehavior: Clip.none,
+          children: [
+            MihuuSurfaceCard(
+              margin: const EdgeInsets.symmetric(horizontal: 20),
+              padding: EdgeInsets.zero,
+              child: Column(
+                children: [
+                  for (var i = 0; i < transactions.length; i++) ...[
+                    if (i == 0 ||
+                        !_isSameDay(
+                          transactions[i - 1].occurredAt,
+                          transactions[i].occurredAt,
+                        ))
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+                        color: theme.colorScheme.surfaceContainerHighest
+                            .withValues(alpha: 0.25),
+                        child: Text(
+                          _formatDateLabel(transactions[i].occurredAt, s),
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ),
+                    TransactionListTile(
+                      transaction: transactions[i],
+                      onTap: () => onTapTransaction(transactions[i]),
+                      onDelete: () => onDeleteTransaction(transactions[i]),
+                      onLongPress: () => showTransactionPeekDialog(
+                        context,
+                        transaction: transactions[i],
+                        hideAmount: hideAmount,
+                        onEdit: () => onTapTransaction(transactions[i]),
+                      ),
+                      onPreview: () => showTransactionPeekDialog(
+                        context,
+                        transaction: transactions[i],
+                        hideAmount: hideAmount,
+                        onEdit: () => onTapTransaction(transactions[i]),
+                      ),
+                      embedded: true,
+                      compact: compact,
+                      hideAmount: hideAmount,
                     ),
-                  ),
-                TransactionListTile(
-                  transaction: transactions[i],
-                  onTap: () => onTapTransaction(transactions[i]),
-                  onDelete: () => onDeleteTransaction(transactions[i]),
-                  onLongPress: () => showTransactionPeekDialog(
-                    context,
-                    transaction: transactions[i],
-                    hideAmount: hideAmount,
-                    onEdit: () => onTapTransaction(transactions[i]),
-                  ),
-                  onPreview: () => showTransactionPeekDialog(
-                    context,
-                    transaction: transactions[i],
-                    hideAmount: hideAmount,
-                    onEdit: () => onTapTransaction(transactions[i]),
-                  ),
-                  embedded: true,
-                  compact: compact,
-                  hideAmount: hideAmount,
+                    if (i < transactions.length - 1 &&
+                        _isSameDay(
+                          transactions[i].occurredAt,
+                          transactions[i + 1].occurredAt,
+                        ))
+                      Divider(
+                        height: 1,
+                        thickness: 1,
+                        indent: 68,
+                        endIndent: 16,
+                        color: ds.cardBorder.withValues(alpha: 0.48),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            if (ds.mascotCharacter != MihuuMascotCharacter.none)
+              Positioned(
+                top: -23,
+                right: 34,
+                child: MihuuAnimatedMascot(
+                  character: ds.mascotCharacter,
+                  pose: MihuuMascotPose.peeking,
+                  size: 36,
                 ),
-                if (i < transactions.length - 1 &&
-                    _isSameDay(
-                      transactions[i].occurredAt,
-                      transactions[i + 1].occurredAt,
-                    ))
-                  Divider(
-                    height: 1,
-                    thickness: 1,
-                    indent: 68,
-                    endIndent: 16,
-                    color: ds.cardBorder.withValues(alpha: 0.48),
-                  ),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
       ],
     );

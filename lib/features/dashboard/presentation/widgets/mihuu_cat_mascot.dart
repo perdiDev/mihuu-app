@@ -7,8 +7,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
+import '../../../../core/services/app_icon_service.dart';
 import '../../../../core/services/feedback_config.dart';
 import '../../../../core/services/sound_effects_service.dart';
+import '../../../../core/theme/mihuu_design_system.dart';
+import '../../../../core/widgets/mihuu_animated_mascot.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 
@@ -130,7 +133,26 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final hasMascot = ds.mascotCharacter != MihuuMascotCharacter.none;
+    final appIconKey = hasMascot
+        ? null
+        : ref.watch(userProfileProvider.select((s) => s.appIconKey));
+    final selectedIcon = hasMascot
+        ? null
+        : mihuuAppIconOptions.firstWhere(
+            (option) => option.key == appIconKey,
+            orElse: () => mihuuAppIconOptions.first,
+          );
     final t = _heartController.value;
+
+    final badgeColor = hasMascot
+        ? Color.alphaBlend(
+            ds.decorationPrimary.withValues(alpha: isDark ? 0.18 : 0.24),
+            ds.cardBackground,
+          )
+        : Color(selectedIcon!.backgroundHex);
 
     return GestureDetector(
       onTap: () => _triggerPurr(showQuote: true),
@@ -148,20 +170,30 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
               width: 42,
               height: 42,
               decoration: BoxDecoration(
-                color: const Color(0xFFFDF1E8),
+                color: badgeColor,
                 borderRadius: BorderRadius.circular(13),
                 border: Border.all(
-                  color: theme.colorScheme.primary.withValues(alpha: 0.22),
+                  color: theme.colorScheme.primary
+                      .withValues(alpha: hasMascot ? 0.28 : 0.22),
                   width: 1.2,
                 ),
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: Image.asset(
-                  'assets/images/app_icon.jpg',
-                  fit: BoxFit.cover,
-                  filterQuality: FilterQuality.medium,
-                ),
+                child: hasMascot
+                    ? Center(
+                        child: MihuuAnimatedMascot(
+                          character: ds.mascotCharacter,
+                          pose: MihuuMascotPose.miniBadge,
+                          size: 30,
+                          interactive: false,
+                        ),
+                      )
+                    : Image.asset(
+                        selectedIcon!.assetPath ?? 'assets/images/app_icon.jpg',
+                        fit: BoxFit.cover,
+                        filterQuality: FilterQuality.medium,
+                      ),
               ),
             ),
           ),
