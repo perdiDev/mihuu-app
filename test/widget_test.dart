@@ -121,7 +121,7 @@ void main() {
     expect(find.byType(MihuuBottomNav), findsOneWidget);
     // Labels are hidden under bottom navbar icons by default
     expect(find.text('Budget'), findsNothing);
-    expect(find.text('Dashboard'), findsNothing);
+    expect(find.text('Analitik'), findsNothing);
     expect(find.text('Pengaturan'), findsNothing);
     // Default cards appear on Beranda strip
     await tester.scrollUntilVisible(
@@ -182,7 +182,7 @@ void main() {
     expect(find.text('Beranda'), findsWidgets);
     expect(find.text('Riwayat'), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
-    expect(find.text('Dashboard'), findsOneWidget);
+    expect(find.text('Analitik'), findsOneWidget);
     expect(find.text('Pengaturan'), findsOneWidget);
   });
 
