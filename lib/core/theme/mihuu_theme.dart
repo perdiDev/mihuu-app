@@ -85,6 +85,7 @@ class _PresetSpec {
     required this.patternColor,
     required this.shadowColor,
     required this.useGlassSheen,
+    this.mascotCharacter = MihuuMascotCharacter.none,
   });
 
   final Brightness brightness;
@@ -109,6 +110,7 @@ class _PresetSpec {
   final Color patternColor;
   final Color shadowColor;
   final bool useGlassSheen;
+  final MihuuMascotCharacter mascotCharacter;
 }
 
 class MihuuTheme {
@@ -242,6 +244,7 @@ class MihuuTheme {
       patternColor: Color(0xFFE3C2B8),
       shadowColor: Color(0x22B85D72),
       useGlassSheen: false,
+      mascotCharacter: MihuuMascotCharacter.pastelCat,
     ),
     MihuuThemePreset.popKomik: _PresetSpec(
       brightness: Brightness.light,
@@ -362,6 +365,57 @@ class MihuuTheme {
       patternColor: Color(0xFFE8C56B),
       shadowColor: Color(0x3D9E85FF),
       useGlassSheen: false,
+      mascotCharacter: MihuuMascotCharacter.moonCat,
+    ),
+    MihuuThemePreset.kucingLucu: _PresetSpec(
+      brightness: Brightness.light,
+      primary: Color(0xFFE26D8A),
+      accent: Color(0xFFFFD0DC),
+      surfaceBg: Color(0xFFFFF4F7),
+      cardBackground: Color(0xFFFFFFFF),
+      cardBorder: Color(0xFFF3CED8),
+      onSurface: Color(0xFF472C35),
+      onSurfaceVariant: Color(0xFF83606B),
+      income: Color(0xFF287354),
+      incomeSurface: Color(0xFFE4F6EE),
+      expense: Color(0xFFB83254),
+      expenseSurface: Color(0xFFFDE6EC),
+      cardRadius: 26,
+      buttonRadius: 18,
+      borderWidth: 1.2,
+      useDashedBorder: false,
+      shadowStyle: MihuuShadowStyle.softDiffused,
+      heroDecoration: MihuuHeroDecoration.catEars,
+      backgroundPattern: MihuuBackgroundPattern.pawWatermark,
+      patternColor: Color(0xFFF2B6C6),
+      shadowColor: Color(0x28E26D8A),
+      useGlassSheen: false,
+      mascotCharacter: MihuuMascotCharacter.strawberryCat,
+    ),
+    MihuuThemePreset.beruangMadu: _PresetSpec(
+      brightness: Brightness.light,
+      primary: Color(0xFFB8743B),
+      accent: Color(0xFFF4D5A6),
+      surfaceBg: Color(0xFFFDF5EB),
+      cardBackground: Color(0xFFFFFCF7),
+      cardBorder: Color(0xFFE8D3BA),
+      onSurface: Color(0xFF452E1E),
+      onSurfaceVariant: Color(0xFF7D604A),
+      income: Color(0xFF336E45),
+      incomeSurface: Color(0xFFE6F3E7),
+      expense: Color(0xFFA84238),
+      expenseSurface: Color(0xFFFAE7E4),
+      cardRadius: 26,
+      buttonRadius: 18,
+      borderWidth: 1.2,
+      useDashedBorder: false,
+      shadowStyle: MihuuShadowStyle.softDiffused,
+      heroDecoration: MihuuHeroDecoration.bearEars,
+      backgroundPattern: MihuuBackgroundPattern.dotGrid,
+      patternColor: Color(0xFFE0C4A0),
+      shadowColor: Color(0x26B8743B),
+      useGlassSheen: false,
+      mascotCharacter: MihuuMascotCharacter.bear,
     ),
   };
 
@@ -504,6 +558,7 @@ class MihuuTheme {
             ? const Color(0xFFF1EEE8)
             : base.primary.withValues(alpha: 0.22),
         useGlassSheen: base.useGlassSheen,
+        mascotCharacter: base.mascotCharacter,
       );
     }
 
@@ -531,6 +586,7 @@ class MihuuTheme {
       patternColor: const Color(0xFFC5CBE6),
       shadowColor: const Color(0x1C4B5699),
       useGlassSheen: base.useGlassSheen,
+      mascotCharacter: base.mascotCharacter,
     );
   }
 
@@ -638,6 +694,7 @@ class MihuuTheme {
       heroGradientStart: heroGradientStart,
       heroGradientEnd: heroGradientEnd,
       useGlassSheen: spec.useGlassSheen,
+      mascotCharacter: spec.mascotCharacter,
     );
 
     final legacyColors = MihuuColors(

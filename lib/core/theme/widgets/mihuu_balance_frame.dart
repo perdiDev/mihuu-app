@@ -82,7 +82,8 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
   @override
   Widget build(BuildContext context) {
     final ds = MihuuDesignSystem.of(context);
-    final hasTopEarSpace = ds.heroDecoration == MihuuHeroDecoration.catEars;
+    final hasTopEarSpace = ds.heroDecoration == MihuuHeroDecoration.catEars ||
+        ds.heroDecoration == MihuuHeroDecoration.bearEars;
     final hasDecoration = ds.heroDecoration != MihuuHeroDecoration.none;
     final showSheen =
         widget.enableTiltSheen && !widget.reduceMotion && !_powerSave;

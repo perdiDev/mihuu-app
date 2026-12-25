@@ -10,11 +10,20 @@ enum MihuuHeroDecoration {
   pillCapsule,
   pixelCorner,
   catEars,
+  bearEars,
   comicSticker,
   fluffyCloud,
   washiTape,
   crystalSparkle,
   sleepingMoonCat,
+}
+
+enum MihuuMascotCharacter {
+  none,
+  pastelCat,
+  moonCat,
+  strawberryCat,
+  bear,
 }
 
 enum MihuuBackgroundPattern {
@@ -51,6 +60,7 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
     required this.heroGradientStart,
     required this.heroGradientEnd,
     required this.useGlassSheen,
+    this.mascotCharacter = MihuuMascotCharacter.none,
   });
 
   final double cardRadius;
@@ -74,6 +84,7 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
   final Color heroGradientStart;
   final Color heroGradientEnd;
   final bool useGlassSheen;
+  final MihuuMascotCharacter mascotCharacter;
 
   static const MihuuDesignSystem fallback = MihuuDesignSystem(
     cardRadius: 16,
@@ -169,6 +180,7 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
     Color? heroGradientStart,
     Color? heroGradientEnd,
     bool? useGlassSheen,
+    MihuuMascotCharacter? mascotCharacter,
   }) {
     return MihuuDesignSystem(
       cardRadius: cardRadius ?? this.cardRadius,
@@ -192,6 +204,7 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
       heroGradientStart: heroGradientStart ?? this.heroGradientStart,
       heroGradientEnd: heroGradientEnd ?? this.heroGradientEnd,
       useGlassSheen: useGlassSheen ?? this.useGlassSheen,
+      mascotCharacter: mascotCharacter ?? this.mascotCharacter,
     );
   }
 
@@ -236,6 +249,7 @@ class MihuuDesignSystem extends ThemeExtension<MihuuDesignSystem> {
           Color.lerp(heroGradientEnd, other.heroGradientEnd, t) ??
           heroGradientEnd,
       useGlassSheen: t < 0.5 ? useGlassSheen : other.useGlassSheen,
+      mascotCharacter: t < 0.5 ? mascotCharacter : other.mascotCharacter,
     );
   }
 }

@@ -154,6 +154,14 @@ enum MihuuThemePreset {
   kucingMalam(
     displayName: 'Kucing Malam',
     subtitle: 'Indigo gelap tenang dengan emas bulan',
+  ),
+  kucingLucu(
+    displayName: 'Kucing Lucu',
+    subtitle: 'Susu stroberi lembut dengan kucing animasi',
+  ),
+  beruangMadu(
+    displayName: 'Beruang Madu',
+    subtitle: 'Karamel hangat dan madu dengan beruang imut',
   );
 
   const MihuuThemePreset({

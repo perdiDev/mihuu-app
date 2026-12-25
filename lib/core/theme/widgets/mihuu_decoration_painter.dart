@@ -32,6 +32,8 @@ class MihuuHeroDecorationPainter extends CustomPainter {
         _paintPixelCorner(canvas, size);
       case MihuuHeroDecoration.catEars:
         _paintCatEars(canvas, size);
+      case MihuuHeroDecoration.bearEars:
+        _paintBearEars(canvas, size);
       case MihuuHeroDecoration.comicSticker:
         _paintComicSticker(canvas, size);
       case MihuuHeroDecoration.fluffyCloud:
@@ -134,6 +136,17 @@ class MihuuHeroDecorationPainter extends CustomPainter {
     canvas.drawPath(inner, innerPaint);
 
     canvas.restore();
+  }
+
+  void _paintBearEars(Canvas canvas, Size size) {
+    final outerPaint = Paint()..color = primaryColor;
+    final innerPaint = Paint()..color = accentColor.withValues(alpha: 0.48);
+
+    for (final fx in [0.24, 0.76]) {
+      final center = Offset(size.width * fx, size.height - 2);
+      canvas.drawCircle(center, 12.5, outerPaint);
+      canvas.drawCircle(center.translate(0, 1.0), 7.2, innerPaint);
+    }
   }
 
   void _paintComicSticker(Canvas canvas, Size size) {

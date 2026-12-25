@@ -161,7 +161,7 @@ void main() {
   });
 
   group('MihuuTheme presets and MihuuDesignSystem', () {
-    test('builds all 10 presets with distinct design tokens', () {
+    test('builds all 12 presets with distinct design tokens', () {
       final minimal = MihuuTheme.buildTheme(MihuuThemePreset.minimal);
       final brutalist = MihuuTheme.buildTheme(MihuuThemePreset.brutalist);
       final pill = MihuuTheme.buildTheme(MihuuThemePreset.pill);
@@ -172,6 +172,8 @@ void main() {
       final journal = MihuuTheme.buildTheme(MihuuThemePreset.bukuJurnal);
       final crystal = MihuuTheme.buildTheme(MihuuThemePreset.kacaKristal);
       final night = MihuuTheme.buildTheme(MihuuThemePreset.kucingMalam);
+      final cuteCat = MihuuTheme.buildTheme(MihuuThemePreset.kucingLucu);
+      final honeyBear = MihuuTheme.buildTheme(MihuuThemePreset.beruangMadu);
 
       expect(
         MihuuTheme.light.extension<MihuuDesignSystem>()!.heroDecoration,
@@ -238,6 +240,34 @@ void main() {
       expect(
         night.extension<MihuuDesignSystem>()!.shadowStyle,
         MihuuShadowStyle.subtleGlow,
+      );
+      expect(
+        pastel.extension<MihuuDesignSystem>()!.mascotCharacter,
+        MihuuMascotCharacter.pastelCat,
+      );
+      expect(
+        night.extension<MihuuDesignSystem>()!.mascotCharacter,
+        MihuuMascotCharacter.moonCat,
+      );
+      expect(
+        cuteCat.extension<MihuuDesignSystem>()!.mascotCharacter,
+        MihuuMascotCharacter.strawberryCat,
+      );
+      expect(
+        cuteCat.extension<MihuuDesignSystem>()!.heroDecoration,
+        MihuuHeroDecoration.catEars,
+      );
+      expect(
+        honeyBear.extension<MihuuDesignSystem>()!.mascotCharacter,
+        MihuuMascotCharacter.bear,
+      );
+      expect(
+        honeyBear.extension<MihuuDesignSystem>()!.heroDecoration,
+        MihuuHeroDecoration.bearEars,
+      );
+      expect(
+        minimal.extension<MihuuDesignSystem>()!.mascotCharacter,
+        MihuuMascotCharacter.none,
       );
 
       final minimalDark = MihuuTheme.buildTheme(
