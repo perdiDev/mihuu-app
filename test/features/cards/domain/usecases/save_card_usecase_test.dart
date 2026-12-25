@@ -45,6 +45,15 @@ class _FakeCardRepository implements CardRepository {
   }
 
   @override
+  Future<void> setDefaultCard(int id) async {}
+
+  @override
+  Future<void> setCardHidden({
+    required int id,
+    required bool isHidden,
+  }) async {}
+
+  @override
   Future<void> deleteCard(int id) async {}
 }
 

@@ -86,6 +86,44 @@ class CardRepositoryImpl implements CardRepository {
   }
 
   @override
+  Future<void> setDefaultCard(int id) async {
+    try {
+      final updated = await _dataSource.setDefaultCard(id);
+      if (!updated) {
+        throw const CardFailure('Kartu tidak ditemukan.');
+      }
+    } on CardFailure {
+      rethrow;
+    } on Exception catch (_) {
+      throw const CardFailure(
+        'Gagal menjadikan kartu sebagai utama. Coba lagi sebentar ya.',
+      );
+    }
+  }
+
+  @override
+  Future<void> setCardHidden({
+    required int id,
+    required bool isHidden,
+  }) async {
+    try {
+      final updatedCount = await _dataSource.setCardHidden(
+        id: id,
+        isHidden: isHidden,
+      );
+      if (updatedCount == 0) {
+        throw const CardFailure('Kartu tidak ditemukan.');
+      }
+    } on CardFailure {
+      rethrow;
+    } on Exception catch (_) {
+      throw const CardFailure(
+        'Gagal memperbarui status dompet. Coba lagi sebentar ya.',
+      );
+    }
+  }
+
+  @override
   Future<void> deleteCard(int id) async {
     try {
       final totalCards = await _dataSource.countCards();

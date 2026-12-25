@@ -119,6 +119,43 @@ class CardLocalDataSource {
     return row.read(countExp) ?? 0;
   }
 
+  Future<bool> setDefaultCard(int id) async {
+    return _db.transaction(() async {
+      final existsQuery = _db.select(_db.cards)..where((c) => c.id.equals(id));
+      final existing = await existsQuery.getSingleOrNull();
+      if (existing == null) return false;
+
+      final now = DateTime.now().toUtc();
+      await _db.update(_db.cards).write(
+            const CardsCompanion(
+              isDefault: Value(false),
+            ),
+          );
+      final targetQuery = _db.update(_db.cards)..where((c) => c.id.equals(id));
+      await targetQuery.write(
+        CardsCompanion(
+          isDefault: const Value(true),
+          updatedAt: Value(now),
+        ),
+      );
+      return true;
+    });
+  }
+
+  Future<int> setCardHidden({
+    required int id,
+    required bool isHidden,
+  }) {
+    final now = DateTime.now().toUtc();
+    final query = _db.update(_db.cards)..where((c) => c.id.equals(id));
+    return query.write(
+      CardsCompanion(
+        isHidden: Value(isHidden),
+        updatedAt: Value(now),
+      ),
+    );
+  }
+
   Future<int> deleteCard(int id) {
     final query = _db.delete(_db.cards)..where((c) => c.id.equals(id));
     return query.go();

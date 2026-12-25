@@ -47,4 +47,56 @@ void main() {
     expect(summaries[1].currentBalance, 500000);
     expect(useCase.totalBalanceOf(summaries), 775000);
   });
+
+  test('computes hiddenBalanceOf and positiveShareOf accurately', () {
+    final hiddenStash = CardEntity(
+      id: 3,
+      name: 'Dana Darurat',
+      kind: CardType.savings,
+      initialBalance: 1000000,
+      colorHex: 0xFF8C6FB8,
+      iconKey: 'savings',
+      isDefault: false,
+      isHidden: true,
+      createdAt: now,
+      updatedAt: now,
+    );
+    final negativeCard = CardEntity(
+      id: 4,
+      name: 'Paylater',
+      kind: CardType.other,
+      initialBalance: 0,
+      colorHex: 0xFFB85D72,
+      iconKey: 'credit_card',
+      isDefault: false,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final summaries = useCase(
+      cards: [cash, savings, hiddenStash, negativeCard],
+      totals: const [
+        CardTransactionTotals(
+          cardId: 1,
+          totalIncome: 250000,
+          totalExpense: 100000,
+        ),
+        CardTransactionTotals(
+          cardId: 4,
+          totalIncome: 0,
+          totalExpense: 50000,
+        ),
+      ],
+    );
+
+    expect(useCase.hiddenCountOf(summaries), 1);
+    expect(useCase.hiddenBalanceOf(summaries), 1000000);
+    expect(useCase.totalBalanceOf(summaries), 700000);
+
+    // Positive visible total = cash (250000) + savings (500000) = 750000
+    expect(useCase.positiveShareOf(summaries[0], summaries), closeTo(1 / 3, 0.0001));
+    expect(useCase.positiveShareOf(summaries[1], summaries), closeTo(2 / 3, 0.0001));
+    expect(useCase.positiveShareOf(summaries[2], summaries), isNull);
+    expect(useCase.positiveShareOf(summaries[3], summaries), isNull);
+  });
 }

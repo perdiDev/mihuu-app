@@ -33,5 +33,12 @@ abstract interface class CardRepository {
     bool isHidden = false,
   });
 
+  Future<void> setDefaultCard(int id);
+
+  Future<void> setCardHidden({
+    required int id,
+    required bool isHidden,
+  });
+
   Future<void> deleteCard(int id);
 }
