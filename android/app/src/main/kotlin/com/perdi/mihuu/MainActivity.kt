@@ -91,20 +91,101 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, widgetChannelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "updateConfig" -> {
+                        val args = call.arguments as? Map<*, *>
+                        if (args != null) {
+                            MihuuWidgetConfig.saveConfigFromMap(this, args)
+                            MihuuHomeWidgetProvider.refreshAll(this)
+                            MihuuShortcutRenderer.refreshAllShortcutWidgets(this)
+                        }
+                        result.success(null)
+                    }
+                    "updateShortcutConfigs" -> {
+                        val args = call.arguments as? Map<*, *>
+                        if (args != null) {
+                            MihuuShortcutWidgetConfig.saveAllFromMap(this, args)
+                            MihuuShortcutRenderer.refreshAllShortcutWidgets(this)
+                        }
+                        result.success(null)
+                    }
                     "updateWidget" -> {
+                        val balanceLong = (call.argument<Number>("balance"))?.toLong()
                         val balanceText = call.argument<String>("balanceText") ?: "Rp0"
+                        val incomeText = call.argument<String>("incomeText")
+                        val expenseText = call.argument<String>("expenseText")
+                        val todayLong = (call.argument<Number>("todayExpense"))?.toLong()
+                        val todayText = call.argument<String>("todayExpenseText")
                         val hidden = call.argument<Boolean>("hidden") ?: false
                         val prefs = getSharedPreferences(
-                            MihuuHomeWidgetProvider.PREFS_NAME,
+                            MihuuWidgetConfig.PREFS_NAME,
                             Context.MODE_PRIVATE
                         )
-                        val editor = prefs.edit().putBoolean(MihuuHomeWidgetProvider.KEY_HIDDEN, hidden)
+                        val editor = prefs.edit()
+                            .putBoolean(MihuuWidgetConfig.KEY_HIDDEN, hidden)
+                        if (balanceLong != null) {
+                            editor.putLong(MihuuWidgetConfig.KEY_BALANCE_LONG, balanceLong)
+                        }
                         if (!hidden) {
-                            editor.putString(MihuuHomeWidgetProvider.KEY_BALANCE_TEXT, balanceText)
+                            editor.putString(MihuuWidgetConfig.KEY_BALANCE_TEXT, balanceText)
+                            incomeText?.let { editor.putString(MihuuWidgetConfig.KEY_INCOME_TEXT, it) }
+                            expenseText?.let { editor.putString(MihuuWidgetConfig.KEY_EXPENSE_TEXT, it) }
+                            todayLong?.let { editor.putLong(MihuuWidgetConfig.KEY_TODAY_EXPENSE_LONG, it) }
+                            todayText?.let { editor.putString(MihuuWidgetConfig.KEY_TODAY_EXPENSE_TEXT, it) }
                         }
                         editor.apply()
                         MihuuHomeWidgetProvider.refreshAll(this)
                         result.success(null)
+                    }
+                    "consumePendingTransactions" -> {
+                        result.success(MihuuWidgetConfig.consumePendingJson(this))
+                    }
+                    "isPinSupported" -> {
+                        val supported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = android.appwidget.AppWidgetManager.getInstance(this)
+                            manager.isRequestPinAppWidgetSupported
+                        } else {
+                            false
+                        }
+                        result.success(supported)
+                    }
+                    "requestPinWidget" -> {
+                        val variant = call.argument<String>("variant") ?: "full"
+                        val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = android.appwidget.AppWidgetManager.getInstance(this)
+                            if (manager.isRequestPinAppWidgetSupported) {
+                                val target = if (variant == "compact") {
+                                    ComponentName(this, MihuuCompactWidgetProvider::class.java)
+                                } else {
+                                    ComponentName(this, MihuuHomeWidgetProvider::class.java)
+                                }
+                                manager.requestPinAppWidget(target, null, null)
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                        result.success(pinned)
+                    }
+                    "requestPinShortcutWidget" -> {
+                        val kind = call.argument<String>("kind") ?: MihuuShortcutWidgetConfig.KIND_DAILY
+                        val pinned = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = android.appwidget.AppWidgetManager.getInstance(this)
+                            if (manager.isRequestPinAppWidgetSupported) {
+                                val providerClass = when (kind) {
+                                    MihuuShortcutWidgetConfig.KIND_SHOPPING -> MihuuShoppingWidgetProvider::class.java
+                                    MihuuShortcutWidgetConfig.KIND_GUARD -> MihuuWalletGuardWidgetProvider::class.java
+                                    MihuuShortcutWidgetConfig.KIND_CORNER -> MihuuCornerWidgetProvider::class.java
+                                    else -> MihuuDailyActionsWidgetProvider::class.java
+                                }
+                                manager.requestPinAppWidget(ComponentName(this, providerClass), null, null)
+                            } else {
+                                false
+                            }
+                        } else {
+                            false
+                        }
+                        result.success(pinned)
                     }
                     "consumeLaunchAction" -> {
                         val action = pendingWidgetAction

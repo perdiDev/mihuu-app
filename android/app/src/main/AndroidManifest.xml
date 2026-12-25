@@ -121,14 +121,78 @@
         <receiver
             android:name=".MihuuHomeWidgetProvider"
             android:exported="true"
-            android:label="Mihuu Saldo">
+            android:label="Mihuu Lengkap">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.perdi.mihuu.TOGGLE_WIDGET_PRIVACY" />
+                <action android:name="com.perdi.mihuu.WIDGET_CYCLE_MODE" />
+                <action android:name="com.perdi.mihuu.WIDGET_QUICK_LOG_1" />
+                <action android:name="com.perdi.mihuu.WIDGET_QUICK_LOG_2" />
+                <action android:name="com.perdi.mihuu.WIDGET_UNDO_LAST" />
+                <action android:name="com.perdi.mihuu.WIDGET_PET_CHARACTER" />
+                <action android:name="com.perdi.mihuu.WIDGET_COUNTER_DEC" />
+                <action android:name="com.perdi.mihuu.WIDGET_COUNTER_INC_5" />
+                <action android:name="com.perdi.mihuu.WIDGET_COUNTER_INC_10" />
+                <action android:name="com.perdi.mihuu.WIDGET_COUNTER_SAVE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/mihuu_home_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MihuuCompactWidgetProvider"
+            android:exported="true"
+            android:label="Mihuu Mini">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mihuu_compact_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MihuuDailyActionsWidgetProvider"
+            android:exported="true"
+            android:label="Mihuu Aksi Harian">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mihuu_shortcut_daily_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MihuuShoppingWidgetProvider"
+            android:exported="true"
+            android:label="Mihuu Teman Belanja">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mihuu_shortcut_shopping_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MihuuWalletGuardWidgetProvider"
+            android:exported="true"
+            android:label="Mihuu Jaga Dompet">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mihuu_shortcut_guard_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".MihuuCornerWidgetProvider"
+            android:exported="true"
+            android:label="Mihuu Sudut">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/mihuu_shortcut_corner_widget_info" />
         </receiver>
         <service
             android:name=".MihuuQuickTileService"

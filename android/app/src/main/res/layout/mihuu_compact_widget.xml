@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/compact_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@+id/compact_bg_image"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="fitXY" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:padding="12dp">
+
+        <!-- Header row: title + peeking mascot -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageView
+                android:id="@+id/compact_title_image"
+                android:layout_width="0dp"
+                android:layout_height="15dp"
+                android:layout_weight="1"
+                android:contentDescription="Label mini widget"
+                android:scaleType="fitStart" />
+
+            <FrameLayout
+                android:id="@+id/compact_char_slot"
+                android:layout_width="40dp"
+                android:layout_height="34dp"
+                android:layout_marginStart="4dp"
+                android:visibility="gone">
+                <ImageView
+                    android:id="@+id/compact_char_static"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Karakter Mihuu"
+                    android:scaleType="fitCenter" />
+                <ViewFlipper
+                    android:id="@+id/compact_char_anim"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:autoStart="true"
+                    android:flipInterval="760"
+                    android:visibility="gone">
+                    <ImageView android:id="@+id/compact_f0" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/compact_f1" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/compact_f2" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" />
+                    <ImageView android:id="@+id/compact_f3" android:layout_width="match_parent" android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="fitCenter" />
+                </ViewFlipper>
+            </FrameLayout>
+        </LinearLayout>
+
+        <!-- Hero balance centered vertically -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+            <ImageView
+                android:id="@+id/compact_balance_image"
+                android:layout_width="match_parent"
+                android:layout_height="26dp"
+                android:layout_gravity="center_vertical"
+                android:contentDescription="Saldo mini widget"
+                android:scaleType="fitStart" />
+        </FrameLayout>
+
+        <FrameLayout
+            android:id="@+id/compact_btn_primary"
+            android:layout_width="match_parent"
+            android:layout_height="32dp">
+            <ImageView
+                android:id="@+id/compact_btn_primary_bg"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="@null"
+                android:scaleType="fitXY" />
+            <TextView
+                android:id="@+id/compact_btn_primary_text"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:ellipsize="end"
+                android:gravity="center"
+                android:maxLines="1"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:text="+ Kopi"
+                android:textColor="#FFFFFF"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+    </LinearLayout>
+</FrameLayout>
