@@ -62,6 +62,12 @@ class SettingsAppearanceScreen extends ConsumerWidget {
                       subtitle: strings.appIconSubtitle,
                       onTap: () => context.push('/pengaturan/ikon'),
                     ),
+                    SettingsRowTile(
+                      icon: LucideIcons.layoutGrid,
+                      title: 'Widget Layar Utama',
+                      subtitle: 'Atur karakter, transparansi, font & aksi cepat',
+                      onTap: () => context.push('/pengaturan/widget'),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 18),

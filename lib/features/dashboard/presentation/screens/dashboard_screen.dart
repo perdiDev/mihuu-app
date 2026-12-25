@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +13,7 @@ import '../../../../core/router/bottom_nav_visibility_provider.dart';
 import '../../../../core/router/shell_retap_provider.dart';
 import '../../../../core/services/device_integration_service.dart';
 import '../../../../core/services/home_widget_service.dart';
+import '../../../home_widget/presentation/providers/home_widget_provider.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
@@ -22,6 +25,7 @@ import '../../../backup/data/backup_repository.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../cards/presentation/widgets/card_icon_helper.dart';
 import '../../../cards/presentation/widgets/dashboard_cards_strip.dart';
+import '../../../cards/presentation/widgets/wallet_transfer_sheet.dart';
 import '../../../post_purchase/presentation/widgets/post_purchase_checkin_card.dart';
 import '../../../quick_inbox/presentation/providers/quick_inbox_provider.dart';
 import '../../../receipt_scanner/domain/entities/parsed_receipt.dart';
@@ -62,11 +66,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   static const _deviceIntegrationService = DeviceIntegrationService();
   final ScrollController _scrollController = ScrollController();
   bool _commandPaletteOpening = false;
+  bool _pullSearchTriggered = false;
   DateTime? _lastBackPressedAt;
   bool _showCollapsedBalance = false;
   int? _lastObservedBalance;
   int? _floatingDelta;
   bool _deltaVisible = false;
+  Timer? _recurringTimer;
+  Timer? _maintenanceTimer;
+  Timer? _deltaTimer;
 
   @override
   void initState() {
@@ -74,19 +82,20 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onDashboardScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       final profile = ref.read(userProfileProvider);
-      if (!profile.onboardingCompleted && mounted) {
+      if (!profile.onboardingCompleted) {
         context.go('/welcome-story');
         return;
       }
       _handleWidgetLaunchAction();
       // Defer background DB writes and auto-backup so initial frame renders
       // without competing for SQLite or disk I/O.
-      Future<void>.delayed(const Duration(milliseconds: 800), () {
+      _recurringTimer = Timer(const Duration(milliseconds: 800), () {
         if (!mounted) return;
         _processDueRecurring();
       });
-      Future<void>.delayed(const Duration(seconds: 2), () {
+      _maintenanceTimer = Timer(const Duration(seconds: 2), () {
         if (!mounted) return;
         _runMaintenanceTasks();
       });
@@ -95,6 +104,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   @override
   void dispose() {
+    _recurringTimer?.cancel();
+    _maintenanceTimer?.cancel();
+    _deltaTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _scrollController.removeListener(_onDashboardScroll);
     _scrollController.dispose();
@@ -119,7 +131,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       _floatingDelta = delta;
       _deltaVisible = true;
     });
-    Future<void>.delayed(const Duration(milliseconds: 2400), () {
+    _deltaTimer?.cancel();
+    _deltaTimer = Timer(const Duration(milliseconds: 2400), () {
       if (!mounted) return;
       setState(() => _deltaVisible = false);
     });
@@ -150,6 +163,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     }
 
     final action = await _homeWidgetService.consumeLaunchAction();
+    if (!mounted) return;
+    final syncedCount = await drainPendingWidgetTransactions(ref);
+    if (mounted && syncedCount > 0) {
+      showMihuuToast(
+        context,
+        '$syncedCount catatan dari widget berhasil disinkronkan',
+      );
+    }
     if (!mounted || action == null) return;
     if (action == 'add_transaction') {
       await showTransactionFormSheet(context);
@@ -157,6 +178,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       await _scanReceipt(context, ref);
     } else if (action == 'quick_inbox') {
       context.push('/antrean');
+    } else if (action.startsWith('route:/')) {
+      final targetRoute = action.substring('route:'.length);
+      if (targetRoute.isNotEmpty) {
+        context.push(targetRoute);
+      }
     }
   }
 
@@ -303,7 +329,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               context,
               initialType: TransactionKind.income,
             ),
-            onTransfer: () => context.push('/kartu'),
+            onTransfer: () => showWalletTransferSheet(context),
             incomeLabel: isEn ? 'Income' : 'Masuk',
             semanticsLabel: isEn
                 ? 'Tap for expense, hold and swipe for quick actions'
@@ -382,8 +408,21 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (!mounted) return;
-              _homeWidgetService.updateBalanceWidget(
+              final nowDate = DateTime.now();
+              final todayExpense = allMonthlyTransactions
+                  .where(
+                    (tx) =>
+                        tx.occurredAt.year == nowDate.year &&
+                        tx.occurredAt.month == nowDate.month &&
+                        tx.occurredAt.day == nowDate.day &&
+                        tx.type.name == 'expense',
+                  )
+                  .fold<int>(0, (sum, tx) => sum + tx.amount);
+              _homeWidgetService.updateFinancialSnapshot(
                 balance: summary.balance,
+                totalIncome: summary.totalIncome,
+                totalExpense: summary.totalExpense,
+                todayExpense: todayExpense,
                 hidden: profile.balanceHidden,
               );
               _triggerBalanceDelta(summary.balance);
@@ -536,11 +575,26 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             return MihuuHideOnScrollListener(
               child: Stack(
                 children: [
-                  NotificationListener<OverscrollNotification>(
+                  NotificationListener<ScrollNotification>(
                     onNotification: (notification) {
-                      if (notification.overscroll < -18 &&
-                          notification.metrics.pixels <= 0) {
-                        _openCommandPalette();
+                      if (notification is ScrollStartNotification) {
+                        _pullSearchTriggered = false;
+                      } else if (notification is ScrollEndNotification) {
+                        _pullSearchTriggered = false;
+                      } else if (!_pullSearchTriggered &&
+                          !_commandPaletteOpening) {
+                        final isBouncePull = notification
+                                is ScrollUpdateNotification &&
+                            notification.dragDetails != null &&
+                            notification.metrics.pixels < -56;
+                        final isClampPull = notification
+                                is OverscrollNotification &&
+                            notification.overscroll < -18 &&
+                            notification.metrics.pixels <= 0;
+                        if (isBouncePull || isClampPull) {
+                          _pullSearchTriggered = true;
+                          _openCommandPalette();
+                        }
                       }
                       return false;
                     },

@@ -25,6 +25,7 @@ import '../../features/dashboard/presentation/screens/mihuu_wrapped_screen.dart'
 import '../../features/decision_helper/presentation/screens/decision_helper_screen.dart';
 import '../../features/gamification/presentation/screens/badges_screen.dart';
 import '../../features/gamification/presentation/screens/reward_vouchers_screen.dart';
+import '../../features/home_widget/presentation/screens/home_widget_studio_screen.dart';
 import '../../features/merchants/presentation/screens/top_merchants_screen.dart';
 import '../../features/onboarding/presentation/screens/welcome_story_screen.dart';
 import '../../features/price_book/presentation/screens/price_book_screen.dart';
@@ -330,6 +331,11 @@ final appRouter = GoRouter(
                   path: 'tema',
                   parentNavigatorKey: rootNavigatorKey,
                   builder: (context, state) => const ThemeStudioScreen(),
+                ),
+                GoRoute(
+                  path: 'widget',
+                  parentNavigatorKey: rootNavigatorKey,
+                  builder: (context, state) => const HomeWidgetStudioScreen(),
                 ),
                 GoRoute(
                   path: 'backup',

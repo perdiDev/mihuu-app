@@ -15,7 +15,6 @@ import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/transaction_detail_sheet.dart';
-import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 
 class _CommandDestination {
   const _CommandDestination({
@@ -470,10 +469,22 @@ class _CommandPaletteSheet extends ConsumerStatefulWidget {
 
 class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
   final _queryCtrl = TextEditingController();
+  final _searchFocusNode = FocusNode();
   String _query = '';
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _searchFocusNode.requestFocus();
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    });
+  }
+
+  @override
   void dispose() {
+    _searchFocusNode.dispose();
     _queryCtrl.dispose();
     super.dispose();
   }
@@ -557,6 +568,7 @@ class _CommandPaletteSheetState extends ConsumerState<_CommandPaletteSheet> {
                   Expanded(
                     child: TextField(
                       controller: _queryCtrl,
+                      focusNode: _searchFocusNode,
                       autofocus: true,
                       onChanged: (v) => setState(() => _query = v),
                       style: theme.textTheme.bodyMedium,

@@ -30,6 +30,15 @@ class SettingsSearchEntry {
 const List<SettingsSearchEntry> kSettingsSearchIndex = [
   // Profil & Umum
   SettingsSearchEntry(
+    title: 'Widget Layar Utama',
+    category: 'Tampilan',
+    titleEn: 'Home Screen Widget',
+    categoryEn: 'Appearance',
+    route: '/pengaturan/widget',
+    icon: LucideIcons.layoutGrid,
+    keywords: ['widget', 'home', 'layar utama', 'karakter', 'transparan', 'shortcut', 'kucing'],
+  ),
+  SettingsSearchEntry(
     title: 'Nama Panggilan',
     category: 'Profil & Umum',
     titleEn: 'Nickname',

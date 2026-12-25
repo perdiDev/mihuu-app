@@ -24,6 +24,41 @@ class HomeWidgetService {
     }
   }
 
+  Future<void> updateFinancialSnapshot({
+    required int balance,
+    required int totalIncome,
+    required int totalExpense,
+    required int todayExpense,
+    required bool hidden,
+  }) async {
+    try {
+      await _channel.invokeMethod<void>('updateWidget', {
+        'balance': balance,
+        'balanceText': hidden ? 'Rp ••••••' : CurrencyFormatter.format(balance),
+        'incomeText': hidden ? '•••' : CurrencyFormatter.format(totalIncome),
+        'expenseText': hidden ? '•••' : CurrencyFormatter.format(totalExpense),
+        'todayExpense': todayExpense,
+        'todayExpenseText':
+            hidden ? 'Rp •••' : CurrencyFormatter.format(todayExpense),
+        'hidden': hidden,
+      });
+    } on MissingPluginException {
+      // Ignored on platforms without a native home widget.
+    } on PlatformException {
+      // Ignored silently.
+    }
+  }
+
+  Future<String?> consumePendingTransactionsJson() async {
+    try {
+      return await _channel.invokeMethod<String>('consumePendingTransactions');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
   Future<String?> consumeLaunchAction() async {
     try {
       return await _channel.invokeMethod<String>('consumeLaunchAction');
