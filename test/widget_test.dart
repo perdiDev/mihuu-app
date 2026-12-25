@@ -180,7 +180,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Beranda'), findsWidgets);
-    expect(find.text('Riwayat'), findsOneWidget);
+    expect(find.text('Transaksi'), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
     expect(find.text('Analitik'), findsOneWidget);
     expect(find.text('Pengaturan'), findsOneWidget);
@@ -255,7 +255,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Catat transaksi'), findsOneWidget);
-    expect(find.text('Kartu / Dompet'), findsOneWidget);
+    expect(find.text('Dompet / Kartu'), findsOneWidget);
     expect(find.byIcon(LucideIcons.calendar), findsWidgets);
 
     await tester.tap(find.byTooltip('Kembali'));

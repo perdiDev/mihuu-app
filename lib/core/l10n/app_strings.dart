@@ -1720,4 +1720,118 @@ class AppStrings {
       _en ? 'Category updated.' : 'Kategori diperbarui.';
   String get categoryFormAddedToast =>
       _en ? 'New category added!' : 'Kategori baru ditambahkan!';
+
+  // Wallet Transfer
+  String get transferSheetTitle =>
+      _en ? 'Wallet Transfer' : 'Transfer Antar Dompet';
+  String get transferCashWithdrawalTitle =>
+      _en ? 'Cash Withdrawal' : 'Tarik Tunai';
+  String get transferFrom => _en ? 'From' : 'Dari';
+  String get transferTo => _en ? 'To' : 'Ke';
+  String get transferChooseSource =>
+      _en ? 'Choose Source Wallet' : 'Pilih Dompet Asal';
+  String get transferChooseDestination =>
+      _en ? 'Choose Destination Wallet' : 'Pilih Dompet Tujuan';
+  String get transferSwapTooltip =>
+      _en ? 'Swap source and destination' : 'Tukar dompet asal dan tujuan';
+  String get transferNeedsTwoWalletsTitle =>
+      _en ? 'Needs at least 2 wallets' : 'Butuh minimal 2 dompet';
+  String get transferNeedsTwoWalletsDesc => _en
+      ? 'Add one more card or wallet so you can move balances easily.'
+      : 'Tambahkan satu kartu atau dompet lagi supaya bisa pindah saldo dengan mudah.';
+  String get transferLoadError => _en
+      ? 'Could not load wallet list yet.'
+      : 'Daftar dompet belum bisa dimuat.';
+  String get transferGotIt => _en ? 'Got it' : 'Mengerti';
+  String get transferAllChip => _en ? 'All' : 'Semua';
+  String get transferAdminFeeLabel =>
+      _en ? 'Admin Fee (optional)' : 'Biaya Admin (opsional)';
+  String get transferAdminFeeFree => _en ? 'Free' : 'Gratis';
+  String get transferAdminFeeHint => _en ? 'Custom fee' : 'Nominal lain';
+  String get transferAdminFeeNoteHint => _en
+      ? 'Recorded as an expense on the source wallet'
+      : 'Dicatat sebagai pengeluaran di dompet asal';
+  String get transferDateLabel => _en ? 'Date' : 'Tanggal';
+  String get transferTimeLabel => _en ? 'Time' : 'Jam';
+  String get transferNoteLabel =>
+      _en ? 'Note (optional)' : 'Catatan (opsional)';
+  String get transferNoteHint =>
+      _en ? 'e.g. Top up e-wallet' : 'Mis. Top up e-wallet';
+  String get transferCashWithdrawalNoteHint =>
+      _en ? 'e.g. ATM withdrawal' : 'Mis. Tarik tunai ATM';
+  String get transferBalancePreviewLabel =>
+      _en ? 'Balance Preview' : 'Pratinjau Saldo';
+  String get transferTotalDebitLabel =>
+      _en ? 'Total debited' : 'Total terpotong';
+  String get transferInsufficientBalanceWarning => _en
+      ? 'Source wallet balance will go below Rp0.'
+      : 'Saldo dompet asal akan menjadi kurang dari Rp0.';
+  String get transferFavoritesTitle =>
+      _en ? 'Favorite Routes' : 'Rute Favorit';
+  String get transferSaveRouteTooltip => _en
+      ? 'Save or remove favorite route'
+      : 'Simpan atau hapus rute favorit';
+  String get transferRouteSavedToast => _en
+      ? 'Favorite route saved!'
+      : 'Rute favorit disimpan!';
+  String get transferRouteRemovedToast => _en
+      ? 'Favorite route removed.'
+      : 'Rute favorit dihapus.';
+  String get transferScanProofButton =>
+      _en ? 'Scan Proof' : 'Scan Bukti';
+  String get transferScanProofReading => _en
+      ? 'Reading transfer proof...'
+      : 'Membaca bukti transfer...';
+  String get transferScanProofSuccess => _en
+      ? 'Amount detected from transfer proof!'
+      : 'Nominal berhasil terdeteksi dari bukti!';
+  String get transferScanProofFailed => _en
+      ? 'Could not detect amount clearly. Please fill it manually.'
+      : 'Nominal belum terbaca jelas, silakan isi manual ya.';
+  String get transferSubmitButton =>
+      _en ? 'Record Transfer' : 'Catat Transfer';
+  String get transferSubmitCashWithdrawalButton =>
+      _en ? 'Record Withdrawal' : 'Catat Tarik Tunai';
+  String get transferSavingButton => _en ? 'Saving...' : 'Menyimpan...';
+  String transferSuccessToast(String amount) => _en
+      ? 'Transfer of $amount recorded!'
+      : 'Transfer $amount berhasil dicatat!';
+  String transferSuccessWithFeeToast(String amount, String fee) => _en
+      ? 'Transfer of $amount + $fee fee recorded!'
+      : 'Transfer $amount + biaya admin $fee berhasil dicatat!';
+  String get transferErrorSelectBoth => _en
+      ? 'Choose both source and destination wallets first.'
+      : 'Pilih dompet asal dan tujuan dulu ya.';
+  String get transferErrorSameWallet => _en
+      ? 'Source and destination wallets cannot be the same.'
+      : 'Dompet asal dan tujuan tidak boleh sama.';
+  String get transferErrorInvalidAmount => _en
+      ? 'Enter a transfer amount greater than Rp0.'
+      : 'Masukkan nominal transfer lebih dari Rp0.';
+  String get transferErrorCategoriesNotReady => _en
+      ? 'Transaction categories are not ready yet.'
+      : 'Kategori transaksi belum siap.';
+  String get transferErrorSaveFailed => _en
+      ? 'Transfer could not be saved yet. Try again.'
+      : 'Transfer belum berhasil disimpan. Coba lagi ya.';
+  String get transferBadgeLabel => _en ? 'Transfer' : 'Transfer';
+  String get transferLinkedSyncNote => _en
+      ? 'Linked pair: editing amount/date or deleting syncs both wallets.'
+      : 'Pasangan terhubung: ubah nominal/tanggal atau hapus akan sinkron ke kedua dompet.';
+  String transferOutgoingTitle(String toName) =>
+      _en ? 'Transfer to $toName' : 'Transfer ke $toName';
+  String transferIncomingTitle(String fromName) =>
+      _en ? 'Transfer from $fromName' : 'Transfer dari $fromName';
+  String transferCashWithdrawalOutgoingTitle(String toName) =>
+      _en ? 'Cash withdrawal to $toName' : 'Tarik tunai ke $toName';
+  String transferCashWithdrawalIncomingTitle(String fromName) =>
+      _en ? 'Cash withdrawal from $fromName' : 'Tarik tunai dari $fromName';
+  String transferAdminFeeTxTitle(String fromName, String toName) => _en
+      ? 'Admin fee ($fromName → $toName)'
+      : 'Biaya admin ($fromName → $toName)';
+  String transferDefaultOutgoingNote(String fromName, String toName) => _en
+      ? 'Moved balance from $fromName to $toName'
+      : 'Pindah saldo dari $fromName ke $toName';
+  String transferDefaultIncomingNote(String fromName) =>
+      _en ? 'Balance received from $fromName' : 'Saldo masuk dari $fromName';
 }

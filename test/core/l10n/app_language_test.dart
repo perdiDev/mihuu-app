@@ -28,14 +28,14 @@ void main() {
     test('returns Indonesian tab labels by default', () {
       const s = AppStrings(AppLanguage.id);
       expect(s.tabLabel('beranda'), 'Beranda');
-      expect(s.tabLabel('riwayat'), 'Riwayat');
+      expect(s.tabLabel('riwayat'), 'Transaksi');
       expect(s.tabLabel('pengaturan'), 'Pengaturan');
     });
 
     test('returns English tab labels when set to en', () {
       const s = AppStrings(AppLanguage.en);
       expect(s.tabLabel('beranda'), 'Home');
-      expect(s.tabLabel('riwayat'), 'History');
+      expect(s.tabLabel('riwayat'), 'Transactions');
       expect(s.tabLabel('pengaturan'), 'Settings');
     });
   });

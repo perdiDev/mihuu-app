@@ -85,6 +85,10 @@ class _ReceiptViewfinderScreenState
       }
 
       await _cameraController?.dispose();
+      if (!mounted) {
+        await controller.dispose();
+        return;
+      }
       setState(() {
         _cameraController = controller;
         _initializingCamera = false;

@@ -84,7 +84,7 @@ void main() {
     test('filters by type, category, date range, and amount bounds', () {
       final f = TransactionFilter(
         type: TransactionKind.expense,
-        categoryId: 4,
+        categoryIds: const {4},
         startDate: DateTime(2026, 12, 12),
         endDate: DateTime(2026, 12, 20),
         minAmount: 100000,

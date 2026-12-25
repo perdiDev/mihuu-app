@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -208,21 +207,23 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
                     children: [
                       SizedBox(
                         width: 84,
-                        child: CupertinoPicker.builder(
-                          scrollController: _hourController,
+                        child: ListWheelScrollView.useDelegate(
+                          controller: _hourController,
                           itemExtent: 44,
                           diameterRatio: 1.25,
                           squeeze: 1.15,
-                          selectionOverlay: const SizedBox.shrink(),
-                          childCount: 24,
+                          physics: const FixedExtentScrollPhysics(),
                           onSelectedItemChanged: (index) {
                             HapticFeedback.selectionClick();
                             setState(() => _selectedHour = index);
                           },
-                          itemBuilder: (_, index) => Center(
-                            child: Text(
-                              _twoDigits(index),
-                              style: wheelTextStyle,
+                          childDelegate: ListWheelChildBuilderDelegate(
+                            childCount: 24,
+                            builder: (_, index) => Center(
+                              child: Text(
+                                _twoDigits(index),
+                                style: wheelTextStyle,
+                              ),
                             ),
                           ),
                         ),
@@ -238,21 +239,23 @@ class _MihuuTimePickerSheetState extends State<_MihuuTimePickerSheet> {
                       ),
                       SizedBox(
                         width: 84,
-                        child: CupertinoPicker.builder(
-                          scrollController: _minuteController,
+                        child: ListWheelScrollView.useDelegate(
+                          controller: _minuteController,
                           itemExtent: 44,
                           diameterRatio: 1.25,
                           squeeze: 1.15,
-                          selectionOverlay: const SizedBox.shrink(),
-                          childCount: 60,
+                          physics: const FixedExtentScrollPhysics(),
                           onSelectedItemChanged: (index) {
                             HapticFeedback.selectionClick();
                             setState(() => _selectedMinute = index);
                           },
-                          itemBuilder: (_, index) => Center(
-                            child: Text(
-                              _twoDigits(index),
-                              style: wheelTextStyle,
+                          childDelegate: ListWheelChildBuilderDelegate(
+                            childCount: 60,
+                            builder: (_, index) => Center(
+                              child: Text(
+                                _twoDigits(index),
+                                style: wheelTextStyle,
+                              ),
                             ),
                           ),
                         ),
