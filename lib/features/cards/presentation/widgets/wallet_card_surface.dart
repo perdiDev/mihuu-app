@@ -46,6 +46,7 @@ class WalletCardSurface extends StatelessWidget {
     this.isHidden = false,
     this.padding = const EdgeInsets.all(16),
     this.borderRadius,
+    this.topRightNotchSize,
   });
 
   final Color accentColor;
@@ -53,6 +54,7 @@ class WalletCardSurface extends StatelessWidget {
   final bool isHidden;
   final EdgeInsetsGeometry padding;
   final double? borderRadius;
+  final double? topRightNotchSize;
 
   @override
   Widget build(BuildContext context) {
@@ -78,40 +80,181 @@ class WalletCardSurface extends StatelessWidget {
         ],
     };
 
+    final gradientColors = walletCardGradientColors(
+      accentColor,
+      isHidden: isHidden,
+    );
+    final borderColor = Colors.white.withValues(alpha: isHidden ? 0.12 : 0.18);
+    final notchSize = topRightNotchSize;
+
+    final innerContent = Stack(
+      children: [
+        Positioned.fill(
+          child: IgnorePointer(
+            child: CustomPaint(
+              painter: _WalletCardPatternPainter(isHidden: isHidden),
+            ),
+          ),
+        ),
+        Padding(
+          padding: padding,
+          child: child,
+        ),
+      ],
+    );
+
+    if (notchSize != null && notchSize > 0) {
+      final clipper = _NotchedWalletCardClipper(
+        radius: effectiveRadius,
+        notchSize: notchSize,
+      );
+      return CustomPaint(
+        painter: _NotchedWalletCardPainter(
+          radius: effectiveRadius,
+          notchSize: notchSize,
+          gradientColors: gradientColors,
+          borderColor: borderColor,
+          shadows: shadows,
+        ),
+        child: ClipPath(
+          clipper: clipper,
+          child: innerContent,
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           stops: const [0.0, 0.55, 1.0],
-          colors: walletCardGradientColors(accentColor, isHidden: isHidden),
+          colors: gradientColors,
         ),
         borderRadius: radius,
         border: Border.all(
-          color: Colors.white.withValues(alpha: isHidden ? 0.12 : 0.18),
+          color: borderColor,
           width: 1,
         ),
         boxShadow: shadows,
       ),
       child: ClipRRect(
         borderRadius: radius,
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _WalletCardPatternPainter(isHidden: isHidden),
-                ),
-              ),
-            ),
-            Padding(
-              padding: padding,
-              child: child,
-            ),
-          ],
-        ),
+        child: innerContent,
       ),
     );
+  }
+}
+
+Path _buildNotchedWalletCardPath(
+  Size size, {
+  required double radius,
+  required double notchSize,
+}) {
+  final w = size.width;
+  final h = size.height;
+  final r = radius.clamp(8.0, h * 0.4);
+  final n = notchSize.clamp(36.0, h * 0.65);
+  final shoulder = (n * 0.38).clamp(16.0, 26.0);
+  final innerR = n - shoulder;
+
+  return Path()
+    ..moveTo(r, 0)
+    ..lineTo(w - n - shoulder, 0)
+    ..quadraticBezierTo(w - n, 0, w - n, shoulder)
+    ..arcToPoint(
+      Offset(w - shoulder, n),
+      radius: Radius.circular(innerR),
+      clockwise: false,
+    )
+    ..quadraticBezierTo(w, n, w, n + shoulder)
+    ..lineTo(w, h - r)
+    ..quadraticBezierTo(w, h, w - r, h)
+    ..lineTo(r, h)
+    ..quadraticBezierTo(0, h, 0, h - r)
+    ..lineTo(0, r)
+    ..quadraticBezierTo(0, 0, r, 0)
+    ..close();
+}
+
+class _NotchedWalletCardClipper extends CustomClipper<Path> {
+  const _NotchedWalletCardClipper({
+    required this.radius,
+    required this.notchSize,
+  });
+
+  final double radius;
+  final double notchSize;
+
+  @override
+  Path getClip(Size size) {
+    return _buildNotchedWalletCardPath(
+      size,
+      radius: radius,
+      notchSize: notchSize,
+    );
+  }
+
+  @override
+  bool shouldReclip(covariant _NotchedWalletCardClipper oldClipper) {
+    return oldClipper.radius != radius || oldClipper.notchSize != notchSize;
+  }
+}
+
+class _NotchedWalletCardPainter extends CustomPainter {
+  const _NotchedWalletCardPainter({
+    required this.radius,
+    required this.notchSize,
+    required this.gradientColors,
+    required this.borderColor,
+    required this.shadows,
+  });
+
+  final double radius;
+  final double notchSize;
+  final List<Color> gradientColors;
+  final Color borderColor;
+  final List<BoxShadow> shadows;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final path = _buildNotchedWalletCardPath(
+      size,
+      radius: radius,
+      notchSize: notchSize,
+    );
+
+    for (final shadow in shadows) {
+      final shadowPaint = shadow.toPaint();
+      canvas.save();
+      canvas.translate(shadow.offset.dx, shadow.offset.dy);
+      canvas.drawPath(path, shadowPaint);
+      canvas.restore();
+    }
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        stops: const [0.0, 0.55, 1.0],
+        colors: gradientColors,
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(path, fillPaint);
+
+    final borderPaint = Paint()
+      ..color = borderColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawPath(path, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _NotchedWalletCardPainter oldDelegate) {
+    return oldDelegate.radius != radius ||
+        oldDelegate.notchSize != notchSize ||
+        oldDelegate.borderColor != borderColor ||
+        oldDelegate.gradientColors != gradientColors ||
+        oldDelegate.shadows != shadows;
   }
 }
 

@@ -47,196 +47,242 @@ class CardVisualTile extends ConsumerWidget {
     return MihuuPressable(
       onTap: onTap,
       pressedScale: 0.98,
-      child: WalletCardSurface(
-        accentColor: accent,
-        isHidden: card.isHidden,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.22),
-                      width: 1,
-                    ),
-                  ),
-                  child: Icon(
-                    cardIconFromKey(card.iconKey),
-                    color: Colors.white,
-                    size: 19,
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              card.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                              ),
+      child: Stack(
+        children: [
+          WalletCardSurface(
+            accentColor: accent,
+            isHidden: card.isHidden,
+            borderRadius: 26,
+            topRightNotchSize: 60,
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 172),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 54),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 40,
+                          height: 40,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.22),
+                              width: 1,
                             ),
                           ),
-                          if (card.isDefault) ...[
-                            const SizedBox(width: 6),
-                            _CardBadge(label: isEn ? 'Primary' : 'Utama'),
-                          ],
-                          if (card.isHidden) ...[
-                            const SizedBox(width: 6),
-                            _CardBadge(
-                              label: isEn ? 'Hidden' : 'Tersembunyi',
-                              icon: LucideIcons.eyeOff,
+                          child: Icon(
+                            cardIconFromKey(card.iconKey),
+                            color: Colors.white,
+                            size: 19,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      card.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleSmall?.copyWith(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  if (card.isDefault) ...[
+                                    const SizedBox(width: 6),
+                                    _CardBadge(label: isEn ? 'Primary' : 'Utama'),
+                                  ],
+                                  if (card.isHidden) ...[
+                                    const SizedBox(width: 6),
+                                    _CardBadge(
+                                      label: isEn ? 'Hidden' : 'Tersembunyi',
+                                      icon: LucideIcons.eyeOff,
+                                    ),
+                                  ],
+                                ],
+                              ),
+                              const SizedBox(height: 1),
+                              Text(
+                                card.kind.label,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.76),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 22),
+                      Row(
+                        children: [
+                          Text(
+                            isEn ? 'Current balance' : 'Saldo saat ini',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.74),
+                            ),
+                          ),
+                          if (sharePercent != null && !balanceHidden) ...[
+                            const Spacer(),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.16),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$sharePercent%',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
                             ),
                           ],
                         ],
                       ),
-                      const SizedBox(height: 1),
-                      Text(
-                        card.kind.label,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.white.withValues(alpha: 0.76),
+                      const SizedBox(height: 4),
+                      SafeCurrencyText(
+                        balanceHidden
+                            ? _maskedAmount
+                            : CurrencyFormatter.format(balance),
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.7,
+                          color: balance < 0 && !balanceHidden
+                              ? _negativeBalanceTint
+                              : Colors.white,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
+                      ),
+                      if (share != null && !balanceHidden) ...[
+                        const SizedBox(height: 10),
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(999),
+                          child: SizedBox(
+                            height: 3.5,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final clamped = share.clamp(0.0, 1.0);
+                                return Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    ColoredBox(
+                                      color: Colors.white.withValues(alpha: 0.18),
+                                    ),
+                                    Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: SizedBox(
+                                        width: constraints.maxWidth * clamped,
+                                        child: ColoredBox(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.88),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 16),
+                      Container(
+                        height: 1,
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: _CashflowItem(
+                              icon: LucideIcons.arrowDownLeft,
+                              iconColor: _incomeTint,
+                              label: isEn ? 'Income' : 'Masuk',
+                              value: balanceHidden
+                                  ? _maskedAmount
+                                  : CurrencyFormatter.format(
+                                      summary.totalIncome,
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: _CashflowItem(
+                              icon: LucideIcons.arrowUpRight,
+                              iconColor: _expenseTint,
+                              label: isEn ? 'Expense' : 'Keluar',
+                              value: balanceHidden
+                                  ? _maskedAmount
+                                  : CurrencyFormatter.format(
+                                      summary.totalExpense,
+                                    ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                MihuuIconButton(
-                  icon: LucideIcons.ellipsisVertical,
-                  tooltip: isEn ? 'Wallet options' : 'Opsi dompet',
-                  size: 34,
-                  iconSize: 17,
-                  bordered: false,
-                  backgroundColor: Colors.white.withValues(alpha: 0.14),
-                  color: Colors.white,
-                  onPressed: onMoreTap ?? onTap,
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                Text(
-                  isEn ? 'Current balance' : 'Saldo saat ini',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: Colors.white.withValues(alpha: 0.74),
-                  ),
-                ),
-                if (sharePercent != null && !balanceHidden) ...[
-                  const Spacer(),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      '$sharePercent%',
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: Colors.white,
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
-                    ),
-                  ),
                 ],
-              ],
-            ),
-            const SizedBox(height: 2),
-            SafeCurrencyText(
-              balanceHidden ? _maskedAmount : CurrencyFormatter.format(balance),
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.7,
-                color: balance < 0 && !balanceHidden
-                    ? _negativeBalanceTint
-                    : Colors.white,
-                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
-            if (share != null && !balanceHidden) ...[
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: SizedBox(
-                  height: 3.5,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final clamped = share.clamp(0.0, 1.0);
-                      return Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          ColoredBox(
-                            color: Colors.white.withValues(alpha: 0.18),
-                          ),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: SizedBox(
-                              width: constraints.maxWidth * clamped,
-                              child: ColoredBox(
-                                color: Colors.white.withValues(alpha: 0.88),
-                              ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+          ),
+          Positioned(
+            top: 2,
+            right: 2,
+            child: Tooltip(
+              message: isEn ? 'Wallet options' : 'Opsi dompet',
+              child: MihuuPressable(
+                onTap: onMoreTap ?? onTap,
+                pressedScale: 0.92,
+                child: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: const BoxDecoration(
+                    color: Color(0xFF181A20),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: const Icon(
+                    LucideIcons.arrowUpRight,
+                    color: Colors.white,
+                    size: 20,
                   ),
                 ),
               ),
-            ],
-            const SizedBox(height: 12),
-            Container(
-              height: 1,
-              color: Colors.white.withValues(alpha: 0.14),
             ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _CashflowItem(
-                    icon: LucideIcons.arrowDownLeft,
-                    iconColor: _incomeTint,
-                    label: isEn ? 'Income' : 'Masuk',
-                    value: balanceHidden
-                        ? _maskedAmount
-                        : CurrencyFormatter.format(summary.totalIncome),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _CashflowItem(
-                    icon: LucideIcons.arrowUpRight,
-                    iconColor: _expenseTint,
-                    label: isEn ? 'Expense' : 'Keluar',
-                    value: balanceHidden
-                        ? _maskedAmount
-                        : CurrencyFormatter.format(summary.totalExpense),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

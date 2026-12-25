@@ -6,17 +6,18 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
-import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/card_entity.dart';
 import '../../domain/repositories/card_repository.dart';
+import '../providers/card_order_provider.dart';
 import '../providers/card_providers.dart';
 import '../widgets/card_action_sheet.dart';
 import '../widgets/card_form_sheet.dart';
 import '../widgets/card_icon_helper.dart';
+import '../widgets/card_order_sheet.dart';
 import '../widgets/card_visual_tile.dart';
 import '../widgets/wallet_transfer_sheet.dart';
 
@@ -44,7 +45,13 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
       userProfileProvider.select((p) => p.balanceHidden),
     );
     final summariesAsync = ref.watch(cardBalanceSummariesProvider);
+    ref.watch(cardOrderProvider);
+    final orderedNotifier = ref.read(cardOrderProvider.notifier);
     final compute = ref.watch(computeCardBalancesUseCaseProvider);
+    final headerSummaries = summariesAsync.value;
+    final orderedHeaderSummaries = headerSummaries != null
+        ? orderedNotifier.applyTo(headerSummaries)
+        : const <CardBalanceSummary>[];
     final theme = Theme.of(context);
     final bottomPadding = widget.isShellTab
         ? MihuuBottomNav.visualHeight + MediaQuery.viewPaddingOf(context).bottom + 4
@@ -70,6 +77,18 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                 ? 'Manage savings, cash, and accounts'
                 : 'Kelola tabungan, cash, dan rekeningmu',
             showBack: !widget.isShellTab,
+            trailing: orderedHeaderSummaries.length > 1
+                ? MihuuIconButton(
+                    icon: LucideIcons.listOrdered,
+                    tooltip: isEn ? 'Reorder wallets' : 'Atur urutan dompet',
+                    size: 38,
+                    iconSize: 18,
+                    onPressed: () => showCardOrderSheet(
+                      context,
+                      summaries: orderedHeaderSummaries,
+                    ),
+                  )
+                : null,
           ),
           Expanded(
             child: summariesAsync.when(
@@ -105,7 +124,8 @@ class _CardsScreenState extends ConsumerState<CardsScreen> {
                   ),
                 ),
               ),
-              data: (summaries) {
+              data: (rawSummaries) {
+                final summaries = orderedNotifier.applyTo(rawSummaries);
                 if (summaries.isEmpty) {
                   return Center(
                     child: Padding(
@@ -397,181 +417,299 @@ class _WalletHeroSummaryCard extends StatelessWidget {
     final legendItems = positiveVisible.take(3).toList();
     final extraLegendCount = positiveVisible.length - legendItems.length;
 
-    return MihuuSurfaceCard(
-      padding: const EdgeInsets.all(18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final isNegative = totalBalance < 0 && !balanceHidden;
+    final tint = isNegative ? ds.expenseColor : theme.colorScheme.primary;
+    final isDark = theme.brightness == Brightness.dark;
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [
+                  Color.alphaBlend(
+                    tint.withValues(alpha: 0.14),
+                    theme.colorScheme.surfaceContainerHigh,
+                  ),
+                  theme.colorScheme.surfaceContainer,
+                ]
+              : [
+                  Colors.white,
+                  Color.alphaBlend(
+                    tint.withValues(alpha: 0.055),
+                    theme.colorScheme.surfaceContainerLow,
+                  ),
+                ],
+        ),
+        border: Border.all(
+          color: theme.colorScheme.onSurface.withValues(
+            alpha: isDark ? 0.12 : 0.07,
+          ),
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.05),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isEn ? 'Total Main Balance' : 'Total Saldo Utama',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
+          Positioned(
+            top: -42,
+            right: -36,
+            child: IgnorePointer(
+              child: Container(
+                width: 140,
+                height: 140,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: RadialGradient(
+                    colors: [
+                      tint.withValues(alpha: isDark ? 0.20 : 0.12),
+                      tint.withValues(alpha: 0),
+                    ],
                   ),
                 ),
               ),
-              MihuuIconButton(
-                icon: balanceHidden ? LucideIcons.eyeOff : LucideIcons.eye,
-                tooltip: balanceHidden
-                    ? (isEn ? 'Show balance' : 'Tampilkan saldo')
-                    : (isEn ? 'Hide balance' : 'Sembunyikan saldo'),
-                size: 32,
-                iconSize: 16,
-                bordered: false,
-                backgroundColor:
-                    theme.colorScheme.onSurface.withValues(alpha: 0.05),
-                color: theme.colorScheme.onSurfaceVariant,
-                onPressed: onTogglePrivacy,
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          SafeCurrencyText(
-            balanceHidden
-                ? _maskedAmount
-                : CurrencyFormatter.format(totalBalance),
-            style: theme.textTheme.headlineMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.9,
-              color: totalBalance < 0 && !balanceHidden
-                  ? ds.expenseColor
-                  : theme.colorScheme.onSurface,
-              fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            isEn
-                ? (hiddenCount > 0
-                    ? '${summaries.length} wallets · $hiddenCount hidden excluded'
-                    : '${summaries.length} active wallets saved offline')
-                : (hiddenCount > 0
-                    ? '${summaries.length} dompet · $hiddenCount tersembunyi tidak dihitung'
-                    : '${summaries.length} dompet aktif tersimpan offline'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (hiddenCount > 0) ...[
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    LucideIcons.eyeOff,
-                    size: 12,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      isEn
-                          ? 'Hidden stash: ${balanceHidden ? _maskedAmount : CurrencyFormatter.format(hiddenBalance)}'
-                          : 'Saldo tersembunyi: ${balanceHidden ? _maskedAmount : CurrencyFormatter.format(hiddenBalance)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: tint.withValues(alpha: isDark ? 0.22 : 0.10),
+                        borderRadius: BorderRadius.circular(9),
                       ),
+                      child: Icon(
+                        LucideIcons.wallet,
+                        size: 14,
+                        color: tint,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        isEn ? 'Total Main Balance' : 'Total Saldo Utama',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.1,
+                        ),
+                      ),
+                    ),
+                    MihuuIconButton(
+                      icon: balanceHidden ? LucideIcons.eyeOff : LucideIcons.eye,
+                      tooltip: balanceHidden
+                          ? (isEn ? 'Show balance' : 'Tampilkan saldo')
+                          : (isEn ? 'Hide balance' : 'Sembunyikan saldo'),
+                      size: 34,
+                      iconSize: 16,
+                      bordered: true,
+                      backgroundColor:
+                          theme.colorScheme.surface.withValues(alpha: 0.7),
+                      color: theme.colorScheme.onSurfaceVariant,
+                      onPressed: onTogglePrivacy,
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                SafeCurrencyText(
+                  balanceHidden
+                      ? _maskedAmount
+                      : CurrencyFormatter.format(totalBalance),
+                  style: theme.textTheme.headlineMedium?.copyWith(
+                    fontSize: 32,
+                    height: 1.08,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -1.1,
+                    color: isNegative
+                        ? ds.expenseColor
+                        : theme.colorScheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.onSurface.withValues(
+                      alpha: isDark ? 0.08 : 0.045,
+                    ),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        LucideIcons.shieldCheck,
+                        size: 12,
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          isEn
+                              ? (hiddenCount > 0
+                                  ? '${summaries.length} wallets · $hiddenCount hidden excluded'
+                                  : '${summaries.length} active wallets saved offline')
+                              : (hiddenCount > 0
+                                  ? '${summaries.length} dompet · $hiddenCount tersembunyi tidak dihitung'
+                                  : '${summaries.length} dompet aktif tersimpan offline'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (hiddenCount > 0) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          LucideIcons.eyeOff,
+                          size: 12,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            isEn
+                                ? 'Hidden stash: ${balanceHidden ? _maskedAmount : CurrencyFormatter.format(hiddenBalance)}'
+                                : 'Saldo tersembunyi: ${balanceHidden ? _maskedAmount : CurrencyFormatter.format(hiddenBalance)}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-          if (showAllocationBar) ...[
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: SizedBox(
-                height: 6,
-                child: Row(
-                  children: [
-                    for (var i = 0; i < positiveVisible.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 2),
-                      Expanded(
-                        flex: positiveVisible[i].currentBalance,
-                        child: ColoredBox(
-                          color: Color(positiveVisible[i].card.colorHex),
-                        ),
+                if (showAllocationBar) ...[
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: SizedBox(
+                      height: 6,
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < positiveVisible.length; i++) ...[
+                            if (i > 0) const SizedBox(width: 2),
+                            Expanded(
+                              flex: positiveVisible[i].currentBalance,
+                              child: ColoredBox(
+                                color: Color(positiveVisible[i].card.colorHex),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              children: [
-                for (final item in legendItems)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: BoxDecoration(
-                          color: Color(item.card.colorHex),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        item.card.name,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                if (extraLegendCount > 0)
-                  Text(
-                    '+$extraLegendCount',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w600,
                     ),
                   ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 6,
+                    children: [
+                      for (final item in legendItems)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: Color(item.card.colorHex),
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              item.card.name,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      if (extraLegendCount > 0)
+                        Text(
+                          '+$extraLegendCount',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 18),
+                Container(
+                  height: 1,
+                  color: theme.colorScheme.onSurface.withValues(
+                    alpha: isDark ? 0.08 : 0.055,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: MihuuButton(
+                        label: 'Transfer',
+                        icon: LucideIcons.arrowLeftRight,
+                        variant: MihuuButtonVariant.primary,
+                        height: 44,
+                        onPressed: onTransfer,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: MihuuButton(
+                        label: isEn ? 'Reconcile' : 'Cek Selisih',
+                        icon: LucideIcons.scale,
+                        variant: MihuuButtonVariant.secondary,
+                        height: 44,
+                        onPressed: onReconcile,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
-          ],
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: MihuuButton(
-                  label: 'Transfer',
-                  icon: LucideIcons.arrowLeftRight,
-                  variant: MihuuButtonVariant.soft,
-                  height: 38,
-                  onPressed: onTransfer,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: MihuuButton(
-                  label: isEn ? 'Reconcile' : 'Cek Selisih',
-                  icon: LucideIcons.scale,
-                  variant: MihuuButtonVariant.soft,
-                  height: 38,
-                  onPressed: onReconcile,
-                ),
-              ),
-            ],
           ),
         ],
       ),
