@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/feedback_config.dart';
+import '../../../budget/presentation/providers/budget_providers.dart';
 import '../../../../core/services/notification_service.dart';
 import '../../../../core/services/sound_effects_service.dart';
 import '../../../../core/theme/app_theme_provider.dart';
@@ -973,6 +974,27 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
         await ref
             .read(soundEffectsServiceProvider)
             .playCoinCling(enabled: soundEnabled);
+      }
+      if (_type == TransactionKind.expense) {
+        final affectedCategories = <int>{
+          if (_selectedCategoryId != null && _selectedCategoryId! > 0)
+            _selectedCategoryId!,
+          for (final s in splits)
+            if (s.categoryId > 0) s.categoryId,
+        };
+        if (affectedCategories.isNotEmpty) {
+          try {
+            await ref
+                .read(budgetAlertServiceProvider)
+                .evaluateAndNotifyForExpense(
+                  occurredAt: _occurredAt,
+                  affectedCategoryIds: affectedCategories,
+                  isEn: isEn,
+                );
+          } on Exception catch (_) {
+            // Budget alerts must never block saving a transaction.
+          }
+        }
       }
       if (_type == TransactionKind.expense && _trackWarranty) {
         final expiry = _occurredAt.add(Duration(days: _trackDurationDays));

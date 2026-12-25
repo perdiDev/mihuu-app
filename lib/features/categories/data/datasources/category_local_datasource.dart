@@ -83,8 +83,8 @@ class CategoryLocalDataSource {
           ..where((s) => s.categoryId.equals(categoryId)))
         .get()
         .then((rows) => rows.length);
-    final budgetCount = await (_db.select(_db.budgets)
-          ..where((b) => b.categoryId.equals(categoryId)))
+    final budgetCount = await (_db.select(_db.budgetCategories)
+          ..where((bc) => bc.categoryId.equals(categoryId)))
         .get()
         .then((rows) => rows.length);
     final recurringCount = await (_db.select(_db.recurringTransactions)

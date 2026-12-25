@@ -379,39 +379,35 @@ class TransactionLocalDataSource {
         TransactionTemplatesCompanion(categoryId: Value(targetCategoryId)),
       );
 
-      // Handle unique (categoryId, year, month) constraint on Budgets.
-      final sourceBudgets = await (_db.select(_db.budgets)
-            ..where((b) => b.categoryId.equals(sourceCategoryId)))
+      // In v14, budgets are independent and linked via budget_categories.
+      // Replace sourceCategoryId with targetCategoryId per budget without
+      // duplicating rows, deleting budgets, or summing limits.
+      final sourceLinks = await (_db.select(_db.budgetCategories)
+            ..where((bc) => bc.categoryId.equals(sourceCategoryId)))
           .get();
-      for (final sb in sourceBudgets) {
-        final targetBudget = await (_db.select(_db.budgets)
+      for (final link in sourceLinks) {
+        final existingTarget = await (_db.select(_db.budgetCategories)
               ..where(
-                (b) =>
-                    b.categoryId.equals(targetCategoryId) &
-                    b.year.equals(sb.year) &
-                    b.month.equals(sb.month),
+                (bc) =>
+                    bc.budgetId.equals(link.budgetId) &
+                    bc.categoryId.equals(targetCategoryId),
               ))
             .getSingleOrNull();
-        if (targetBudget != null) {
-          await (_db.update(_db.budgets)
-                ..where((b) => b.id.equals(targetBudget.id)))
-              .write(
-            BudgetsCompanion(
-              limitAmount: Value(targetBudget.limitAmount + sb.limitAmount),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
-          await (_db.delete(_db.budgets)..where((b) => b.id.equals(sb.id)))
-              .go();
-        } else {
-          await (_db.update(_db.budgets)..where((b) => b.id.equals(sb.id)))
-              .write(
-            BudgetsCompanion(
-              categoryId: Value(targetCategoryId),
-              updatedAt: Value(DateTime.now().toUtc()),
-            ),
-          );
+        if (existingTarget == null) {
+          await _db.into(_db.budgetCategories).insert(
+                BudgetCategoriesCompanion.insert(
+                  budgetId: link.budgetId,
+                  categoryId: targetCategoryId,
+                ),
+              );
         }
+        await (_db.delete(_db.budgetCategories)
+              ..where(
+                (bc) =>
+                    bc.budgetId.equals(link.budgetId) &
+                    bc.categoryId.equals(sourceCategoryId),
+              ))
+            .go();
       }
 
       await (_db.delete(_db.categories)

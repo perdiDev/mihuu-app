@@ -150,7 +150,7 @@ class _DecisionHelperScreenState extends ConsumerState<DecisionHelperScreen>
             AppLanguage.en;
     final now = DateTime.now();
     final budgetAsync = ref.watch(
-      monthlyBudgetSummaryProvider(year: now.year, month: now.month),
+      analyticsBudgetSummaryProvider(year: now.year, month: now.month),
     );
     final dashAsync = ref.watch(currentMonthDashboardSummaryProvider);
 

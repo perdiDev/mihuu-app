@@ -93,20 +93,34 @@ void main() {
         occurredAt: DateTime(2026, 12, 10),
       );
 
-      await db.into(db.budgets).insert(
+      final b1 = await db.into(db.budgets).insert(
             BudgetsCompanion.insert(
-              categoryId: sourceId,
-              year: 2026,
-              month: 12,
+              title: 'Budget Kopi',
+              inputAmount: 100000,
+              year: const Value(2026),
+              month: const Value(12),
               limitAmount: 100000,
             ),
           );
-      await db.into(db.budgets).insert(
+      await db.into(db.budgetCategories).insert(
+            BudgetCategoriesCompanion.insert(
+              budgetId: b1,
+              categoryId: sourceId,
+            ),
+          );
+      final b2 = await db.into(db.budgets).insert(
             BudgetsCompanion.insert(
-              categoryId: targetId,
-              year: 2026,
-              month: 12,
+              title: 'Budget Minum',
+              inputAmount: 200000,
+              year: const Value(2026),
+              month: const Value(12),
               limitAmount: 200000,
+            ),
+          );
+      await db.into(db.budgetCategories).insert(
+            BudgetCategoriesCompanion.insert(
+              budgetId: b2,
+              categoryId: targetId,
             ),
           );
 
@@ -128,15 +142,24 @@ void main() {
       expect(txs.length, 1);
       expect(txs.first.title, 'Es Kopi Susu');
 
-      final mergedBudget = await (db.select(db.budgets)
-            ..where(
-              (b) =>
-                  b.categoryId.equals(targetId) &
-                  b.year.equals(2026) &
-                  b.month.equals(12),
-            ))
-          .getSingle();
-      expect(mergedBudget.limitAmount, 300000);
+      // D11: Both budgets stay independent, limits are NOT summed, and
+      // sourceId links are replaced with targetId without duplicates.
+      final allBudgets = await db.select(db.budgets).get();
+      expect(allBudgets.length, 2);
+      final b1After = allBudgets.firstWhere((b) => b.id == b1);
+      final b2After = allBudgets.firstWhere((b) => b.id == b2);
+      expect(b1After.limitAmount, 100000);
+      expect(b2After.limitAmount, 200000);
+
+      final b1Links = await (db.select(db.budgetCategories)
+            ..where((bc) => bc.budgetId.equals(b1)))
+          .get();
+      expect(b1Links.map((l) => l.categoryId).toList(), [targetId]);
+
+      final b2Links = await (db.select(db.budgetCategories)
+            ..where((bc) => bc.budgetId.equals(b2)))
+          .get();
+      expect(b2Links.map((l) => l.categoryId).toList(), [targetId]);
     });
   });
 }

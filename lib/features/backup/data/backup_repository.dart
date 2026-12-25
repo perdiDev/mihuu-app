@@ -38,6 +38,7 @@ class BackupRepository {
     final cards = await _db.select(_db.cards).get();
     final transactions = await _db.select(_db.transactions).get();
     final budgets = await _db.select(_db.budgets).get();
+    final budgetCategories = await _db.select(_db.budgetCategories).get();
     final goals = await _db.select(_db.savingsGoals).get();
     final recurring = await _db.select(_db.recurringTransactions).get();
     final templates = await _db.select(_db.transactionTemplates).get();
@@ -91,10 +92,29 @@ class BackupRepository {
       'budgets': budgets
           .map((b) => {
                 'id': b.id,
-                'categoryId': b.categoryId,
+                'title': b.title,
+                'note': b.note,
+                'iconKey': b.iconKey,
+                'colorHex': b.colorHex,
+                'periodKind': b.periodKind,
+                'inputAmount': b.inputAmount,
+                'customDays': b.customDays,
                 'year': b.year,
                 'month': b.month,
+                'startDate': b.startDate?.toUtc().toIso8601String(),
+                'endDate': b.endDate?.toUtc().toIso8601String(),
                 'limitAmount': b.limitAmount,
+                'isActive': b.isActive,
+                'alertEnabled': b.alertEnabled,
+                'alertThresholdPercent': b.alertThresholdPercent,
+                'createdAt': b.createdAt.toUtc().toIso8601String(),
+                'updatedAt': b.updatedAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'budgetCategories': budgetCategories
+          .map((bc) => {
+                'budgetId': bc.budgetId,
+                'categoryId': bc.categoryId,
               })
           .toList(),
       'savingsGoals': goals
@@ -273,11 +293,14 @@ class BackupRepository {
       );
     }
 
+    var skippedLegacyBudgets = false;
+
     await _db.transaction(() async {
       await _db.customStatement('PRAGMA foreign_keys = OFF');
       await _db.delete(_db.transactionTemplates).go();
       await _db.delete(_db.recurringTransactions).go();
       await _db.delete(_db.savingsGoals).go();
+      await _db.delete(_db.budgetCategories).go();
       await _db.delete(_db.budgets).go();
       await _db.delete(_db.transactions).go();
       await _db.delete(_db.cards).go();
@@ -342,16 +365,98 @@ class BackupRepository {
       }
 
       final budgets = (decoded['budgets'] as List<dynamic>? ?? []);
-      for (final item in budgets.cast<Map<String, dynamic>>()) {
-        await _db.into(_db.budgets).insert(
-              BudgetsCompanion.insert(
-                id: Value(item['id'] as int),
-                categoryId: item['categoryId'] as int,
-                year: item['year'] as int,
-                month: item['month'] as int,
-                limitAmount: item['limitAmount'] as int,
-              ),
-            );
+      final rawBudgetCategories = decoded['budgetCategories'];
+      final isLegacyBudgetFormat = budgets.isNotEmpty &&
+          ((budgets.first is Map<String, dynamic> &&
+                  !(budgets.first as Map<String, dynamic>)
+                      .containsKey('title')) ||
+              rawBudgetCategories is! List);
+
+      if (isLegacyBudgetFormat) {
+        skippedLegacyBudgets = true;
+      } else {
+        final now = DateTime.now();
+        for (final item in budgets.cast<Map<String, dynamic>>()) {
+          final periodKind = item['periodKind'] as String? ?? 'monthly';
+          final inputAmount = item['inputAmount'] as int;
+          final rawYear = item['year'] as int?;
+          final rawMonth = item['month'] as int?;
+          final isV14Row = !item.containsKey('isActive') &&
+              periodKind != 'range' &&
+              rawYear != null &&
+              rawMonth != null;
+
+          final DateTime? startDate;
+          final DateTime? endDate;
+          final int? year;
+          final int? month;
+          final int limitAmount;
+          if (isV14Row) {
+            startDate = DateTime(rawYear, rawMonth, 1).toUtc();
+            final isPastMonth = rawYear < now.year ||
+                (rawYear == now.year && rawMonth < now.month);
+            endDate = isPastMonth
+                ? DateTime(rawYear, rawMonth + 1, 1).toUtc()
+                : null;
+            year = null;
+            month = null;
+            limitAmount = inputAmount;
+          } else {
+            startDate = item['startDate'] != null
+                ? DateTime.parse(item['startDate'] as String)
+                : null;
+            endDate = item['endDate'] != null
+                ? DateTime.parse(item['endDate'] as String)
+                : null;
+            year = rawYear;
+            month = rawMonth;
+            limitAmount = item['limitAmount'] as int;
+          }
+
+          await _db.into(_db.budgets).insert(
+                BudgetsCompanion.insert(
+                  id: Value(item['id'] as int),
+                  title: item['title'] as String,
+                  note: Value(item['note'] as String?),
+                  iconKey: Value(item['iconKey'] as String? ?? 'wallet'),
+                  colorHex: Value(item['colorHex'] as int?),
+                  periodKind: Value(periodKind),
+                  inputAmount: inputAmount,
+                  customDays: Value(item['customDays'] as int?),
+                  year: Value(year),
+                  month: Value(month),
+                  startDate: Value(startDate),
+                  endDate: Value(endDate),
+                  limitAmount: limitAmount,
+                  isActive: Value(item['isActive'] as bool? ?? true),
+                  alertEnabled: Value(item['alertEnabled'] as bool? ?? true),
+                  alertThresholdPercent:
+                      Value(item['alertThresholdPercent'] as int? ?? 80),
+                  createdAt: Value(
+                    item['createdAt'] != null
+                        ? DateTime.parse(item['createdAt'] as String)
+                        : DateTime.now().toUtc(),
+                  ),
+                  updatedAt: Value(
+                    item['updatedAt'] != null
+                        ? DateTime.parse(item['updatedAt'] as String)
+                        : DateTime.now().toUtc(),
+                  ),
+                ),
+              );
+        }
+
+        if (rawBudgetCategories is List) {
+          for (final item
+              in rawBudgetCategories.cast<Map<String, dynamic>>()) {
+            await _db.into(_db.budgetCategories).insert(
+                  BudgetCategoriesCompanion.insert(
+                    budgetId: item['budgetId'] as int,
+                    categoryId: item['categoryId'] as int,
+                  ),
+                );
+          }
+        }
       }
 
       final goals = (decoded['savingsGoals'] as List<dynamic>? ?? []);
@@ -422,6 +527,14 @@ class BackupRepository {
 
       await _db.customStatement('PRAGMA foreign_keys = ON');
     });
+
+    if (skippedLegacyBudgets) {
+      return const BackupResult(
+        success: true,
+        message:
+            'Data berhasil dipulihkan! Data budget dari format backup lama dilewati.',
+      );
+    }
 
     return const BackupResult(
       success: true,

@@ -172,7 +172,7 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     );
 
     final budgetSummaryAsync = ref.watch(
-      monthlyBudgetSummaryProvider(
+      analyticsBudgetSummaryProvider(
         year: anchorMonth.year,
         month: anchorMonth.month,
       ),

@@ -14,6 +14,7 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../budget/presentation/providers/budget_providers.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
@@ -241,16 +242,27 @@ class _MultiReceiptStackScreenState
 
     setState(() => _saving = true);
     try {
+      final now = DateTime.now();
       await ref.read(transactionRepositoryProvider).saveTransaction(
             title: title,
             amount: amount,
             type: TransactionKind.expense,
             categoryId: categoryId,
             cardId: cardId,
-            occurredAt: DateTime.now(),
+            occurredAt: now,
             note: current.note.isEmpty ? null : current.note,
             imagePath: current.imagePath,
           );
+      try {
+        await ref
+            .read(budgetAlertServiceProvider)
+            .evaluateAndNotifyForExpense(
+              occurredAt: now,
+              affectedCategoryIds: {categoryId},
+            );
+      } on Exception catch (_) {
+        // Budget alerts must never block saving a transaction.
+      }
       if (!mounted) return;
       HapticFeedback.mediumImpact();
       setState(() {
