@@ -1,8 +1,9 @@
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../entities/budget_entity.dart';
+import 'budget_math.dart';
 
-/// Computes integer-safe monthly budget progress and overall utilization.
+/// Computes integer-safe budget progress per budget's native period window.
 class ComputeBudgetSummaryUseCase {
   const ComputeBudgetSummaryUseCase();
 
@@ -11,48 +12,154 @@ class ComputeBudgetSummaryUseCase {
     return (spent * 100 + limit ~/ 2) ~/ limit;
   }
 
-  BudgetSummary call({
-    required List<BudgetEntity> budgets,
+  BudgetProgressItem evaluateSingleBudget({
+    required BudgetEntity budget,
     required List<TransactionEntity> transactions,
+    required DateTime referenceDate,
+    int periodOffset = 0,
+    DateTime? now,
   }) {
-    final spentByCategory = <int, int>{};
-    for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
-      spentByCategory[tx.categoryId] =
-          (spentByCategory[tx.categoryId] ?? 0) + tx.amount;
+    final effectiveNow = now ?? referenceDate;
+    final status = evaluateBudgetStatus(budget, effectiveNow);
+    final window = resolveBudgetWindow(
+      budget,
+      referenceDate: referenceDate,
+      periodOffset: periodOffset,
+    );
+    final catIds = budget.categoryIds;
+
+    var spent = 0;
+    if (!window.isEmpty) {
+      for (final tx in transactions) {
+        if (!isTransactionInWindow(
+          tx,
+          window.effectiveStart,
+          window.effectiveEnd,
+        )) {
+          continue;
+        }
+        spent += computeTransactionExpensePortion(tx, catIds);
+      }
     }
 
-    var totalLimit = 0;
-    var totalSpent = 0;
-    var overBudgetCount = 0;
+    final remaining = budget.limitAmount - spent;
+    final percent = computePercent(spent: spent, limit: budget.limitAmount);
+    final isOver = spent > budget.limitAmount;
+
+    return BudgetProgressItem(
+      budget: budget,
+      window: window,
+      status: status,
+      spentAmount: spent,
+      remainingAmount: remaining,
+      usagePercent: percent,
+      isOverBudget: isOver,
+    );
+  }
+
+  List<BudgetProgressItem> evaluateBudgets({
+    required List<BudgetEntity> budgets,
+    required List<TransactionEntity> transactions,
+    required DateTime now,
+  }) {
+    if (budgets.isEmpty) return const [];
     final items = <BudgetProgressItem>[];
-
     for (final budget in budgets) {
-      final spent = spentByCategory[budget.categoryId] ?? 0;
-      final remaining = budget.limitAmount - spent;
-      final percent = computePercent(spent: spent, limit: budget.limitAmount);
-      final isOver = spent > budget.limitAmount;
-
-      totalLimit += budget.limitAmount;
-      totalSpent += spent;
-      if (isOver) overBudgetCount++;
-
+      final refDate = resolveReferenceDateForBudget(budget, now);
       items.add(
-        BudgetProgressItem(
+        evaluateSingleBudget(
           budget: budget,
-          spentAmount: spent,
-          remainingAmount: remaining,
-          usagePercent: percent,
-          isOverBudget: isOver,
+          transactions: transactions,
+          referenceDate: refDate,
+          now: now,
         ),
       );
     }
+    return items;
+  }
 
-    items.sort((a, b) {
-      final percentCompare = b.usagePercent.compareTo(a.usagePercent);
-      if (percentCompare != 0) return percentCompare;
-      return a.budget.category.name.compareTo(b.budget.category.name);
-    });
+  /// Computes analytics summary for a specific calendar month:
+  /// - `totalLimit` / `totalSpent` / `totalRemaining` / `overallPercent`:
+  ///   ONLY active monthly budgets overlapping that month.
+  /// - `overBudgetCount`: ALL currently active budgets (any period kind)
+  ///   that are over limit in their active window at [now].
+  BudgetSummary computeMonthlyAnalyticsSummary({
+    required List<BudgetEntity> budgets,
+    required List<TransactionEntity> transactions,
+    required int year,
+    required int month,
+    required DateTime now,
+  }) {
+    if (budgets.isEmpty) {
+      return const BudgetSummary(
+        totalLimit: 0,
+        totalSpent: 0,
+        totalRemaining: 0,
+        overallPercent: 0,
+        overBudgetCount: 0,
+        items: [],
+      );
+    }
+
+    final evaluatedAll = evaluateBudgets(
+      budgets: budgets,
+      transactions: transactions,
+      now: now,
+    );
+    final overBudgetCount = evaluatedAll
+        .where(
+          (item) =>
+              item.status == BudgetLifecycleStatus.active && item.isOverBudget,
+        )
+        .length;
+
+    final monthStart = DateTime(year, month, 1);
+    final monthEnd = DateTime(year, month + 1, 1);
+    final monthlyItems = <BudgetProgressItem>[];
+    final windows = <({Set<int> categoryIds, DateTime start, DateTime end})>[];
+    var totalLimit = 0;
+
+    for (final budget in budgets) {
+      if (!budget.isActive || budget.periodKind != BudgetPeriodKind.monthly) {
+        continue;
+      }
+      final window = resolveBudgetWindow(budget, referenceDate: monthStart);
+      if (window.isEmpty) continue;
+      if (!window.effectiveStart.isBefore(monthEnd) ||
+          !window.effectiveEnd.isAfter(monthStart)) {
+        continue;
+      }
+
+      final item = evaluateSingleBudget(
+        budget: budget,
+        transactions: transactions,
+        referenceDate: monthStart,
+        now: now,
+      );
+      monthlyItems.add(item);
+      totalLimit += budget.limitAmount;
+      windows.add((
+        categoryIds: budget.categoryIds,
+        start: window.effectiveStart,
+        end: window.effectiveEnd,
+      ));
+    }
+
+    var totalSpent = 0;
+    for (final tx in transactions) {
+      if (tx.type != TransactionKind.expense) continue;
+      if (tx.splits.isNotEmpty) {
+        for (final split in tx.splits) {
+          if (_isCoveredByAny(tx, split.categoryId, windows)) {
+            totalSpent += split.amount;
+          }
+        }
+      } else {
+        if (_isCoveredByAny(tx, tx.categoryId, windows)) {
+          totalSpent += tx.amount;
+        }
+      }
+    }
 
     return BudgetSummary(
       totalLimit: totalLimit,
@@ -60,7 +167,21 @@ class ComputeBudgetSummaryUseCase {
       totalRemaining: totalLimit - totalSpent,
       overallPercent: computePercent(spent: totalSpent, limit: totalLimit),
       overBudgetCount: overBudgetCount,
-      items: items,
+      items: monthlyItems,
     );
+  }
+
+  bool _isCoveredByAny(
+    TransactionEntity tx,
+    int categoryId,
+    List<({Set<int> categoryIds, DateTime start, DateTime end})> windows,
+  ) {
+    for (final w in windows) {
+      if (w.categoryIds.contains(categoryId) &&
+          isTransactionInWindow(tx, w.start, w.end)) {
+        return true;
+      }
+    }
+    return false;
   }
 }
