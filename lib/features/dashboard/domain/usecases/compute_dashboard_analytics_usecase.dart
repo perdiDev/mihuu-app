@@ -21,10 +21,26 @@ class ComputeDashboardAnalyticsUseCase {
     final categoryCounts = <int, int>{};
     final categoryMeta = <int, (String, String?, int?)>{};
 
+    final incomeCategoryTotals = <int, int>{};
+    final incomeCategoryCounts = <int, int>{};
+    final incomeCategoryMeta = <int, (String, String?, int?)>{};
+
     for (final tx in transactions) {
       if (tx.type == TransactionKind.income) {
         totalIncome += tx.amount;
         incomeCount++;
+        incomeCategoryMeta.putIfAbsent(
+          tx.categoryId,
+          () => (
+            tx.categoryName ?? 'Lainnya',
+            tx.categoryIconKey,
+            tx.categoryColorHex,
+          ),
+        );
+        incomeCategoryTotals[tx.categoryId] =
+            (incomeCategoryTotals[tx.categoryId] ?? 0) + tx.amount;
+        incomeCategoryCounts[tx.categoryId] =
+            (incomeCategoryCounts[tx.categoryId] ?? 0) + 1;
       } else {
         totalExpense += tx.amount;
         expenseCount++;
@@ -80,6 +96,26 @@ class ComputeDashboardAnalyticsUseCase {
         return a.categoryName.compareTo(b.categoryName);
       });
 
+    final incomeBreakdown = <CategoryExpenseBreakdown>[
+      for (final entry in incomeCategoryTotals.entries)
+        CategoryExpenseBreakdown(
+          categoryId: entry.key,
+          categoryName: incomeCategoryMeta[entry.key]!.$1,
+          categoryIconKey: incomeCategoryMeta[entry.key]!.$2,
+          categoryColorHex: incomeCategoryMeta[entry.key]!.$3,
+          totalAmount: entry.value,
+          transactionCount: incomeCategoryCounts[entry.key]!,
+          sharePercent: computeSharePercent(
+            amount: entry.value,
+            total: totalIncome,
+          ),
+        ),
+    ]..sort((a, b) {
+        final amountCompare = b.totalAmount.compareTo(a.totalAmount);
+        if (amountCompare != 0) return amountCompare;
+        return a.categoryName.compareTo(b.categoryName);
+      });
+
     return DashboardAnalytics(
       totalIncome: totalIncome,
       totalExpense: totalExpense,
@@ -87,6 +123,7 @@ class ComputeDashboardAnalyticsUseCase {
       incomeCount: incomeCount,
       expenseCount: expenseCount,
       expenseBreakdown: breakdown,
+      incomeBreakdown: incomeBreakdown,
     );
   }
 }

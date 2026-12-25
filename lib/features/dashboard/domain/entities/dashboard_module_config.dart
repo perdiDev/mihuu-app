@@ -144,17 +144,17 @@ abstract final class DashboardModules {
   ];
 
   static const List<String> defaultCardOrder = [
-    cardQuickInbox,
-    cardStreakBar,
     cardBalance,
+    cardPinnedActions,
+    cardQuickInbox,
+    cardTemplates,
+    cardRecentTx,
     cardLowBalance,
     cardPostPurchase,
     cardRunway,
+    cardStreakBar,
     cardDailyQuest,
-    cardPinnedActions,
-    cardTemplates,
     cardCardsStrip,
-    cardRecentTx,
   ];
 
   static const List<QuickActionMeta> allQuickActions = [

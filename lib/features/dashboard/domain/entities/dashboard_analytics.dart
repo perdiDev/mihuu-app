@@ -26,6 +26,7 @@ class DashboardAnalytics {
     required this.incomeCount,
     required this.expenseCount,
     required this.expenseBreakdown,
+    this.incomeBreakdown = const [],
   });
 
   final int totalIncome;
@@ -34,9 +35,13 @@ class DashboardAnalytics {
   final int incomeCount;
   final int expenseCount;
   final List<CategoryExpenseBreakdown> expenseBreakdown;
+  final List<CategoryExpenseBreakdown> incomeBreakdown;
 
   int get totalCount => incomeCount + expenseCount;
 
   CategoryExpenseBreakdown? get topExpenseCategory =>
       expenseBreakdown.isEmpty ? null : expenseBreakdown.first;
+
+  CategoryExpenseBreakdown? get topIncomeCategory =>
+      incomeBreakdown.isEmpty ? null : incomeBreakdown.first;
 }
