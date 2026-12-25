@@ -113,9 +113,9 @@ const List<SettingsSearchEntry> kSettingsSearchIndex = [
     keywords: ['tema', 'warna', 'font', 'dark', 'gelap', 'pastel', 'theme'],
   ),
   SettingsSearchEntry(
-    title: 'Ikon Aplikasi (Dynamic Icon)',
+    title: 'Ikon Aplikasi',
     category: 'Tampilan & Tata Letak',
-    titleEn: 'App Icon (Dynamic Icon)',
+    titleEn: 'App Icon',
     categoryEn: 'Appearance & Layout',
     route: '/pengaturan/ikon',
     icon: LucideIcons.cat,

@@ -54,6 +54,20 @@ class AppIconScreen extends ConsumerWidget {
                       option: option,
                       isSelected: isSelected,
                       onTap: () async {
+                        if (isSelected) return;
+                        final confirmed = await showMihuuConfirmDialog(
+                          context,
+                          title: isEn
+                              ? 'Change App Icon?'
+                              : 'Ganti Ikon Aplikasi?',
+                          message: isEn
+                              ? 'To apply the "${option.label}" icon, the app needs to be closed and reopened so the launcher updates your home screen. Continue?'
+                              : 'Untuk menerapkan ikon "${option.label}", aplikasi perlu ditutup dan dibuka kembali agar launcher memperbarui layar utama. Lanjutkan?',
+                          cancelLabel: isEn ? 'Cancel' : 'Batal',
+                          confirmLabel: isEn ? 'Change Icon' : 'Ganti Ikon',
+                          destructive: false,
+                        );
+                        if (!confirmed || !context.mounted) return;
                         await ref
                             .read(userProfileProvider.notifier)
                             .setAppIconKey(option.key);
@@ -65,8 +79,8 @@ class AppIconScreen extends ConsumerWidget {
                             context,
                             ok
                                 ? (isEn
-                                    ? 'Icon "${option.label}" is active! Check your home screen.'
-                                    : 'Ikon "${option.label}" aktif! Cek layar utama HP ya.')
+                                    ? 'Icon "${option.label}" is active! Reopen the app if needed.'
+                                    : 'Ikon "${option.label}" aktif! Tutup lalu buka ulang aplikasi ya.')
                                 : (isEn
                                     ? 'Icon style "${option.label}" saved (active on Android devices).'
                                     : 'Gaya ikon "${option.label}" disimpan (aktif di perangkat Android).'),

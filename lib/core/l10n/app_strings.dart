@@ -222,8 +222,7 @@ class AppStrings {
         ? '$name (Kustom) • Font $font'
         : '$name • Font $font';
   }
-  String get appIconTitle =>
-      _en ? 'App Icon (Dynamic Icon)' : 'Ikon Aplikasi (Dynamic Icon)';
+  String get appIconTitle => _en ? 'App Icon' : 'Ikon Aplikasi';
   String get appIconSubtitle => _en
       ? 'Choose Mihuu cat face on your home screen'
       : 'Pilih wajah kucing Mihuu di layar utama HP';
