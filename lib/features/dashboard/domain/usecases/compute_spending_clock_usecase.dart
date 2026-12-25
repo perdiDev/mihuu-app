@@ -13,7 +13,7 @@ class ComputeSpendingClockUseCase {
     var totalCount = 0;
 
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
       final hour = tx.occurredAt.toLocal().hour;
       hourlyAmounts[hour] += tx.amount;
       hourlyCounts[hour] += 1;

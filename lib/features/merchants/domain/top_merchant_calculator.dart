@@ -29,7 +29,7 @@ class TopMerchantCalculator {
     final buckets = <String, _MerchantBucket>{};
 
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
       final cleaned = tx.title.trim();
       if (cleaned.isEmpty) continue;
       final key = TextSimilarity.normalizeMerchantText(cleaned);

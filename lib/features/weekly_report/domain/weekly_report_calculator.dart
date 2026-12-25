@@ -113,6 +113,7 @@ class WeeklyReportCalculator {
       final inPreviousWeek = !localDate.isBefore(prevStartDay) &&
           localDate.isBefore(startDay);
 
+      if (tx.isTransfer) continue;
       if (inCurrentWeek) {
         txCount++;
         if (tx.type == TransactionKind.income) {

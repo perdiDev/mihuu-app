@@ -121,8 +121,6 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   bool _amountErrorHighlighted = false;
 
   static const _kFormDraftKey = 'mihuu_transaction_form_draft_v1';
-  static final _dateFormat = DateFormat('d MMM yyyy', 'id_ID');
-  static final _timeFormat = DateFormat('HH:mm', 'id_ID');
   bool _draftRestored = false;
   bool _suggestedCardApplied = false;
 
@@ -931,6 +929,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       }
     }
 
+    if (!mounted) return;
     setState(() {
       _errorMessage = null;
       _isSaving = true;

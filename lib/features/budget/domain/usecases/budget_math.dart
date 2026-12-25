@@ -143,7 +143,7 @@ int computeTransactionExpensePortion(
   TransactionEntity tx,
   Set<int> categoryIds,
 ) {
-  if (tx.type != TransactionKind.expense) return 0;
+  if (tx.isTransfer || tx.type != TransactionKind.expense) return 0;
   if (tx.splits.isNotEmpty) {
     var sum = 0;
     for (final split in tx.splits) {

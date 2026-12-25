@@ -89,7 +89,9 @@ class TransactionListTile extends ConsumerWidget {
                 ),
               ),
               child: Icon(
-                categoryIconFromKey(transaction.categoryIconKey),
+                transaction.isTransfer
+                    ? LucideIcons.arrowLeftRight
+                    : categoryIconFromKey(transaction.categoryIconKey),
                 color: theme.colorScheme.onSurface,
                 size: compact ? 15 : 17,
               ),

@@ -55,6 +55,7 @@ CalendarHeatmapMonth buildCalendarHeatmap({
   final dailyIncome = <int, int>{};
 
   for (final tx in transactions) {
+    if (tx.isTransfer) continue;
     if (tx.occurredAt.year != year || tx.occurredAt.month != month) continue;
     final day = tx.occurredAt.day;
     if (tx.type == TransactionKind.expense) {

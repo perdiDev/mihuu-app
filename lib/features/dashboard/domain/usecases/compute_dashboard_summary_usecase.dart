@@ -12,6 +12,7 @@ class ComputeDashboardSummaryUseCase {
     var totalExpense = 0;
 
     for (final transaction in transactions) {
+      if (transaction.isTransfer) continue;
       if (transaction.type == TransactionKind.income) {
         totalIncome += transaction.amount;
       } else {

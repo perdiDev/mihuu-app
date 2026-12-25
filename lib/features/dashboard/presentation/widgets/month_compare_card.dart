@@ -270,7 +270,7 @@ class _MonthPillButton extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  LucideIcons.chevronDown,
+                  LucideIcons.calendar,
                   size: 13,
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

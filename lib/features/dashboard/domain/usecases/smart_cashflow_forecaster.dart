@@ -228,7 +228,7 @@ class SmartCashflowForecaster {
     final activeWeekdayDays = <DateTime>{};
     final activeWeekendDays = <DateTime>{};
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
       final local = tx.occurredAt.toLocal();
       final day = DateTime(local.year, local.month, local.day);
       if (day.isBefore(start) || day.isAfter(end)) continue;

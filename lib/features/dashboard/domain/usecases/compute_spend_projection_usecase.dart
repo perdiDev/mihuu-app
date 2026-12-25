@@ -93,6 +93,7 @@ class ComputeSpendProjectionUseCase {
     var currentExpense = 0;
     var currentIncome = 0;
     for (final tx in transactions) {
+      if (tx.isTransfer) continue;
       if (tx.type == TransactionKind.expense) {
         currentExpense += tx.amount;
       } else {

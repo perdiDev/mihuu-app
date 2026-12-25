@@ -63,6 +63,7 @@ class ComputeMonthComparison {
     final catNames = <int, String>{};
 
     for (final tx in baseTransactions) {
+      if (tx.isTransfer) continue;
       if (tx.type == TransactionKind.income) {
         baseIncome += tx.amount;
       } else {
@@ -76,6 +77,7 @@ class ComputeMonthComparison {
     }
 
     for (final tx in compareTransactions) {
+      if (tx.isTransfer) continue;
       if (tx.type == TransactionKind.income) {
         compareIncome += tx.amount;
       } else {

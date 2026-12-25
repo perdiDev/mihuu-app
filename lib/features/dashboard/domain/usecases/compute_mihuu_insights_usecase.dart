@@ -70,7 +70,7 @@ class ComputeMihuuInsightsUseCase {
     final ratingCounts = <String, int>{};
 
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
       totalExpenseCount++;
       totalExpenseAmount += tx.amount;
 
@@ -104,7 +104,7 @@ class ComputeMihuuInsightsUseCase {
     var taggedTotal = 0;
 
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
       final rawTag = tx.tag?.trim();
       if (rawTag == null || rawTag.isEmpty) continue;
 
@@ -142,6 +142,7 @@ class ComputeMihuuInsightsUseCase {
     var totalExpenseAll = 0;
 
     for (final tx in transactions) {
+      if (tx.isTransfer) continue;
       final cid = tx.cardId;
       names.putIfAbsent(cid, () => tx.cardName ?? 'Kartu #$cid');
       colors.putIfAbsent(cid, () => tx.cardColorHex);

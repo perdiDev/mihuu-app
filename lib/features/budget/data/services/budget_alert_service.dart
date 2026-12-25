@@ -10,17 +10,12 @@ import '../../domain/usecases/compute_budget_summary_usecase.dart';
 
 class BudgetAlertService {
   const BudgetAlertService({
-    required BudgetRepository budgetRepository,
-    required TransactionRepository transactionRepository,
-    required NotificationService notificationService,
-    required SharedPreferences prefs,
-    ComputeBudgetSummaryUseCase computeSummary =
-        const ComputeBudgetSummaryUseCase(),
-  })  : _budgetRepository = budgetRepository,
-        _transactionRepository = transactionRepository,
-        _notificationService = notificationService,
-        _prefs = prefs,
-        _computeSummary = computeSummary;
+    required this._budgetRepository,
+    required this._transactionRepository,
+    required this._notificationService,
+    required this._prefs,
+    this._computeSummary = const ComputeBudgetSummaryUseCase(),
+  });
 
   final BudgetRepository _budgetRepository;
   final TransactionRepository _transactionRepository;

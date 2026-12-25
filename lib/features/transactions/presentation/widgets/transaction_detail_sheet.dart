@@ -98,7 +98,9 @@ class TransactionDetailSheet extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: Icon(
-                            categoryIconFromKey(tx.categoryIconKey),
+                            tx.isTransfer
+                                ? LucideIcons.arrowLeftRight
+                                : categoryIconFromKey(tx.categoryIconKey),
                             color: categoryColor,
                             size: 24,
                           ),
@@ -125,7 +127,11 @@ class TransactionDetailSheet extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  isIncome ? s.filterIncome : s.filterExpense,
+                                  tx.isTransfer
+                                      ? s.transferBadgeLabel
+                                      : (isIncome
+                                          ? s.filterIncome
+                                          : s.filterExpense),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: accentColor,
                                     fontWeight: FontWeight.w700,
@@ -199,8 +205,36 @@ class TransactionDetailSheet extends ConsumerWidget {
                           _DetailRow(
                             icon: LucideIcons.calendar,
                             label: s.txDetailDate,
-                            value: dateTimeFormat.format(tx.occurredAt),
+                            value: dateTimeFormat.format(tx.occurredAt.toLocal()),
                           ),
+                          if (tx.isTransfer) ...[
+                            _DetailDivider(color: ds.cardBorder),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 10,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    LucideIcons.arrowLeftRight,
+                                    size: 15,
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      s.transferLinkedSyncNote,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                           if (tx.tag != null && tx.tag!.trim().isNotEmpty) ...[
                             _DetailDivider(color: ds.cardBorder),
                             _DetailRow(

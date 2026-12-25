@@ -44,6 +44,7 @@ MonthlyWrappedData buildMonthlyWrapped({
   final expenseDays = <String>{};
 
   for (final tx in transactions) {
+    if (tx.isTransfer) continue;
     if (tx.type == TransactionKind.income) {
       totalIncome += tx.amount;
     } else {
