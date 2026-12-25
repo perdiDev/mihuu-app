@@ -17,6 +17,8 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/entities/transaction_entity.dart';
+import '../../../transactions/domain/usecases/smart_transaction_classifier.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../domain/entities/parsed_receipt.dart';
 import '../providers/receipt_scanner_providers.dart';
@@ -83,6 +85,32 @@ class _MultiReceiptStackScreenState
     final head = _queue.first;
     _titleCtrl.text = head.title;
     _amountCtrl.text = head.amount > 0 ? head.amount.toString() : '';
+
+    final categories =
+        ref.read(categoriesByTypeProvider(TransactionKind.expense)).value ??
+            const <CategoryEntity>[];
+    if (categories.isNotEmpty && head.title.trim().length >= 2) {
+      final now = DateTime.now();
+      final history = ref
+              .read(
+                transactionsInRangeProvider(
+                  start: now.subtract(const Duration(days: 90)),
+                  end: now.add(const Duration(days: 1)),
+                ),
+              )
+              .value ??
+          const <TransactionEntity>[];
+      final suggestion = SmartTransactionClassifier.suggest(
+        title: head.title,
+        type: TransactionKind.expense,
+        categories: categories,
+        history: history,
+        now: now,
+      );
+      if (suggestion != null && suggestion.confidence >= 60) {
+        _selectedCategoryId = suggestion.categoryId;
+      }
+    }
   }
 
   Future<void> _pickReceipts() async {
