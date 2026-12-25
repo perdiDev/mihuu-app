@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -32,6 +33,7 @@ import '../../domain/entities/transaction_split_entity.dart';
 import '../../domain/repositories/transaction_repository.dart';
 import '../../domain/usecases/amount_expression_evaluator.dart';
 import '../../domain/usecases/smart_category_helper.dart';
+import '../../domain/usecases/smart_transaction_classifier.dart';
 import '../../domain/usecases/tag_parser.dart';
 import '../providers/transaction_providers.dart';
 import 'amount_calculator_keypad.dart';
@@ -89,6 +91,8 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
 class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   final _titleController = TextEditingController();
   final _tagController = TextEditingController();
+  Timer? _suggestionDebounce;
+  String _debouncedTitle = '';
   final _noteController = TextEditingController();
 
   final _titleFocusNode = FocusNode();
@@ -189,6 +193,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _tagFocusNode.addListener(_onTextFieldFocusChanged);
     _noteFocusNode.addListener(_onTextFieldFocusChanged);
     _titleController.addListener(_saveDraftIfNeeded);
+    _titleController.addListener(_onTitleChangedForSuggestion);
     _tagController.addListener(_saveDraftIfNeeded);
     _noteController.addListener(_saveDraftIfNeeded);
 
@@ -232,6 +237,150 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     }
   }
 
+  void _onTitleChangedForSuggestion() {
+    if (widget.existing != null) return;
+    _suggestionDebounce?.cancel();
+    _suggestionDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      final next = _titleController.text;
+      if (next != _debouncedTitle) {
+        setState(() => _debouncedTitle = next);
+      }
+    });
+  }
+
+  Widget _buildSmartSuggestionBar({
+    required AsyncValue<List<CategoryEntity>> categoriesAsync,
+    required AsyncValue<List<TransactionEntity>> historyAsync,
+  }) {
+    final categories = categoriesAsync.asData?.value;
+    final history = historyAsync.asData?.value ?? const <TransactionEntity>[];
+    if (categories == null || categories.isEmpty) return const SizedBox.shrink();
+
+    final suggestion = SmartTransactionClassifier.suggest(
+      title: _debouncedTitle,
+      type: _type,
+      categories: categories,
+      history: history,
+      now: _occurredAt,
+    );
+    if (suggestion == null || suggestion.confidence < 60) {
+      return const SizedBox.shrink();
+    }
+
+    final chips = <Widget>[];
+    final suggestedCat = categories
+        .where((c) => c.id == suggestion.categoryId)
+        .firstOrNull;
+    if (suggestedCat != null && _selectedCategoryId != suggestedCat.id) {
+      chips.add(
+        MihuuChip(
+          label: suggestedCat.name,
+          icon: LucideIcons.sparkles,
+          selected: false,
+          onTap: () => setState(() => _selectedCategoryId = suggestedCat.id),
+        ),
+      );
+    }
+
+    final currentTag = _tagController.text.trim().toLowerCase();
+    for (final tag in suggestion.suggestedTags) {
+      if (currentTag.contains(tag.toLowerCase())) continue;
+      chips.add(
+        MihuuChip(
+          label: '#$tag',
+          selected: false,
+          onTap: () {
+            final existing = _tagController.text.trim();
+            _tagController.text = existing.isEmpty ? tag : '$existing, $tag';
+            setState(() {});
+          },
+        ),
+      );
+    }
+
+    final canonical = suggestion.canonicalMerchantName;
+    if (canonical != null && canonical.isNotEmpty) {
+      chips.add(
+        MihuuChip(
+          label: canonical,
+          icon: LucideIcons.wandSparkles,
+          selected: false,
+          onTap: () {
+            _titleController.text = canonical;
+            _titleController.selection = TextSelection.collapsed(
+              offset: canonical.length,
+            );
+            setState(() => _debouncedTitle = canonical);
+          },
+        ),
+      );
+    }
+
+    if (chips.isEmpty) return const SizedBox.shrink();
+
+    final colorScheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  LucideIcons.sparkles,
+                  size: 13,
+                  color: colorScheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Saran cerdas',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colorScheme.primary,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    suggestion.reason,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (var i = 0; i < chips.length; i++) ...[
+                    if (i > 0) const SizedBox(width: 8),
+                    chips[i],
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _titleFocusNode
@@ -243,7 +392,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _noteFocusNode
       ..removeListener(_onTextFieldFocusChanged)
       ..dispose();
+    _suggestionDebounce?.cancel();
     _titleController.removeListener(_saveDraftIfNeeded);
+    _titleController.removeListener(_onTitleChangedForSuggestion);
     _tagController.removeListener(_saveDraftIfNeeded);
     _noteController.removeListener(_saveDraftIfNeeded);
     _titleController.dispose();
@@ -1349,6 +1500,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                           textCapitalization: TextCapitalization.sentences,
                           textInputAction: TextInputAction.next,
                         ),
+                        if (widget.existing == null &&
+                            _debouncedTitle.trim().length >= 2)
+                          _buildSmartSuggestionBar(
+                            categoriesAsync: categoriesAsync,
+                            historyAsync: recent30DaysAsync,
+                          ),
                         const SizedBox(height: 16),
                         _RelativeDateChips(
                           selectedDate: _occurredAt,
