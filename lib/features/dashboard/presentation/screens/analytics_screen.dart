@@ -401,6 +401,8 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
                                   openHistory(type: TransactionKind.expense),
                               analytics: analytics,
                               transactions: filteredTxs,
+                              anchorMonth: anchorMonth,
+                              selectedCardId: selectedCardId,
                               periodStart: periodStart,
                               periodEndInclusive: periodEndInclusive,
                               hideAmount: hideAmount,

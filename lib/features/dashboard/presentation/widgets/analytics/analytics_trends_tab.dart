@@ -5,6 +5,7 @@ import '../../../domain/usecases/compute_spend_projection_usecase.dart';
 import '../../../domain/usecases/generate_dashboard_insights_usecase.dart';
 import '../calendar_heatmap_card.dart';
 import '../daily_trend_scrub_chart.dart';
+import '../day_of_week_bar_chart_card.dart';
 import '../month_compare_card.dart';
 import '../spend_projection_card.dart';
 import '../weekday_weekend_card.dart';
@@ -74,6 +75,11 @@ class AnalyticsTrendsTab extends StatelessWidget {
           ),
           initialBaseMonth: anchorMonth,
           cardId: selectedCardId,
+          hideAmount: hideAmount,
+        ),
+        const SizedBox(height: 16),
+        DayOfWeekBarChartCard(
+          transactions: transactions,
           hideAmount: hideAmount,
         ),
         const SizedBox(height: 16),

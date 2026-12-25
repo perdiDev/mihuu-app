@@ -112,14 +112,32 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
         : activeBreakdown
             .where((e) => e.categoryId == _selectedCategoryId)
             .firstOrNull;
+    final isIncome = _activeKind == TransactionKind.income;
+    final activeColor = isIncome ? ds.incomeColor : ds.expenseColor;
+    final activeArrowIcon =
+        isIncome ? LucideIcons.arrowDownLeft : LucideIcons.arrowUpRight;
+    final hiddenSigned = isIncome ? '+ ••••' : '- ••••';
+
+    int amountForCategory(TransactionEntity tx, int categoryId) {
+      if (!isIncome && tx.splits.isNotEmpty) {
+        return tx.splits
+            .where((sp) => sp.categoryId == categoryId)
+            .fold<int>(0, (sum, sp) => sum + sp.amount);
+      }
+      return tx.amount;
+    }
+
     final filteredTx = selectedItem == null
         ? const <TransactionEntity>[]
         : widget.transactions
-            .where(
-              (tx) =>
-                  tx.type == _activeKind &&
-                  tx.categoryId == selectedItem.categoryId,
-            )
+            .where((tx) {
+              if (tx.type != _activeKind) return false;
+              if (!isIncome && tx.splits.isNotEmpty) {
+                return tx.splits
+                    .any((sp) => sp.categoryId == selectedItem.categoryId);
+              }
+              return tx.categoryId == selectedItem.categoryId;
+            })
             .toList(growable: false);
     final totalAmount =
         activeBreakdown.fold<int>(0, (sum, e) => sum + e.totalAmount);
@@ -259,6 +277,7 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
             for (var i = 0; i < activeBreakdown.length; i++) ...[
               _BreakdownRow(
                 item: activeBreakdown[i],
+                isIncome: isIncome,
                 selected: activeBreakdown[i].categoryId == _selectedCategoryId,
                 dimmed: _selectedCategoryId != null &&
                     activeBreakdown[i].categoryId != _selectedCategoryId,
@@ -308,13 +327,13 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
                       ),
                       Text(
                         widget.hideAmount
-                            ? '- ••••'
+                            ? hiddenSigned
                             : CurrencyFormatter.formatSigned(
                                 selectedItem.totalAmount,
-                                isIncome: false,
+                                isIncome: isIncome,
                               ),
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: ds.expenseColor,
+                          color: activeColor,
                           fontWeight: FontWeight.w800,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
@@ -358,20 +377,23 @@ class _CategoryBreakdownCardState extends ConsumerState<CategoryBreakdownCard> {
                             ),
                             const SizedBox(width: 8),
                             Icon(
-                              LucideIcons.arrowUpRight,
+                              activeArrowIcon,
                               size: 12,
-                              color: ds.expenseColor,
+                              color: activeColor,
                             ),
                             const SizedBox(width: 2),
                             Text(
                               widget.hideAmount
-                                  ? '- ••••'
+                                  ? hiddenSigned
                                   : CurrencyFormatter.formatSigned(
-                                      filteredTx[i].amount,
-                                      isIncome: false,
+                                      amountForCategory(
+                                        filteredTx[i],
+                                        selectedItem.categoryId,
+                                      ),
+                                      isIncome: isIncome,
                                     ),
                               style: theme.textTheme.labelMedium?.copyWith(
-                                color: ds.expenseColor,
+                                color: activeColor,
                                 fontWeight: FontWeight.w700,
                                 fontFeatures: const [
                                   FontFeature.tabularFigures(),
@@ -488,6 +510,7 @@ class _DonutChartPainter extends CustomPainter {
 class _BreakdownRow extends StatelessWidget {
   const _BreakdownRow({
     required this.item,
+    required this.isIncome,
     required this.selected,
     required this.dimmed,
     required this.hideAmount,
@@ -496,6 +519,7 @@ class _BreakdownRow extends StatelessWidget {
   });
 
   final CategoryExpenseBreakdown item;
+  final bool isIncome;
   final bool selected;
   final bool dimmed;
   final bool hideAmount;
@@ -574,17 +598,19 @@ class _BreakdownRow extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            LucideIcons.arrowUpRight,
+                            isIncome
+                                ? LucideIcons.arrowDownLeft
+                                : LucideIcons.arrowUpRight,
                             size: 12,
-                            color: ds.expenseColor,
+                            color: isIncome ? ds.incomeColor : ds.expenseColor,
                           ),
                           const SizedBox(width: 2),
                           Text(
                             hideAmount
-                                ? '- ••••'
+                                ? (isIncome ? '+ ••••' : '- ••••')
                                 : CurrencyFormatter.formatSigned(
                                     item.totalAmount,
-                                    isIncome: false,
+                                    isIncome: isIncome,
                                   ),
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,

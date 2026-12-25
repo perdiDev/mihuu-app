@@ -7,6 +7,7 @@ import '../../../../../core/widgets/mihuu_ui.dart';
 import '../../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../domain/entities/dashboard_analytics.dart';
 import '../../../domain/usecases/compute_period_comparison_usecase.dart';
+import '../cashflow_bar_chart_card.dart';
 import '../category_breakdown_card.dart';
 import '../key_metrics_grid.dart';
 import '../period_comparison_card.dart';
@@ -26,6 +27,8 @@ class AnalyticsOverviewTab extends StatelessWidget {
     required this.onTapExpense,
     required this.analytics,
     required this.transactions,
+    required this.anchorMonth,
+    this.selectedCardId,
     required this.periodStart,
     required this.periodEndInclusive,
     required this.hideAmount,
@@ -51,6 +54,8 @@ class AnalyticsOverviewTab extends StatelessWidget {
   final VoidCallback onTapExpense;
   final DashboardAnalytics analytics;
   final List<TransactionEntity> transactions;
+  final DateTime anchorMonth;
+  final int? selectedCardId;
   final DateTime periodStart;
   final DateTime periodEndInclusive;
   final bool hideAmount;
@@ -89,6 +94,13 @@ class AnalyticsOverviewTab extends StatelessWidget {
           periodStart: periodStart,
           periodEndInclusive: periodEndInclusive,
           hideAmount: hideAmount,
+        ),
+        const SizedBox(height: 16),
+        CashflowBarChartCard(
+          anchorMonth: anchorMonth,
+          selectedCardId: selectedCardId,
+          hideAmount: hideAmount,
+          margin: const EdgeInsets.symmetric(horizontal: 16),
         ),
         const SizedBox(height: 16),
         CategoryBreakdownCard(
