@@ -141,6 +141,113 @@ final class SaveCardUseCaseProvider
 
 String _$saveCardUseCaseHash() => r'5cf3f930862fb81d15c1dfa1a7fc122a5c3ecbbc';
 
+@ProviderFor(executeWalletTransferUseCase)
+final executeWalletTransferUseCaseProvider =
+    ExecuteWalletTransferUseCaseProvider._();
+
+final class ExecuteWalletTransferUseCaseProvider
+    extends
+        $FunctionalProvider<
+          ExecuteWalletTransferUseCase,
+          ExecuteWalletTransferUseCase,
+          ExecuteWalletTransferUseCase
+        >
+    with $Provider<ExecuteWalletTransferUseCase> {
+  ExecuteWalletTransferUseCaseProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'executeWalletTransferUseCaseProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$executeWalletTransferUseCaseHash();
+
+  @$internal
+  @override
+  $ProviderElement<ExecuteWalletTransferUseCase> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  ExecuteWalletTransferUseCase create(Ref ref) {
+    return executeWalletTransferUseCase(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(ExecuteWalletTransferUseCase value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<ExecuteWalletTransferUseCase>(value),
+    );
+  }
+}
+
+String _$executeWalletTransferUseCaseHash() =>
+    r'f80685a5af30ec4db1904a13f26a04f3f9eb1761';
+
+@ProviderFor(TransferFavoriteRoutes)
+final transferFavoriteRoutesProvider = TransferFavoriteRoutesProvider._();
+
+final class TransferFavoriteRoutesProvider
+    extends
+        $AsyncNotifierProvider<
+          TransferFavoriteRoutes,
+          List<TransferFavoriteRoute>
+        > {
+  TransferFavoriteRoutesProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'transferFavoriteRoutesProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$transferFavoriteRoutesHash();
+
+  @$internal
+  @override
+  TransferFavoriteRoutes create() => TransferFavoriteRoutes();
+}
+
+String _$transferFavoriteRoutesHash() =>
+    r'ff2563018f26788546cee297feb7df9c8c6edd43';
+
+abstract class _$TransferFavoriteRoutes
+    extends $AsyncNotifier<List<TransferFavoriteRoute>> {
+  FutureOr<List<TransferFavoriteRoute>> build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref =
+        this.ref
+            as $Ref<
+              AsyncValue<List<TransferFavoriteRoute>>,
+              List<TransferFavoriteRoute>
+            >;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<
+                AsyncValue<List<TransferFavoriteRoute>>,
+                List<TransferFavoriteRoute>
+              >,
+              AsyncValue<List<TransferFavoriteRoute>>,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 @ProviderFor(cardsList)
 final cardsListProvider = CardsListProvider._();
 
