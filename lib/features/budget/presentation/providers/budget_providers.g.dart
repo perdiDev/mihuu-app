@@ -55,6 +55,54 @@ final class BudgetRepositoryProvider
 
 String _$budgetRepositoryHash() => r'6f4c38274b3cfe06c875c1c039979d7c6b47ae60';
 
+@ProviderFor(legacyBudgetPrefsMigrator)
+final legacyBudgetPrefsMigratorProvider = LegacyBudgetPrefsMigratorProvider._();
+
+final class LegacyBudgetPrefsMigratorProvider
+    extends
+        $FunctionalProvider<
+          LegacyBudgetPrefsMigrator,
+          LegacyBudgetPrefsMigrator,
+          LegacyBudgetPrefsMigrator
+        >
+    with $Provider<LegacyBudgetPrefsMigrator> {
+  LegacyBudgetPrefsMigratorProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'legacyBudgetPrefsMigratorProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$legacyBudgetPrefsMigratorHash();
+
+  @$internal
+  @override
+  $ProviderElement<LegacyBudgetPrefsMigrator> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  LegacyBudgetPrefsMigrator create(Ref ref) {
+    return legacyBudgetPrefsMigrator(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(LegacyBudgetPrefsMigrator value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<LegacyBudgetPrefsMigrator>(value),
+    );
+  }
+}
+
+String _$legacyBudgetPrefsMigratorHash() =>
+    r'a4dd08ee745a4c505a1a500eedefa98323b6438b';
+
 @ProviderFor(saveBudgetUseCase)
 final saveBudgetUseCaseProvider = SaveBudgetUseCaseProvider._();
 
@@ -151,10 +199,58 @@ final class ComputeBudgetSummaryUseCaseProvider
 String _$computeBudgetSummaryUseCaseHash() =>
     r'ce7fa1a5a1716b996e11914756d95949e8a84b8e';
 
-@ProviderFor(monthlyBudgets)
-final monthlyBudgetsProvider = MonthlyBudgetsFamily._();
+@ProviderFor(budgetAlertService)
+final budgetAlertServiceProvider = BudgetAlertServiceProvider._();
 
-final class MonthlyBudgetsProvider
+final class BudgetAlertServiceProvider
+    extends
+        $FunctionalProvider<
+          BudgetAlertService,
+          BudgetAlertService,
+          BudgetAlertService
+        >
+    with $Provider<BudgetAlertService> {
+  BudgetAlertServiceProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'budgetAlertServiceProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$budgetAlertServiceHash();
+
+  @$internal
+  @override
+  $ProviderElement<BudgetAlertService> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  BudgetAlertService create(Ref ref) {
+    return budgetAlertService(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(BudgetAlertService value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<BudgetAlertService>(value),
+    );
+  }
+}
+
+String _$budgetAlertServiceHash() =>
+    r'a1f6200238aaedf4e9dbc4f246c10b67d4faa195';
+
+@ProviderFor(allBudgets)
+final allBudgetsProvider = AllBudgetsProvider._();
+
+final class AllBudgetsProvider
     extends
         $FunctionalProvider<
           AsyncValue<List<BudgetEntity>>,
@@ -164,26 +260,19 @@ final class MonthlyBudgetsProvider
     with
         $FutureModifier<List<BudgetEntity>>,
         $StreamProvider<List<BudgetEntity>> {
-  MonthlyBudgetsProvider._({
-    required MonthlyBudgetsFamily super.from,
-    required ({int year, int month}) super.argument,
-  }) : super(
-         retry: null,
-         name: r'monthlyBudgetsProvider',
-         isAutoDispose: true,
-         dependencies: null,
-         $allTransitiveDependencies: null,
-       );
+  AllBudgetsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'allBudgetsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
 
   @override
-  String debugGetCreateSourceHash() => _$monthlyBudgetsHash();
-
-  @override
-  String toString() {
-    return r'monthlyBudgetsProvider'
-        ''
-        '$argument';
-  }
+  String debugGetCreateSourceHash() => _$allBudgetsHash();
 
   @$internal
   @override
@@ -193,13 +282,59 @@ final class MonthlyBudgetsProvider
 
   @override
   Stream<List<BudgetEntity>> create(Ref ref) {
-    final argument = this.argument as ({int year, int month});
-    return monthlyBudgets(ref, year: argument.year, month: argument.month);
+    return allBudgets(ref);
+  }
+}
+
+String _$allBudgetsHash() => r'ed592007ce83858edacbc288b465f62979dd41c3';
+
+@ProviderFor(budgetById)
+final budgetByIdProvider = BudgetByIdFamily._();
+
+final class BudgetByIdProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<BudgetEntity?>,
+          BudgetEntity?,
+          Stream<BudgetEntity?>
+        >
+    with $FutureModifier<BudgetEntity?>, $StreamProvider<BudgetEntity?> {
+  BudgetByIdProvider._({
+    required BudgetByIdFamily super.from,
+    required int super.argument,
+  }) : super(
+         retry: null,
+         name: r'budgetByIdProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$budgetByIdHash();
+
+  @override
+  String toString() {
+    return r'budgetByIdProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $StreamProviderElement<BudgetEntity?> $createElement(
+    $ProviderPointer pointer,
+  ) => $StreamProviderElement(pointer);
+
+  @override
+  Stream<BudgetEntity?> create(Ref ref) {
+    final argument = this.argument as int;
+    return budgetById(ref, argument);
   }
 
   @override
   bool operator ==(Object other) {
-    return other is MonthlyBudgetsProvider && other.argument == argument;
+    return other is BudgetByIdProvider && other.argument == argument;
   }
 
   @override
@@ -208,37 +343,177 @@ final class MonthlyBudgetsProvider
   }
 }
 
-String _$monthlyBudgetsHash() => r'266fe6f3a40aa2c8a3ceafb898496167a88dffbf';
+String _$budgetByIdHash() => r'221d101cacc9dba18b4f675b2c5182ef8c529404';
 
-final class MonthlyBudgetsFamily extends $Family
-    with
-        $FunctionalFamilyOverride<
-          Stream<List<BudgetEntity>>,
-          ({int year, int month})
-        > {
-  MonthlyBudgetsFamily._()
+final class BudgetByIdFamily extends $Family
+    with $FunctionalFamilyOverride<Stream<BudgetEntity?>, int> {
+  BudgetByIdFamily._()
     : super(
         retry: null,
-        name: r'monthlyBudgetsProvider',
+        name: r'budgetByIdProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  MonthlyBudgetsProvider call({required int year, required int month}) =>
-      MonthlyBudgetsProvider._(
-        argument: (year: year, month: month),
-        from: this,
+  BudgetByIdProvider call(int budgetId) =>
+      BudgetByIdProvider._(argument: budgetId, from: this);
+
+  @override
+  String toString() => r'budgetByIdProvider';
+}
+
+@ProviderFor(evaluatedBudgets)
+final evaluatedBudgetsProvider = EvaluatedBudgetsProvider._();
+
+final class EvaluatedBudgetsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<BudgetProgressItem>>,
+          AsyncValue<List<BudgetProgressItem>>,
+          AsyncValue<List<BudgetProgressItem>>
+        >
+    with $Provider<AsyncValue<List<BudgetProgressItem>>> {
+  EvaluatedBudgetsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'evaluatedBudgetsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
       );
 
   @override
-  String toString() => r'monthlyBudgetsProvider';
+  String debugGetCreateSourceHash() => _$evaluatedBudgetsHash();
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<List<BudgetProgressItem>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<List<BudgetProgressItem>> create(Ref ref) {
+    return evaluatedBudgets(ref);
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<List<BudgetProgressItem>> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride:
+          $SyncValueProvider<AsyncValue<List<BudgetProgressItem>>>(value),
+    );
+  }
 }
 
-@ProviderFor(monthlyBudgetSummary)
-final monthlyBudgetSummaryProvider = MonthlyBudgetSummaryFamily._();
+String _$evaluatedBudgetsHash() => r'64ee4136bb3210e45569a336dd31e72569a0a466';
 
-final class MonthlyBudgetSummaryProvider
+@ProviderFor(budgetDetailProgress)
+final budgetDetailProgressProvider = BudgetDetailProgressFamily._();
+
+final class BudgetDetailProgressProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<BudgetProgressItem?>,
+          AsyncValue<BudgetProgressItem?>,
+          AsyncValue<BudgetProgressItem?>
+        >
+    with $Provider<AsyncValue<BudgetProgressItem?>> {
+  BudgetDetailProgressProvider._({
+    required BudgetDetailProgressFamily super.from,
+    required ({int budgetId, int periodOffset}) super.argument,
+  }) : super(
+         retry: null,
+         name: r'budgetDetailProgressProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$budgetDetailProgressHash();
+
+  @override
+  String toString() {
+    return r'budgetDetailProgressProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $ProviderElement<AsyncValue<BudgetProgressItem?>> $createElement(
+    $ProviderPointer pointer,
+  ) => $ProviderElement(pointer);
+
+  @override
+  AsyncValue<BudgetProgressItem?> create(Ref ref) {
+    final argument = this.argument as ({int budgetId, int periodOffset});
+    return budgetDetailProgress(
+      ref,
+      budgetId: argument.budgetId,
+      periodOffset: argument.periodOffset,
+    );
+  }
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(AsyncValue<BudgetProgressItem?> value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<AsyncValue<BudgetProgressItem?>>(
+        value,
+      ),
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is BudgetDetailProgressProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$budgetDetailProgressHash() =>
+    r'26af35a481669490efc3bb53c43b786a0497085c';
+
+final class BudgetDetailProgressFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          AsyncValue<BudgetProgressItem?>,
+          ({int budgetId, int periodOffset})
+        > {
+  BudgetDetailProgressFamily._()
+    : super(
+        retry: null,
+        name: r'budgetDetailProgressProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  BudgetDetailProgressProvider call({
+    required int budgetId,
+    required int periodOffset,
+  }) => BudgetDetailProgressProvider._(
+    argument: (budgetId: budgetId, periodOffset: periodOffset),
+    from: this,
+  );
+
+  @override
+  String toString() => r'budgetDetailProgressProvider';
+}
+
+@ProviderFor(analyticsBudgetSummary)
+final analyticsBudgetSummaryProvider = AnalyticsBudgetSummaryFamily._();
+
+final class AnalyticsBudgetSummaryProvider
     extends
         $FunctionalProvider<
           AsyncValue<BudgetSummary>,
@@ -246,23 +521,23 @@ final class MonthlyBudgetSummaryProvider
           AsyncValue<BudgetSummary>
         >
     with $Provider<AsyncValue<BudgetSummary>> {
-  MonthlyBudgetSummaryProvider._({
-    required MonthlyBudgetSummaryFamily super.from,
+  AnalyticsBudgetSummaryProvider._({
+    required AnalyticsBudgetSummaryFamily super.from,
     required ({int year, int month}) super.argument,
   }) : super(
          retry: null,
-         name: r'monthlyBudgetSummaryProvider',
+         name: r'analyticsBudgetSummaryProvider',
          isAutoDispose: true,
          dependencies: null,
          $allTransitiveDependencies: null,
        );
 
   @override
-  String debugGetCreateSourceHash() => _$monthlyBudgetSummaryHash();
+  String debugGetCreateSourceHash() => _$analyticsBudgetSummaryHash();
 
   @override
   String toString() {
-    return r'monthlyBudgetSummaryProvider'
+    return r'analyticsBudgetSummaryProvider'
         ''
         '$argument';
   }
@@ -276,7 +551,7 @@ final class MonthlyBudgetSummaryProvider
   @override
   AsyncValue<BudgetSummary> create(Ref ref) {
     final argument = this.argument as ({int year, int month});
-    return monthlyBudgetSummary(
+    return analyticsBudgetSummary(
       ref,
       year: argument.year,
       month: argument.month,
@@ -293,7 +568,8 @@ final class MonthlyBudgetSummaryProvider
 
   @override
   bool operator ==(Object other) {
-    return other is MonthlyBudgetSummaryProvider && other.argument == argument;
+    return other is AnalyticsBudgetSummaryProvider &&
+        other.argument == argument;
   }
 
   @override
@@ -302,30 +578,32 @@ final class MonthlyBudgetSummaryProvider
   }
 }
 
-String _$monthlyBudgetSummaryHash() =>
-    r'17b2bba0c9bd79a3b29d7188102cf93c27f733fd';
+String _$analyticsBudgetSummaryHash() =>
+    r'4af4a2c7c6e0dcba8914ff42f4f8ef033ce6c815';
 
-final class MonthlyBudgetSummaryFamily extends $Family
+final class AnalyticsBudgetSummaryFamily extends $Family
     with
         $FunctionalFamilyOverride<
           AsyncValue<BudgetSummary>,
           ({int year, int month})
         > {
-  MonthlyBudgetSummaryFamily._()
+  AnalyticsBudgetSummaryFamily._()
     : super(
         retry: null,
-        name: r'monthlyBudgetSummaryProvider',
+        name: r'analyticsBudgetSummaryProvider',
         dependencies: null,
         $allTransitiveDependencies: null,
         isAutoDispose: true,
       );
 
-  MonthlyBudgetSummaryProvider call({required int year, required int month}) =>
-      MonthlyBudgetSummaryProvider._(
-        argument: (year: year, month: month),
-        from: this,
-      );
+  AnalyticsBudgetSummaryProvider call({
+    required int year,
+    required int month,
+  }) => AnalyticsBudgetSummaryProvider._(
+    argument: (year: year, month: month),
+    from: this,
+  );
 
   @override
-  String toString() => r'monthlyBudgetSummaryProvider';
+  String toString() => r'analyticsBudgetSummaryProvider';
 }

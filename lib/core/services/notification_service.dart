@@ -241,6 +241,37 @@ class NotificationService {
     }
   }
 
+  Future<void> showBudgetAlertNotification({
+    required int notificationId,
+    required String title,
+    required String body,
+    bool isEn = false,
+  }) async {
+    await initialize();
+    if (!_initialized) return;
+    try {
+      await _plugin.show(
+        id: notificationId,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            'mihuu_budget_alerts',
+            isEn ? 'Budget Alerts' : 'Alert Budget',
+            channelDescription: isEn
+                ? 'Alerts when your spending approaches or exceeds a budget limit'
+                : 'Pengingat saat pengeluaran mendekati atau melewati batas budget',
+            importance: Importance.high,
+            priority: Priority.high,
+          ),
+          iOS: const DarwinNotificationDetails(),
+        ),
+      );
+    } on Exception catch (_) {
+      // Ignore gracefully.
+    }
+  }
+
   String _pickMessage(String? nickname, {bool isEn = false}) {
     final messages = isEn ? cuteReminderMessagesEn : cuteReminderMessages;
     final msg = messages[Random().nextInt(messages.length)];

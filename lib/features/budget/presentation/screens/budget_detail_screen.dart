@@ -17,23 +17,31 @@ import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/entities/budget_entity.dart';
-import '../providers/budget_color_provider.dart';
+import '../../domain/usecases/budget_math.dart';
 import '../providers/budget_providers.dart';
 import 'budget_form_screen.dart';
 
 enum _TransactionSort { newest, oldest, highest, lowest }
 
+class _PortionEntry {
+  const _PortionEntry({
+    required this.tx,
+    required this.portion,
+  });
+
+  final TransactionEntity tx;
+  final int portion;
+
+  bool get isSplitPortion => tx.splits.isNotEmpty && portion != tx.amount;
+}
+
 class BudgetDetailScreen extends ConsumerStatefulWidget {
   const BudgetDetailScreen({
     super.key,
-    required this.categoryId,
-    required this.year,
-    required this.month,
+    required this.budgetId,
   });
 
-  final int categoryId;
-  final int year;
-  final int month;
+  final int budgetId;
 
   @override
   ConsumerState<BudgetDetailScreen> createState() => _BudgetDetailScreenState();
@@ -41,27 +49,23 @@ class BudgetDetailScreen extends ConsumerStatefulWidget {
 
 class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
   _TransactionSort _sort = _TransactionSort.newest;
+  int _periodOffset = 0;
 
-  List<TransactionEntity> _applyFilters(List<TransactionEntity> source) {
-    final filtered = source.where((tx) {
-      return tx.type == TransactionKind.expense &&
-          tx.categoryId == widget.categoryId;
-    }).toList(growable: false);
-
-    filtered.sort((a, b) {
+  List<_PortionEntry> _applySort(List<_PortionEntry> source) {
+    final sorted = List<_PortionEntry>.from(source);
+    sorted.sort((a, b) {
       switch (_sort) {
         case _TransactionSort.newest:
-          return b.occurredAt.compareTo(a.occurredAt);
+          return b.tx.occurredAt.compareTo(a.tx.occurredAt);
         case _TransactionSort.oldest:
-          return a.occurredAt.compareTo(b.occurredAt);
+          return a.tx.occurredAt.compareTo(b.tx.occurredAt);
         case _TransactionSort.highest:
-          return b.amount.compareTo(a.amount);
+          return b.portion.compareTo(a.portion);
         case _TransactionSort.lowest:
-          return a.amount.compareTo(b.amount);
+          return a.portion.compareTo(b.portion);
       }
     });
-
-    return filtered;
+    return sorted;
   }
 
   @override
@@ -72,44 +76,100 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     final s = AppStrings.of(profile.language);
     final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
     final dateFormat = DateFormat('d MMM yyyy', profile.language.localeCode);
+    final shortDateFormat = DateFormat('d MMM', profile.language.localeCode);
+    final isEn = profile.language.isEnglish;
     final outdoorMode = profile.outdoorContrastMode;
-    final colorOverride = ref.watch(
-      budgetColorProvider.select((m) => m[widget.categoryId]),
+    final itemAsync = ref.watch(
+      budgetDetailProgressProvider(
+        budgetId: widget.budgetId,
+        periodOffset: _periodOffset,
+      ),
     );
-    final summaryAsync = ref.watch(
-      monthlyBudgetSummaryProvider(year: widget.year, month: widget.month),
-    );
-    final transactionsAsync = ref.watch(
-      monthlyTransactionsProvider(year: widget.year, month: widget.month),
-    );
-    final monthLabel = monthFormat.format(DateTime(widget.year, widget.month));
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
-    final item = summaryAsync.whenOrNull(
-      data: (summary) {
-        for (final entry in summary.items) {
-          if (entry.budget.category.id == widget.categoryId) {
-            return entry;
-          }
-        }
-        return null;
-      },
-    );
+    final item = itemAsync.asData?.value;
+
+    final subtitleLabel = () {
+      if (item == null) return s.budgetDetailTitle;
+      final b = item.budget;
+      final w = item.window;
+      if (b.periodKind == BudgetPeriodKind.daily) {
+        return dateFormat.format(w.effectiveStart);
+      }
+      if (b.periodKind == BudgetPeriodKind.weekly ||
+          b.periodKind == BudgetPeriodKind.customDays ||
+          b.isRange) {
+        return '${shortDateFormat.format(w.effectiveStart)} – ${dateFormat.format(w.inclusiveEnd)}';
+      }
+      if (b.periodKind == BudgetPeriodKind.yearly) {
+        return '${w.start.year}';
+      }
+      return monthFormat.format(w.start);
+    }();
 
     return MihuuThemedScaffold(
       body: Column(
         children: [
           MihuuHeader(
-            title: item?.budget.category.name ?? s.budgetDetailTitle,
-            subtitle: monthLabel,
+            title: item?.budget.title ?? s.budgetDetailTitle,
+            subtitle: subtitleLabel,
             leading: MihuuIconButton(
               icon: LucideIcons.arrowLeft,
               tooltip: s.back,
               onPressed: () => context.pop(),
             ),
           ),
+          if (item != null && !item.budget.isRange)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: ds.cardBackground,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(
+                    color: ds.cardBorder.withValues(alpha: 0.72),
+                    width: ds.borderWidth,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    MihuuIconButton(
+                      tooltip: isEn ? 'Previous period' : 'Periode sebelumnya',
+                      icon: LucideIcons.chevronLeft,
+                      size: 32,
+                      iconSize: 18,
+                      bordered: false,
+                      backgroundColor: Colors.transparent,
+                      onPressed: () => setState(() => _periodOffset--),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          subtitleLabel,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ),
+                    MihuuIconButton(
+                      tooltip: isEn ? 'Next period' : 'Periode berikutnya',
+                      icon: LucideIcons.chevronRight,
+                      size: 32,
+                      iconSize: 18,
+                      bordered: false,
+                      backgroundColor: Colors.transparent,
+                      onPressed: _periodOffset >= 0
+                          ? null
+                          : () => setState(() => _periodOffset++),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           Expanded(
-            child: summaryAsync.when(
+            child: itemAsync.when(
               loading: () => const Center(child: MihuuLoader()),
               error: (_, _) => Center(
                 child: Padding(
@@ -147,6 +207,15 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                   );
                 }
 
+                final transactionsAsync = item.window.isEmpty
+                    ? const AsyncData<List<TransactionEntity>>([])
+                    : ref.watch(
+                        transactionsInRangeProvider(
+                          start: item.window.effectiveStart,
+                          end: item.window.effectiveEnd,
+                        ),
+                      );
+
                 return transactionsAsync.when(
                   loading: () => const Center(child: MihuuLoader()),
                   error: (_, _) => Center(
@@ -159,27 +228,37 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                     ),
                   ),
                   data: (allTransactions) {
-                    final categoryAll = allTransactions
-                        .where(
-                          (t) =>
-                              t.type == TransactionKind.expense &&
-                              t.categoryId == widget.categoryId,
-                        )
-                        .toList(growable: false);
-                    final filtered = _applyFilters(allTransactions);
+                    final budgetCatIds = item.budget.categoryIds;
+                    final entries = <_PortionEntry>[];
+                    for (final tx in allTransactions) {
+                      if (tx.type != TransactionKind.expense) continue;
+                      if (!isTransactionInWindow(
+                        tx,
+                        item.window.effectiveStart,
+                        item.window.effectiveEnd,
+                      )) {
+                        continue;
+                      }
+                      final portion =
+                          computeTransactionExpensePortion(tx, budgetCatIds);
+                      if (portion > 0) {
+                        entries.add(_PortionEntry(tx: tx, portion: portion));
+                      }
+                    }
+                    final filtered = _applySort(entries);
 
-                    final totalCount = categoryAll.length;
+                    final totalCount = entries.length;
                     final avgAmount = totalCount == 0
                         ? 0
-                        : (item.spentAmount / totalCount).round();
+                        : (item.spentAmount + totalCount ~/ 2) ~/ totalCount;
                     int maxAmount = 0;
                     int minAmount = 0;
                     if (totalCount > 0) {
-                      maxAmount = categoryAll.first.amount;
-                      minAmount = categoryAll.first.amount;
-                      for (final tx in categoryAll) {
-                        if (tx.amount > maxAmount) maxAmount = tx.amount;
-                        if (tx.amount < minAmount) minAmount = tx.amount;
+                      maxAmount = entries.first.portion;
+                      minAmount = entries.first.portion;
+                      for (final entry in entries) {
+                        if (entry.portion > maxAmount) maxAmount = entry.portion;
+                        if (entry.portion < minAmount) minAmount = entry.portion;
                       }
                     }
 
@@ -189,7 +268,6 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                         _UsageOverviewCard(
                           item: item,
                           outdoorMode: outdoorMode,
-                          colorOverride: colorOverride,
                           strings: s,
                         ),
                         const SizedBox(height: 12),
@@ -259,7 +337,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
-                                  categoryAll.isEmpty
+                                  entries.isEmpty
                                       ? s.budgetTxEmpty
                                       : s.budgetTxNoMatchFilter,
                                   textAlign: TextAlign.center,
@@ -281,9 +359,17 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
                               children: [
                                 for (var i = 0; i < filtered.length; i++) ...[
                                   _TransactionListTile(
-                                    tx: filtered[i],
+                                    tx: filtered[i].tx,
+                                    displayAmount: filtered[i].portion,
+                                    splitNote: filtered[i].isSplitPortion
+                                        ? s.budgetSplitPortionOf(
+                                            CurrencyFormatter.format(
+                                              filtered[i].tx.amount,
+                                            ),
+                                          )
+                                        : null,
                                     dateLabel: dateFormat.format(
-                                      filtered[i].occurredAt,
+                                      filtered[i].tx.occurredAt,
                                     ),
                                     accentColor: ds.expenseColor,
                                   ),
@@ -309,12 +395,24 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
             _StickyActionBar(
               bottomInset: bottomInset,
               strings: s,
+              isActive: item.budget.isActive,
+              isEn: isEn,
               onDelete: () => _confirmDelete(context, item.budget, s),
+              onToggleActive: () async {
+                final repo = ref.read(budgetRepositoryProvider);
+                final next = !item.budget.isActive;
+                await repo.setBudgetActive(id: item.budget.id, isActive: next);
+                if (!context.mounted) return;
+                showMihuuToast(
+                  context,
+                  next
+                      ? (isEn ? 'Budget resumed.' : 'Budget diaktifkan lagi.')
+                      : (isEn ? 'Budget paused.' : 'Budget dijeda.'),
+                );
+              },
               onEdit: () => context.push(
                 '/budget-form',
                 extra: BudgetFormRouteArgs(
-                  year: widget.year,
-                  month: widget.month,
                   existing: item.budget,
                 ),
               ),
@@ -333,7 +431,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     final confirmed = await showMihuuConfirmDialog(
       context,
       title: s.budgetDeleteConfirmTitle,
-      message: s.budgetDeleteConfirmMessage(budget.category.name),
+      message: s.budgetDeleteConfirmMessage(budget.title),
     );
     if (!confirmed || !context.mounted) return;
 
@@ -341,7 +439,7 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
     await repo.deleteBudget(budget.id);
 
     if (!context.mounted) return;
-    showMihuuToast(context, s.budgetDeletedToast(budget.category.name));
+    showMihuuToast(context, s.budgetDeletedToast(budget.title));
     context.pop();
   }
 }
@@ -350,14 +448,20 @@ class _StickyActionBar extends StatelessWidget {
   const _StickyActionBar({
     required this.bottomInset,
     required this.strings,
+    required this.isActive,
+    required this.isEn,
     required this.onDelete,
+    required this.onToggleActive,
     required this.onEdit,
     required this.onBack,
   });
 
   final double bottomInset;
   final AppStrings strings;
+  final bool isActive;
+  final bool isEn;
   final VoidCallback onDelete;
+  final VoidCallback onToggleActive;
   final VoidCallback onEdit;
   final VoidCallback onBack;
 
@@ -377,23 +481,46 @@ class _StickyActionBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(
-            flex: 20,
-            child: Tooltip(
-              message: strings.budgetDeleteTooltip,
-              child: SizedBox(
-                height: 46,
-                child: Material(
-                  color: ds.expenseColor.withValues(alpha: 0.12),
+          Tooltip(
+            message: strings.budgetDeleteTooltip,
+            child: SizedBox(
+              width: 46,
+              height: 46,
+              child: Material(
+                color: ds.expenseColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: onDelete,
-                    child: Icon(
-                      LucideIcons.trash2,
-                      size: 18,
-                      color: ds.expenseColor,
-                    ),
+                  onTap: onDelete,
+                  child: Icon(
+                    LucideIcons.trash2,
+                    size: 18,
+                    color: ds.expenseColor,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Tooltip(
+            message: isActive
+                ? (isEn ? 'Pause budget' : 'Jeda budget')
+                : (isEn ? 'Resume budget' : 'Aktifkan budget'),
+            child: SizedBox(
+              width: 46,
+              height: 46,
+              child: Material(
+                color: Theme.of(context)
+                    .colorScheme
+                    .onSurface
+                    .withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: onToggleActive,
+                  child: Icon(
+                    isActive ? LucideIcons.pause : LucideIcons.play,
+                    size: 18,
                   ),
                 ),
               ),
@@ -401,7 +528,6 @@ class _StickyActionBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            flex: 40,
             child: MihuuButton(
               label: strings.budgetEditShort,
               icon: LucideIcons.pencil,
@@ -412,7 +538,6 @@ class _StickyActionBar extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Expanded(
-            flex: 40,
             child: MihuuButton(
               label: strings.back,
               icon: LucideIcons.arrowLeft,
@@ -433,26 +558,27 @@ class _UsageOverviewCard extends StatelessWidget {
     required this.item,
     required this.outdoorMode,
     required this.strings,
-    this.colorOverride,
   });
 
   final BudgetProgressItem item;
   final bool outdoorMode;
   final AppStrings strings;
-  final int? colorOverride;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    final category = item.budget.category;
-    final categoryColor = Color(colorOverride ?? category.colorHex);
+    final budget = item.budget;
+    final fallbackColor = budget.categories.isNotEmpty
+        ? budget.categories.first.colorHex
+        : theme.colorScheme.primary.toARGB32();
+    final budgetColor = Color(budget.colorHex ?? fallbackColor);
     final isOver = item.isOverBudget;
     final barColor = isOver
         ? ds.expenseColor
         : (item.usagePercent >= 80
             ? ds.expenseColor.withValues(alpha: 0.78)
-            : categoryColor);
+            : budgetColor);
     final factor = (item.usagePercent.clamp(0, 100)) / 100.0;
 
     return MihuuSurfaceCard(
@@ -467,11 +593,11 @@ class _UsageOverviewCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: categoryColor.withValues(alpha: 0.22),
+                  color: budgetColor.withValues(alpha: 0.22),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(
-                  categoryIconFromKey(category.iconKey),
+                  categoryIconFromKey(budget.iconKey),
                   size: 22,
                   color: theme.colorScheme.onSurface,
                 ),
@@ -840,18 +966,27 @@ class _FilterChip extends StatelessWidget {
 class _TransactionListTile extends StatelessWidget {
   const _TransactionListTile({
     required this.tx,
+    required this.displayAmount,
     required this.dateLabel,
     required this.accentColor,
+    this.splitNote,
   });
 
   final TransactionEntity tx;
+  final int displayAmount;
   final String dateLabel;
   final Color accentColor;
+  final String? splitNote;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final note = tx.note?.trim();
+    final parts = <String>[
+      dateLabel,
+      ?splitNote,
+      if (note != null && note.isNotEmpty) note,
+    ];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
@@ -870,9 +1005,7 @@ class _TransactionListTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  note != null && note.isNotEmpty
-                      ? '$dateLabel • $note'
-                      : dateLabel,
+                  parts.join(' • '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.labelSmall?.copyWith(
@@ -884,7 +1017,7 @@ class _TransactionListTile extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Text(
-            '-${CurrencyFormatter.format(tx.amount)}',
+            '-${CurrencyFormatter.format(displayAmount)}',
             style: theme.textTheme.labelMedium?.copyWith(
               color: accentColor,
               fontWeight: FontWeight.w700,

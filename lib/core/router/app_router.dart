@@ -264,11 +264,8 @@ final appRouter = GoRouter(
       path: '/budget-form',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) {
-        final now = DateTime.now();
         final args = state.extra as BudgetFormRouteArgs?;
         return BudgetFormScreen(
-          year: args?.year ?? now.year,
-          month: args?.month ?? now.month,
           existing: args?.existing,
         );
       },
@@ -277,17 +274,10 @@ final appRouter = GoRouter(
       path: '/budget-detail',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) {
-        final now = DateTime.now();
-        final categoryId =
-            int.tryParse(state.uri.queryParameters['categoryId'] ?? '') ?? 0;
-        final year =
-            int.tryParse(state.uri.queryParameters['year'] ?? '') ?? now.year;
-        final month =
-            int.tryParse(state.uri.queryParameters['month'] ?? '') ?? now.month;
+        final budgetId =
+            int.tryParse(state.uri.queryParameters['budgetId'] ?? '') ?? 0;
         return BudgetDetailScreen(
-          categoryId: categoryId,
-          year: year,
-          month: month,
+          budgetId: budgetId,
         );
       },
     ),

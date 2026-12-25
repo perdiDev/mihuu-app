@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flex_color_picker/flex_color_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +7,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
-import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -25,56 +22,41 @@ import '../../../transactions/presentation/providers/transaction_providers.dart'
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/entities/budget_entity.dart';
 import '../../domain/repositories/budget_repository.dart';
-import '../providers/budget_color_provider.dart';
-import '../providers/budget_metadata_provider.dart';
 import '../providers/budget_providers.dart';
 
-enum _BudgetPeriodKind {
-  daily('daily'),
-  monthly('monthly'),
-  yearly('yearly'),
-  customDays('custom_days');
-
-  const _BudgetPeriodKind(this.key);
-  final String key;
-
-  String labelOf(AppStrings s) => switch (this) {
-        _BudgetPeriodKind.daily => s.budgetPeriodDaily,
-        _BudgetPeriodKind.monthly => s.budgetPeriodMonthly,
-        _BudgetPeriodKind.yearly => s.budgetPeriodYearly,
-        _BudgetPeriodKind.customDays => s.budgetPeriodCustom,
+extension _BudgetPeriodKindLabel on BudgetPeriodKind {
+  String labelOf(AppStrings s, {required bool isEn}) => switch (this) {
+        BudgetPeriodKind.daily => s.budgetPeriodDaily,
+        BudgetPeriodKind.weekly => isEn ? 'Weekly' : 'Mingguan',
+        BudgetPeriodKind.monthly => s.budgetPeriodMonthly,
+        BudgetPeriodKind.yearly => s.budgetPeriodYearly,
+        BudgetPeriodKind.customDays => s.budgetPeriodCustom,
+        BudgetPeriodKind.range => s.budgetDateRangeLabel,
       };
-
-  static _BudgetPeriodKind fromKey(String? key) {
-    for (final value in values) {
-      if (value.key == key) return value;
-    }
-    return _BudgetPeriodKind.monthly;
-  }
 }
+
+const _kSelectablePeriodKinds = [
+  BudgetPeriodKind.daily,
+  BudgetPeriodKind.weekly,
+  BudgetPeriodKind.monthly,
+  BudgetPeriodKind.yearly,
+  BudgetPeriodKind.customDays,
+];
 
 class BudgetFormRouteArgs {
   const BudgetFormRouteArgs({
-    required this.year,
-    required this.month,
     this.existing,
   });
 
-  final int year;
-  final int month;
   final BudgetEntity? existing;
 }
 
 class BudgetFormScreen extends ConsumerStatefulWidget {
   const BudgetFormScreen({
     super.key,
-    required this.year,
-    required this.month,
     this.existing,
   });
 
-  final int year;
-  final int month;
   final BudgetEntity? existing;
 
   @override
@@ -83,7 +65,6 @@ class BudgetFormScreen extends ConsumerStatefulWidget {
 
 class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   static const _quickPresets = [100000, 250000, 500000, 1000000, 2000000];
-  static const _kPeriodPrefix = 'mihuu_budget_period_v1_';
 
   late final TextEditingController _titleController;
   late final TextEditingController _noteController;
@@ -93,8 +74,11 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   final Set<int> _selectedCategoryIds = {};
   String _selectedIconKey = 'wallet';
   int? _selectedColorHex;
-  _BudgetPeriodKind _periodKind = _BudgetPeriodKind.monthly;
+  BudgetPeriodKind _periodKind = BudgetPeriodKind.monthly;
   bool _useCustomRange = false;
+  bool _noEndDate = true;
+  bool _alertEnabled = true;
+  int _alertThresholdPercent = 80;
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
   bool _saving = false;
@@ -106,55 +90,30 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   void initState() {
     super.initState();
     final existing = widget.existing;
-    String initialTitle = existing?.category.name ?? '';
-    String initialNote = '';
-    String initialIconKey = existing?.category.iconKey ?? 'restaurant';
-    var initialAmount = existing?.limitAmount;
-    var initialCustomDays = 7;
+    final initialTitle = existing?.title ?? '';
+    final initialNote = existing?.note ?? '';
+    final initialIconKey = existing?.iconKey ?? 'wallet';
+    final initialAmount = existing?.inputAmount;
+    final initialCustomDays = existing?.customDays ?? 7;
 
     if (existing != null) {
-      _selectedCategoryIds.add(existing.categoryId);
-      _selectedColorHex = ref.read(budgetColorProvider)[existing.categoryId];
-
-      final meta = ref.read(budgetMetadataProvider)[existing.categoryId];
-      if (meta != null) {
-        initialTitle = meta.title;
-        initialNote = meta.note ?? '';
-        if (meta.iconKey != null && meta.iconKey!.isNotEmpty) {
-          initialIconKey = meta.iconKey!;
-        }
-        if (meta.categoryIds.isNotEmpty) {
-          _selectedCategoryIds
-            ..clear()
-            ..addAll(meta.categoryIds);
-        }
+      _selectedCategoryIds.addAll(existing.categories.map((c) => c.id));
+      _selectedColorHex = existing.colorHex;
+      _alertEnabled = existing.alertEnabled;
+      _alertThresholdPercent = existing.alertThresholdPercent;
+      _rangeStart = existing.startDate;
+      _rangeEnd = existing.inclusiveEndDate;
+      _noEndDate = existing.endDate == null;
+      if (existing.isRange) {
+        _useCustomRange = true;
+        _noEndDate = false;
+        _periodKind = BudgetPeriodKind.monthly;
+      } else {
+        _periodKind = existing.periodKind;
       }
-
-      final prefs = ref.read(sharedPreferencesProvider);
-      final raw = prefs.getString('$_kPeriodPrefix${existing.categoryId}');
-      if (raw != null && raw.isNotEmpty) {
-        try {
-          final map = jsonDecode(raw) as Map<String, dynamic>;
-          _periodKind = _BudgetPeriodKind.fromKey(map['kind'] as String?);
-          final storedDays = map['days'] as int?;
-          if (storedDays != null && storedDays > 0) {
-            initialCustomDays = storedDays;
-          }
-          final storedAmount = map['amount'] as int?;
-          if (storedAmount != null && storedAmount > 0) {
-            initialAmount = storedAmount;
-          }
-          final useRange = map['useRange'] as bool?;
-          if (useRange == true) {
-            _useCustomRange = true;
-            _rangeStart =
-                DateTime.tryParse(map['start'] as String? ?? '');
-            _rangeEnd = DateTime.tryParse(map['end'] as String? ?? '');
-          }
-        } catch (_) {
-          // Ignore malformed entry.
-        }
-      }
+    } else {
+      final now = DateTime.now();
+      _rangeStart = DateTime(now.year, now.month, now.day);
     }
 
     _selectedIconKey = initialIconKey;
@@ -238,7 +197,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   Future<void> _pickRangeDate({required bool isStart}) async {
     final now = DateTime.now();
     final initial = isStart
-        ? (_rangeStart ?? DateTime(widget.year, widget.month, 1))
+        ? (_rangeStart ?? DateTime(now.year, now.month, now.day))
         : (_rangeEnd ?? _rangeStart ?? now);
     final picked = await showMihuuDatePicker(
       context: context,
@@ -263,26 +222,6 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     });
   }
 
-  int _computeMonthlyLimit(int inputAmount) {
-    final daysInMonth = DateUtils.getDaysInMonth(widget.year, widget.month);
-    if (_useCustomRange && _rangeStart != null && _rangeEnd != null) {
-      final rangeDays = _rangeEnd!.difference(_rangeStart!).inDays + 1;
-      if (rangeDays > 0) {
-        return ((inputAmount * daysInMonth) / rangeDays).round();
-      }
-    }
-    return switch (_periodKind) {
-      _BudgetPeriodKind.daily => inputAmount * daysInMonth,
-      _BudgetPeriodKind.monthly => inputAmount,
-      _BudgetPeriodKind.yearly => (inputAmount / 12).round(),
-      _BudgetPeriodKind.customDays => () {
-          final days = int.tryParse(_customDaysController.text.trim()) ?? 0;
-          if (days <= 0) return inputAmount;
-          return ((inputAmount * daysInMonth) / days).round();
-        }(),
-    };
-  }
-
   Future<void> _save() async {
     final s = AppStrings.of(ref.read(userProfileProvider).language);
     final title = _titleController.text.trim();
@@ -299,7 +238,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       setState(() => _errorText = s.budgetErrorInvalidAmount);
       return;
     }
-    if (_periodKind == _BudgetPeriodKind.customDays && !_useCustomRange) {
+    if (_periodKind == BudgetPeriodKind.customDays && !_useCustomRange) {
       final days = int.tryParse(_customDaysController.text.trim()) ?? 0;
       if (days <= 0) {
         setState(() => _errorText = s.budgetErrorInvalidDays);
@@ -310,6 +249,10 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       setState(() => _errorText = s.budgetErrorInvalidRange);
       return;
     }
+    if (!_useCustomRange && !_noEndDate && _rangeEnd == null) {
+      setState(() => _errorText = s.budgetErrorInvalidRange);
+      return;
+    }
 
     setState(() {
       _saving = true;
@@ -317,49 +260,28 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     });
 
     try {
-      final primaryCategoryId = widget.existing?.categoryId ??
-          _selectedCategoryIds.first;
-      final orderedIds = [
-        primaryCategoryId,
-        ..._selectedCategoryIds.where((id) => id != primaryCategoryId),
-      ];
-      final monthlyLimit = _computeMonthlyLimit(inputAmount);
-
-      final repo = ref.read(budgetRepositoryProvider);
-      await repo.saveBudget(
-        categoryId: primaryCategoryId,
-        year: widget.year,
-        month: widget.month,
-        limitAmount: monthlyLimit,
-      );
-
-      final prefs = ref.read(sharedPreferencesProvider);
-      await prefs.setString(
-        '$_kPeriodPrefix$primaryCategoryId',
-        jsonEncode({
-          'kind': _periodKind.key,
-          'amount': inputAmount,
-          'days': int.tryParse(_customDaysController.text.trim()) ?? 7,
-          'useRange': _useCustomRange,
-          'start': _rangeStart?.toIso8601String(),
-          'end': _rangeEnd?.toIso8601String(),
-        }),
-      );
-
+      final effectiveKind =
+          _useCustomRange ? BudgetPeriodKind.range : _periodKind;
       final note = _noteController.text.trim();
-      await ref.read(budgetMetadataProvider.notifier).setMetadata(
-            primaryCategoryId,
-            BudgetMetadata(
-              title: title,
-              note: note.isEmpty ? null : note,
-              categoryIds: orderedIds,
-              iconKey: _selectedIconKey,
-            ),
-          );
-
-      await ref
-          .read(budgetColorProvider.notifier)
-          .setColor(primaryCategoryId, _selectedColorHex);
+      final saveBudget = ref.read(saveBudgetUseCaseProvider);
+      await saveBudget(
+        id: widget.existing?.id,
+        title: title,
+        note: note.isEmpty ? null : note,
+        iconKey: _selectedIconKey,
+        colorHex: _selectedColorHex,
+        periodKind: effectiveKind,
+        inputAmount: inputAmount,
+        customDays: effectiveKind == BudgetPeriodKind.customDays
+            ? int.tryParse(_customDaysController.text.trim())
+            : null,
+        startDate: _rangeStart,
+        endDate: (_useCustomRange || !_noEndDate) ? _rangeEnd : null,
+        isActive: widget.existing?.isActive ?? true,
+        alertEnabled: _alertEnabled,
+        alertThresholdPercent: _alertThresholdPercent,
+        categoryIds: _selectedCategoryIds.toList(),
+      );
 
       if (!mounted) return;
       showMihuuToast(
@@ -367,6 +289,12 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
         _isEditing ? s.budgetUpdatedToast : s.budgetCreatedToast,
       );
       context.pop(true);
+    } on BudgetFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _errorText = e.message;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -381,8 +309,8 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final language = ref.watch(userProfileProvider.select((p) => p.language));
+    final isEn = language.isEnglish;
     final s = AppStrings.of(language);
-    final monthFormat = DateFormat('MMMM yyyy', language.localeCode);
     final dateFormat = DateFormat('d MMM yyyy', language.localeCode);
     final categoriesAsync = ref.watch(
       categoriesByTypeProvider(TransactionKind.expense),
@@ -399,7 +327,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
         children: [
           MihuuHeader(
             title: _isEditing ? s.editBudget : s.budgetAdd,
-            subtitle: monthFormat.format(DateTime(widget.year, widget.month)),
+            subtitle: _useCustomRange
+                ? s.budgetDateRangeLabel
+                : _periodKind.labelOf(s, isEn: isEn),
             leading: IconButton(
               tooltip: s.back,
               onPressed: () => context.pop(),
@@ -746,9 +676,9 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         spacing: 8,
                         runSpacing: 8,
                         children: [
-                          for (final kind in _BudgetPeriodKind.values)
+                          for (final kind in _kSelectablePeriodKinds)
                             ChoiceChip(
-                              label: Text(kind.labelOf(s)),
+                              label: Text(kind.labelOf(s, isEn: isEn)),
                               selected: !_useCustomRange && _periodKind == kind,
                               onSelected: (_) => setState(() {
                                 _periodKind = kind;
@@ -767,7 +697,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                         ],
                       ),
                       if (!_useCustomRange &&
-                          _periodKind == _BudgetPeriodKind.customDays) ...[
+                          _periodKind == BudgetPeriodKind.customDays) ...[
                         const SizedBox(height: 12),
                         TextField(
                           controller: _customDaysController,
@@ -781,26 +711,58 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                           ),
                         ),
                       ],
-                      if (_useCustomRange) ...[
-                        const SizedBox(height: 12),
+                      const SizedBox(height: 14),
+                      Text(
+                        isEn ? 'Validity period' : 'Masa berlaku',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      if (!_useCustomRange) ...[
+                        const SizedBox(height: 4),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
-                              child: OutlinedButton.icon(
-                                onPressed: () => _pickRangeDate(isStart: true),
-                                icon: const Icon(LucideIcons.calendar, size: 16),
-                                label: Text(
-                                  _rangeStart != null
-                                      ? dateFormat.format(_rangeStart!)
-                                      : s.budgetStartLabel,
-                                ),
+                              child: Text(
+                                isEn
+                                    ? 'Ongoing (no end date)'
+                                    : 'Berlaku terus (tanpa batas akhir)',
+                                style: theme.textTheme.bodySmall,
                               ),
                             ),
+                            Switch(
+                              value: _noEndDate,
+                              onChanged: (val) => setState(() {
+                                _noEndDate = val;
+                                if (val) _rangeEnd = null;
+                                _errorText = null;
+                              }),
+                            ),
+                          ],
+                        ),
+                      ],
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => _pickRangeDate(isStart: true),
+                              icon: const Icon(LucideIcons.calendar, size: 16),
+                              label: Text(
+                                _rangeStart != null
+                                    ? dateFormat.format(_rangeStart!)
+                                    : s.budgetStartLabel,
+                              ),
+                            ),
+                          ),
+                          if (_useCustomRange || !_noEndDate) ...[
                             const SizedBox(width: 8),
                             Expanded(
                               child: OutlinedButton.icon(
                                 onPressed: () => _pickRangeDate(isStart: false),
-                                icon: const Icon(LucideIcons.calendar, size: 16),
+                                icon:
+                                    const Icon(LucideIcons.calendar, size: 16),
                                 label: Text(
                                   _rangeEnd != null
                                       ? dateFormat.format(_rangeEnd!)
@@ -808,6 +770,57 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                                 ),
                               ),
                             ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                MihuuSurfaceCard(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              isEn ? 'Budget limit alert' : 'Pengingat limit',
+                              style: theme.textTheme.labelLarge,
+                            ),
+                          ),
+                          Switch(
+                            value: _alertEnabled,
+                            onChanged: (val) =>
+                                setState(() => _alertEnabled = val),
+                          ),
+                        ],
+                      ),
+                      if (_alertEnabled) ...[
+                        const SizedBox(height: 6),
+                        Text(
+                          isEn
+                              ? 'Notify when usage reaches $_alertThresholdPercent% (and 100% when exceeded).'
+                              : 'Ingatkan saat pemakaian mencapai $_alertThresholdPercent% (dan 100% saat melewati batas).',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final preset in const [70, 80, 90, 95])
+                              ChoiceChip(
+                                label: Text('$preset%'),
+                                selected: _alertThresholdPercent == preset,
+                                onSelected: (_) => setState(
+                                  () => _alertThresholdPercent = preset,
+                                ),
+                              ),
                           ],
                         ),
                       ],

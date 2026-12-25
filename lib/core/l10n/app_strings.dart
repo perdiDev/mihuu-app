@@ -1481,6 +1481,15 @@ class AppStrings {
   String budgetPeriodSavedToast(String periodLabel) => _en
       ? '$periodLabel budget saved.'
       : 'Budget ${periodLabel.toLowerCase()} tersimpan.';
+  String budgetCopyFromPrevious(String prevMonthLabel) => _en
+      ? 'Copy from $prevMonthLabel'
+      : 'Salin dari $prevMonthLabel';
+  String budgetCopiedToast(int count) => _en
+      ? '$count budgets copied from last month.'
+      : '$count budget disalin dari bulan lalu.';
+  String budgetSplitPortionOf(String total) => _en
+      ? 'Split portion of $total'
+      : 'Porsi split dari $total';
 
   // Financial Health Score (labels & insights)
   String healthScoreLabel(int total) {
