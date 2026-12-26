@@ -155,6 +155,141 @@ const List<IconKeywordOption> kMihuuIconCatalog = [
     emoji: '⭐',
     keywords: ['favorit', 'bintang', 'bonus', 'reward', 'spesial'],
   ),
+  IconKeywordOption(
+    key: 'shopping_cart',
+    label: 'Groceries',
+    keywords: ['groceries', 'pasar', 'supermarket', 'indomaret', 'alfamart', 'sembako', 'sayur', 'buah', 'bulanan'],
+  ),
+  IconKeywordOption(
+    key: 'health',
+    label: 'Kesehatan',
+    keywords: ['kesehatan', 'obat', 'dokter', 'apotek', 'rs', 'rumah sakit', 'klinik', 'vitamin', 'gym', 'olahraga'],
+  ),
+  IconKeywordOption(
+    key: 'book',
+    label: 'Belajar',
+    keywords: ['belajar', 'buku', 'kursus', 'les', 'kuliah', 'sekolah', 'seminar', 'ebook'],
+  ),
+  IconKeywordOption(
+    key: 'briefcase',
+    label: 'Freelance',
+    keywords: ['freelance', 'kerja', 'kantor', 'bisnis', 'proyek', 'meeting', 'lembur'],
+  ),
+  IconKeywordOption(
+    key: 'store',
+    label: 'Usaha',
+    keywords: ['usaha', 'toko', 'warung', 'jualan', 'dagang', 'umkm', 'omzet'],
+  ),
+  IconKeywordOption(
+    key: 'trending_up',
+    label: 'Investasi',
+    keywords: ['investasi', 'saham', 'reksadana', 'kripto', 'obligasi', 'profit', 'cuan'],
+  ),
+  IconKeywordOption(
+    key: 'coins',
+    label: 'Cashback',
+    keywords: ['cashback', 'koin', 'receh', 'kembalian', 'bunga', 'dividen'],
+  ),
+  IconKeywordOption(
+    key: 'ice_cream',
+    label: 'Dessert',
+    keywords: ['es krim', 'ice cream', 'gelato', 'dessert', 'manis', 'matcha', 'jajan'],
+  ),
+  IconKeywordOption(
+    key: 'cake',
+    label: 'Kue',
+    keywords: ['kue', 'cake', 'roti', 'bakery', 'ulang tahun', 'ultah', 'brownies'],
+  ),
+  IconKeywordOption(
+    key: 'electricity',
+    label: 'Listrik',
+    keywords: ['listrik', 'pln', 'token', 'kwh', 'tagihan', 'energi'],
+  ),
+  IconKeywordOption(
+    key: 'water',
+    label: 'Air',
+    keywords: ['air', 'pdam', 'galon', 'aqua', 'minum', 'tagihan'],
+  ),
+  IconKeywordOption(
+    key: 'gas',
+    label: 'Gas',
+    keywords: ['gas', 'lpg', 'elpiji', 'dapur', 'masak', 'kompor'],
+  ),
+  IconKeywordOption(
+    key: 'film',
+    label: 'Bioskop',
+    keywords: ['bioskop', 'film', 'movie', 'xxi', 'cgv', 'nonton', 'hiburan'],
+  ),
+  IconKeywordOption(
+    key: 'ticket',
+    label: 'Tiket',
+    keywords: ['tiket', 'event', 'konser', 'kereta', 'bus', 'masuk', 'wahana'],
+  ),
+  IconKeywordOption(
+    key: 'party',
+    label: 'Acara',
+    keywords: ['acara', 'pesta', 'party', 'kondangan', 'syukuran', 'arisan', 'nongkrong'],
+  ),
+  IconKeywordOption(
+    key: 'camera',
+    label: 'Foto',
+    keywords: ['foto', 'kamera', 'fotografi', 'konten', 'studio', 'cetak'],
+  ),
+  IconKeywordOption(
+    key: 'education',
+    label: 'Pendidikan',
+    keywords: ['pendidikan', 'kuliah', 'ukt', 'spp', 'sekolah', 'kampus', 'kursus', 'bootcamp'],
+  ),
+  IconKeywordOption(
+    key: 'pet',
+    label: 'Hewan',
+    keywords: ['hewan', 'kucing', 'anjing', 'pet', 'pakan', 'pasir', 'dokter hewan', 'vet'],
+  ),
+  IconKeywordOption(
+    key: 'family',
+    label: 'Keluarga',
+    keywords: ['keluarga', 'orang tua', 'ortu', 'anak', 'bayi', 'popok', 'susu', 'istri', 'suami'],
+  ),
+  IconKeywordOption(
+    key: 'nature',
+    label: 'Taman',
+    keywords: ['taman', 'tanaman', 'bunga', 'kebun', 'pupuk', 'outdoor', 'alam', 'camping'],
+  ),
+  IconKeywordOption(
+    key: 'bank',
+    label: 'Bank',
+    keywords: ['bank', 'admin', 'transfer', 'pajak', 'biaya', 'atm'],
+  ),
+  IconKeywordOption(
+    key: 'credit_card',
+    label: 'Cicilan',
+    keywords: ['cicilan', 'kredit', 'kartu', 'paylater', 'angsuran', 'pinjaman', 'utang'],
+  ),
+  IconKeywordOption(
+    key: 'cash',
+    label: 'Tunai',
+    keywords: ['tunai', 'cash', 'tarik tunai', 'uang', 'kertas', 'gaji'],
+  ),
+  IconKeywordOption(
+    key: 'insurance',
+    label: 'Asuransi',
+    keywords: ['asuransi', 'bpjs', 'proteksi', 'kesehatan', 'jiwa', 'jaminan'],
+  ),
+  IconKeywordOption(
+    key: 'trophy',
+    label: 'Target',
+    keywords: ['target', 'goal', 'hadiah', 'juara', 'reward', 'pencapaian'],
+  ),
+  IconKeywordOption(
+    key: 'tag',
+    label: 'Promo',
+    keywords: ['promo', 'diskon', 'voucher', 'sale', 'murah', 'hemat', 'label'],
+  ),
+  IconKeywordOption(
+    key: 'more_horiz',
+    label: 'Lainnya',
+    keywords: ['lainnya', 'other', 'umum', 'dll', 'macam-macam'],
+  ),
 ];
 
 /// Filters [options] by a Bahasa Indonesia search query.
