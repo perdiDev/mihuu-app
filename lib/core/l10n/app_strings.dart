@@ -1416,9 +1416,10 @@ class AppStrings {
   String get budgetCustomColorSubheading =>
       _en ? 'Slide to pick a shade' : 'Geser untuk memilih gradasi';
   String get budgetUseColor => _en ? 'Use Color' : 'Pakai Warna';
-  String get budgetPickCategoriesLabel => _en
-      ? 'Pick Categories * (multiple allowed)'
-      : 'Pilih Kategori * (bisa lebih dari satu)';
+  String get budgetPickCategoriesLabel =>
+      _en ? 'Categories *' : 'Kategori *';
+  String get budgetPickCategoriesHint =>
+      _en ? 'Select one or more' : 'Bisa pilih beberapa';
   String get budgetExpenseCategoriesLabel =>
       _en ? 'Expense Category' : 'Kategori Pengeluaran';
   String get budgetCategoriesLoadError =>
