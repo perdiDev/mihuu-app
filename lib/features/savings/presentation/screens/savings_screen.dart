@@ -245,6 +245,7 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
                             isAdd: false,
                           ),
                           onEdit: () => _showGoalForm(context, ref, existing: goal),
+                          onHistory: () => _showHistorySheet(context, goal),
                           onDelete: () =>
                               _confirmDelete(context, ref, goal, isEn: isEn),
                         ),
@@ -270,9 +271,13 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
     final ok = await showMihuuConfirmDialog(
       context,
       title: isEn ? 'Delete savings goal?' : 'Hapus celengan?',
-      message: isEn
-          ? 'Goal "${goal.name}" will be permanently deleted.'
-          : 'Target "${goal.name}" akan dihapus permanen.',
+      message: goal.currentAmount > 0
+          ? (isEn
+              ? 'Goal "${goal.name}" still has ${CurrencyFormatter.format(goal.currentAmount)}. Deleting it removes its history without changing wallet balances.'
+              : 'Celengan "${goal.name}" masih berisi ${CurrencyFormatter.format(goal.currentAmount)}. Menghapusnya akan menghapus riwayat celengan tanpa mengubah saldo dompet.')
+          : (isEn
+              ? 'Goal "${goal.name}" will be permanently deleted.'
+              : 'Target "${goal.name}" akan dihapus permanen.'),
     );
     if (!ok || !context.mounted) return;
     try {
@@ -299,6 +304,18 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
         );
       }
     }
+  }
+
+  Future<void> _showHistorySheet(
+    BuildContext context,
+    SavingsGoalEntity goal,
+  ) {
+    return showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _SavingsHistorySheet(goal: goal),
+    );
   }
 
   Future<void> _showGoalForm(
@@ -342,6 +359,7 @@ class _SavingsGoalCard extends StatelessWidget {
     required this.onDeposit,
     required this.onWithdraw,
     required this.onEdit,
+    required this.onHistory,
     required this.onDelete,
   });
 
@@ -350,6 +368,7 @@ class _SavingsGoalCard extends StatelessWidget {
   final VoidCallback onDeposit;
   final VoidCallback onWithdraw;
   final VoidCallback onEdit;
+  final VoidCallback onHistory;
   final VoidCallback onDelete;
 
   @override
@@ -529,6 +548,14 @@ class _SavingsGoalCard extends StatelessWidget {
                 ),
               ),
               MihuuIconButton(
+                icon: LucideIcons.history,
+                size: 34,
+                iconSize: 15,
+                tooltip: isEn ? 'History' : 'Riwayat',
+                onPressed: onHistory,
+              ),
+              const SizedBox(width: 6),
+              MihuuIconButton(
                 icon: LucideIcons.pencil,
                 size: 34,
                 iconSize: 15,
@@ -590,6 +617,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
   final _initialCtrl = TextEditingController();
   late String _iconKey;
   late int _colorHex;
+  int? _defaultCardId;
   DateTime? _targetDate;
   String? _error;
   bool _saving = false;
@@ -605,6 +633,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
     _initialCtrl.text = e?.currentAmount.toString() ?? '0';
     _iconKey = e?.iconKey ?? 'piggy_bank';
     _colorHex = e?.colorHex ?? savingsColorChoices.first;
+    _defaultCardId = e?.defaultCardId;
     _targetDate = e?.targetDate;
   }
 
@@ -636,6 +665,7 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
             currentAmount: initial,
             iconKey: _iconKey,
             colorHex: _colorHex,
+            defaultCardId: _defaultCardId,
             targetDate: _targetDate,
           );
       if (mounted) Navigator.of(context).pop();
@@ -792,6 +822,49 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
               ],
             ),
             const SizedBox(height: 14),
+            Builder(
+              builder: (context) {
+                final summaries =
+                    ref.watch(cardBalanceSummariesProvider).value ?? const [];
+                final wallets =
+                    summaries.where((s) => !s.card.isPaylater).toList();
+                if (wallets.isEmpty) return const SizedBox.shrink();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isEn ? 'Default wallet (optional)' : 'Dompet utama (opsional)',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        ...wallets.map((w) {
+                          return MihuuChip(
+                            label: w.card.name,
+                            icon: LucideIcons.wallet,
+                            selected: _defaultCardId == w.card.id,
+                            onTap: () =>
+                                setState(() => _defaultCardId = w.card.id),
+                          );
+                        }),
+                        MihuuChip(
+                          label: isEn ? 'None' : 'Tidak ada',
+                          selected: _defaultCardId == null,
+                          onTap: () => setState(() => _defaultCardId = null),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                  ],
+                );
+              },
+            ),
             Text(
               isEn ? 'Icon' : 'Ikon',
               style: theme.textTheme.labelMedium?.copyWith(
@@ -992,7 +1065,10 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
 
     if (!_initializedCard && wallets.isNotEmpty) {
       _initializedCard = true;
-      _selectedCardId = wallets.first.card.id;
+      final preferredId = widget.goal.defaultCardId;
+      final hasPreferred =
+          preferredId != null && wallets.any((w) => w.card.id == preferredId);
+      _selectedCardId = hasPreferred ? preferredId : wallets.first.card.id;
     }
 
     final selectedSummary = _selectedCardId == null
@@ -1166,6 +1242,173 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SavingsHistorySheet extends ConsumerWidget {
+  const _SavingsHistorySheet({required this.goal});
+  final SavingsGoalEntity goal;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final isEn =
+        ref.watch(userProfileProvider.select((p) => p.language)) ==
+            AppLanguage.en;
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final entriesAsync = ref.watch(savingsEntriesProvider(goal.id));
+    final summaries = ref.watch(cardBalanceSummariesProvider).value ?? const [];
+    final walletNames = {
+      for (final s in summaries) s.card.id: s.card.name,
+    };
+    final dateFmt = isEn
+        ? DateFormat('d MMM yyyy, HH:mm', 'en_US')
+        : DateFormat('d MMM yyyy, HH:mm', 'id_ID');
+
+    return Container(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.72,
+      ),
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        18,
+        20,
+        20 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  isEn
+                      ? 'History — ${goal.name}'
+                      : 'Riwayat — ${goal.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+              MihuuIconButton(
+                icon: LucideIcons.x,
+                size: 34,
+                iconSize: 16,
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Flexible(
+            child: entriesAsync.when(
+              loading: () => const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              error: (err, _) => Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Text(
+                  isEn
+                      ? 'Failed to load history.'
+                      : 'Gagal memuat riwayat celengan.',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  ),
+                ),
+              ),
+              data: (entries) {
+                if (entries.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 28),
+                    child: Text(
+                      isEn
+                          ? 'No deposits or withdrawals recorded yet.'
+                          : 'Belum ada riwayat setor atau tarik.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  );
+                }
+                return ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: entries.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final e = entries[index];
+                    final isDeposit = e.isDeposit;
+                    final walletName =
+                        e.cardId != null ? walletNames[e.cardId!] : null;
+                    final accent =
+                        isDeposit ? ds.incomeColor : ds.expenseColor;
+                    return MihuuSurfaceCard(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            isDeposit
+                                ? LucideIcons.arrowDownLeft
+                                : LucideIcons.arrowUpRight,
+                            size: 18,
+                            color: accent,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  isDeposit
+                                      ? (isEn ? 'Deposit' : 'Setor')
+                                      : (isEn ? 'Withdraw' : 'Tarik'),
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                Text(
+                                  [
+                                    dateFmt.format(e.occurredAt.toLocal()),
+                                    ?walletName,
+                                  ].join(' • '),
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${isDeposit ? '+' : '-'}${CurrencyFormatter.format(e.amount)}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: accent,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
