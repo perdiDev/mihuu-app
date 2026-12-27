@@ -12,6 +12,10 @@ import 'categories_table.dart';
   name: 'idx_transactions_transfer_group_id',
   columns: {#transferGroupId},
 )
+@TableIndex(
+  name: 'idx_transactions_parent_transfer_group_id',
+  columns: {#parentTransferGroupId},
+)
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text().withLength(min: 1, max: 200)();
@@ -23,6 +27,7 @@ class Transactions extends Table {
   TextColumn get note => text().nullable()();
   TextColumn get tag => text().nullable()();
   TextColumn get transferGroupId => text().nullable()();
+  TextColumn get parentTransferGroupId => text().nullable()();
   TextColumn get imagePath => text().nullable()();
   TextColumn get mood => text().nullable()();
   BoolColumn get isWorthIt => boolean().withDefault(const Constant(false))();

@@ -16,6 +16,8 @@ import 'tables/cooling_off_items_table.dart';
 import 'tables/debt_payments_table.dart';
 import 'tables/debts_table.dart';
 import 'tables/favorite_accounts_table.dart';
+import 'tables/paylater_entries_table.dart';
+import 'tables/paylater_payments_table.dart';
 import 'tables/price_book_entries_table.dart';
 import 'tables/recurring_transactions_table.dart';
 import 'tables/savings_goals_table.dart';
@@ -37,6 +39,8 @@ export 'tables/cooling_off_items_table.dart';
 export 'tables/debt_payments_table.dart';
 export 'tables/debts_table.dart';
 export 'tables/favorite_accounts_table.dart';
+export 'tables/paylater_entries_table.dart';
+export 'tables/paylater_payments_table.dart';
 export 'tables/price_book_entries_table.dart';
 export 'tables/recurring_transactions_table.dart';
 export 'tables/savings_goals_table.dart';
@@ -73,6 +77,8 @@ part 'app_database.g.dart';
     FavoriteAccounts,
     Debts,
     DebtPayments,
+    PaylaterEntries,
+    PaylaterPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -82,7 +88,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 20;
+  int get schemaVersion => 23;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -197,6 +203,68 @@ class AppDatabase extends _$AppDatabase {
       if (from < 20) {
         await _addColumnIfMissing(m, debts, debts.upfrontFeeMode);
         await _addColumnIfMissing(m, debtPayments, debtPayments.installmentIndex);
+      }
+      if (from < 21) {
+        if (await _hasSchemaObject('table', cards.actualTableName)) {
+          await _addColumnIfMissing(m, cards, cards.creditLimit);
+          await _addColumnIfMissing(m, cards, cards.billingDay);
+          await _addColumnIfMissing(m, cards, cards.dueDay);
+        }
+        await _createTableIfMissing(m, paylaterEntries);
+        await _createTableIfMissing(m, paylaterPayments);
+        await _createIndexIfMissing(m, idxPaylaterEntriesCardId);
+        await _createIndexIfMissing(m, idxPaylaterEntriesCycle);
+        await _createIndexIfMissing(m, idxPaylaterEntriesTransactionId);
+        await _createIndexIfMissing(m, idxPaylaterPaymentsCardId);
+        await _createIndexIfMissing(m, idxPaylaterPaymentsCycle);
+        await _createIndexIfMissing(m, idxPaylaterPaymentsTransferGroup);
+      }
+      if (from < 22) {
+        if (await _hasSchemaObject('table', paylaterEntries.actualTableName)) {
+          await _addColumnIfMissing(
+            m,
+            paylaterEntries,
+            paylaterEntries.principalAmount,
+          );
+          await _addColumnIfMissing(
+            m,
+            paylaterEntries,
+            paylaterEntries.interestFeeAmount,
+          );
+          await customStatement('''
+            UPDATE paylater_entries
+            SET principal_amount = amount, interest_fee_amount = 0
+            WHERE principal_amount = 0 AND interest_fee_amount = 0 AND amount > 0
+          ''');
+        }
+        if (await _hasSchemaObject('table', paylaterPayments.actualTableName)) {
+          await _addColumnIfMissing(
+            m,
+            paylaterPayments,
+            paylaterPayments.principalPaid,
+          );
+          await _addColumnIfMissing(
+            m,
+            paylaterPayments,
+            paylaterPayments.interestPaid,
+          );
+          await customStatement('''
+            UPDATE paylater_payments
+            SET principal_paid = amount, interest_paid = 0
+            WHERE principal_paid = 0 AND interest_paid = 0 AND amount > 0
+          ''');
+        }
+      }
+      if (from < 23 && await _hasTable('transactions')) {
+        await _addColumnIfMissing(
+          m,
+          transactions,
+          transactions.parentTransferGroupId,
+        );
+        await _createIndexIfMissing(
+          m,
+          idxTransactionsParentTransferGroupId,
+        );
       }
     },
     beforeOpen: (details) async {
@@ -320,6 +388,14 @@ class AppDatabase extends _$AppDatabase {
   Future<void> _createIndexIfMissing(Migrator m, Index index) async {
     if (await _hasSchemaObject('index', index.entityName)) return;
     await m.createIndex(index);
+  }
+
+  Future<bool> _hasTable(String tableName) async {
+    final rows = await customSelect(
+      'SELECT name FROM sqlite_master WHERE type = ? AND name = ?',
+      variables: [Variable.withString('table'), Variable.withString(tableName)],
+    ).get();
+    return rows.isNotEmpty;
   }
 
   Future<bool> _hasColumn(String tableName, String columnName) async {
