@@ -127,7 +127,7 @@ const List<SettingsSearchEntry> kSettingsSearchIndex = [
     titleEn: 'App Icon',
     categoryEn: 'Appearance & Layout',
     route: '/pengaturan/ikon',
-    icon: LucideIcons.cat,
+    icon: LucideIcons.sparkles,
     keywords: ['ikon', 'icon', 'kucing', 'launcher'],
   ),
   SettingsSearchEntry(

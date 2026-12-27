@@ -57,7 +57,7 @@ class GestureCheatSheetScreen extends ConsumerWidget {
       result: 'Sembunyikan atau tampilkan semua nominal di layar',
     ),
     _GestureItem(
-      icon: LucideIcons.cat,
+      icon: LucideIcons.pawPrint,
       title: 'Elus Kucing Mihuu',
       gesture: 'Ketuk ikon kucing di Beranda',
       result: 'Dengarkan sapaan hangat & animasi imut dari Mihuu',
@@ -120,7 +120,7 @@ class GestureCheatSheetScreen extends ConsumerWidget {
       result: 'Hide or show all amounts on screen',
     ),
     _GestureItem(
-      icon: LucideIcons.cat,
+      icon: LucideIcons.pawPrint,
       title: 'Pet Mihuu the Cat',
       gesture: 'Tap the cat icon on Home',
       result: 'Hear a warm greeting & cute animation from Mihuu',

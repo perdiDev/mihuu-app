@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
+import '../../../../core/widgets/mihuu_brand_icon.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../providers/user_profile_provider.dart';
 
@@ -62,6 +63,8 @@ class _AboutMihuuEasterEggCardState
     final isEn =
         ref.watch(userProfileProvider.select((p) => p.language)) ==
             AppLanguage.en;
+    final appIconKey =
+        ref.watch(userProfileProvider.select((p) => p.appIconKey));
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -72,18 +75,10 @@ class _AboutMihuuEasterEggCardState
           MihuuPressable(
             onTap: _onLogoTap,
             pressedScale: 0.88,
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: colorScheme.primary.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                LucideIcons.cat,
-                color: colorScheme.primary,
-                size: 24,
-              ),
+            child: MihuuBrandIcon(
+              iconKey: appIconKey,
+              size: 48,
+              borderRadius: 14,
             ),
           ),
           const SizedBox(width: 14),

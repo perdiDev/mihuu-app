@@ -57,7 +57,7 @@ class SettingsAppearanceScreen extends ConsumerWidget {
                       onTap: () => context.push('/pengaturan/tema'),
                     ),
                     SettingsRowTile(
-                      icon: LucideIcons.cat,
+                      icon: LucideIcons.sparkles,
                       title: strings.appIconTitle,
                       subtitle: strings.appIconSubtitle,
                       onTap: () => context.push('/pengaturan/ikon'),
