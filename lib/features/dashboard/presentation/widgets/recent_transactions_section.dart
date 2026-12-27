@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -99,6 +102,9 @@ class RecentTransactionsSection extends ConsumerWidget {
     final s = AppStrings.of(
       ref.watch(userProfileProvider.select((p) => p.language)),
     );
+    final reduceMotion = ref.watch(
+      userProfileProvider.select((p) => p.reduceMotion),
+    );
     final groups = _groupByDay(_collapseTransferPairs(transactions));
 
     return Column(
@@ -126,7 +132,9 @@ class RecentTransactionsSection extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        SizedBox(
+          height: ds.mascotCharacter != MihuuMascotCharacter.none ? 30 : 6,
+        ),
         Stack(
           clipBehavior: Clip.none,
           children: [
@@ -190,11 +198,14 @@ class RecentTransactionsSection extends ConsumerWidget {
             if (ds.mascotCharacter != MihuuMascotCharacter.none)
               Positioned(
                 top: -23,
+                left: 34,
                 right: 34,
-                child: MihuuAnimatedMascot(
-                  character: ds.mascotCharacter,
-                  pose: MihuuMascotPose.peeking,
-                  size: 36,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => _WalkingTransactionMascot(
+                    character: ds.mascotCharacter,
+                    trackWidth: constraints.maxWidth,
+                    reduceMotion: reduceMotion,
+                  ),
                 ),
               ),
           ],
@@ -254,6 +265,262 @@ class _DateDividerRow extends StatelessWidget {
               ),
             ),
         ],
+      ),
+    );
+  }
+}
+
+enum _StopBehavior { breathe, blink, lookAround, happy }
+
+class _WalkingTransactionMascot extends StatefulWidget {
+  const _WalkingTransactionMascot({
+    required this.character,
+    required this.trackWidth,
+    this.reduceMotion = false,
+  });
+
+  final MihuuMascotCharacter character;
+  final double trackWidth;
+  final bool reduceMotion;
+
+  @override
+  State<_WalkingTransactionMascot> createState() =>
+      _WalkingTransactionMascotState();
+}
+
+class _WalkingTransactionMascotState extends State<_WalkingTransactionMascot>
+    with TickerProviderStateMixin {
+  static const double _mascotSize = 36;
+  static const double _avgSpeedPxPerSec = 30.0;
+  static const double _pxPerHalfStride = 11.0;
+
+  final _rng = math.Random();
+  late final AnimationController _walkController;
+  late final AnimationController _stopAnimController;
+  Timer? _stopTimer;
+
+  double _currentX = 0.0;
+  double _segmentStartX = 0.0;
+  double _segmentEndX = 0.0;
+  double _direction = 1.0;
+  double _distanceTraveled = 0.0;
+  double _lastSegmentX = 0.0;
+  int _stopsUntilTurn = 2;
+  bool _initialized = false;
+  bool _isWalking = false;
+  bool _willTurnNext = false;
+  _StopBehavior _lastStopBehavior = _StopBehavior.breathe;
+  _StopBehavior _currentStopBehavior = _StopBehavior.breathe;
+
+  double get _maxX => math.max(0.0, widget.trackWidth - _mascotSize);
+
+  @override
+  void initState() {
+    super.initState();
+    _direction = _rng.nextBool() ? 1.0 : -1.0;
+    _stopsUntilTurn = 2 + _rng.nextInt(3);
+    _walkController = AnimationController(vsync: this)
+      ..addListener(_onWalkTick)
+      ..addStatusListener(_onWalkStatus);
+    _stopAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1400),
+    );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized && widget.trackWidth > _mascotSize) {
+      _initialized = true;
+      _currentX = _maxX * 0.72;
+      _lastSegmentX = _currentX;
+      if (!_isReducedMotion) {
+        _scheduleStop(initial: true);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _WalkingTransactionMascot oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.trackWidth != widget.trackWidth && widget.trackWidth > _mascotSize) {
+      _currentX = _currentX.clamp(0.0, _maxX);
+      _segmentStartX = _segmentStartX.clamp(0.0, _maxX);
+      _segmentEndX = _segmentEndX.clamp(0.0, _maxX);
+      if (!_initialized) {
+        _initialized = true;
+        _currentX = _maxX * 0.72;
+        _lastSegmentX = _currentX;
+        if (!_isReducedMotion) {
+          _scheduleStop(initial: true);
+        }
+      }
+    }
+  }
+
+  bool get _isReducedMotion =>
+      widget.reduceMotion || MediaQuery.disableAnimationsOf(context);
+
+  void _onWalkTick() {
+    final eased = Curves.easeInOut.transform(_walkController.value);
+    final nextX = _segmentStartX + (_segmentEndX - _segmentStartX) * eased;
+    _distanceTraveled += (nextX - _lastSegmentX).abs();
+    _lastSegmentX = nextX;
+    _currentX = nextX;
+  }
+
+  void _onWalkStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted) {
+      _currentX = _segmentEndX;
+      _lastSegmentX = _currentX;
+      _isWalking = false;
+      _stopsUntilTurn--;
+      _scheduleStop();
+    }
+  }
+
+  void _scheduleStop({bool initial = false}) {
+    _stopTimer?.cancel();
+    if (!mounted || _isReducedMotion) return;
+
+    final hitEdge = (_direction > 0 && _currentX >= _maxX - 1.0) ||
+        (_direction < 0 && _currentX <= 1.0);
+    _willTurnNext = !initial && (hitEdge || _stopsUntilTurn <= 0);
+
+    final choices = _StopBehavior.values
+        .where((b) => b != _lastStopBehavior)
+        .toList();
+    _currentStopBehavior = choices[_rng.nextInt(choices.length)];
+    _lastStopBehavior = _currentStopBehavior;
+
+    final stopMs = 1000 + _rng.nextInt(3001);
+    _stopAnimController.duration = Duration(milliseconds: stopMs);
+    _stopAnimController.forward(from: 0.0);
+
+    setState(() {});
+
+    _stopTimer = Timer(Duration(milliseconds: stopMs), () {
+      if (!mounted || _isReducedMotion) return;
+      _startNextWalkSegment();
+    });
+  }
+
+  void _startNextWalkSegment() {
+    if (_maxX <= 1.0) {
+      _scheduleStop();
+      return;
+    }
+
+    if (_willTurnNext) {
+      _direction = -_direction;
+      _stopsUntilTurn = 2 + _rng.nextInt(3);
+      _willTurnNext = false;
+    }
+
+    final frac = 0.15 + _rng.nextDouble() * 0.20;
+    final desiredDistance = math.max(18.0, _maxX * frac);
+    final rawTarget = _currentX + _direction * desiredDistance;
+    final clampedTarget = rawTarget.clamp(0.0, _maxX);
+    final actualDistance = (clampedTarget - _currentX).abs();
+
+    if (actualDistance < 4.0) {
+      _direction = -_direction;
+      _stopsUntilTurn = 2 + _rng.nextInt(3);
+      _scheduleStop();
+      return;
+    }
+
+    _segmentStartX = _currentX;
+    _segmentEndX = clampedTarget;
+    _lastSegmentX = _currentX;
+    _isWalking = true;
+
+    final durationMs =
+        ((actualDistance / _avgSpeedPxPerSec) * 1000).round().clamp(500, 12000);
+    _walkController.duration = Duration(milliseconds: durationMs);
+    _walkController.forward(from: 0.0);
+  }
+
+  MihuuMascotPetState? _buildStopPetState(double t) {
+    if (_isWalking) {
+      return MihuuMascotPetState(
+        eyeLookOffset: Offset(_direction * 0.35, 0.0),
+      );
+    }
+
+    if (_willTurnNext && t > 0.65) {
+      final lookT = Curves.easeOut.transform(((t - 0.65) / 0.35).clamp(0.0, 1.0));
+      return MihuuMascotPetState(
+        eyeLookOffset: Offset(-_direction * 0.7 * lookT, 0.0),
+      );
+    }
+
+    switch (_currentStopBehavior) {
+      case _StopBehavior.breathe:
+        return null;
+      case _StopBehavior.blink:
+        final blinkT = (t > 0.35 && t < 0.65)
+            ? math.sin(((t - 0.35) / 0.30) * math.pi)
+            : 0.0;
+        return MihuuMascotPetState(eyeClosure: blinkT);
+      case _StopBehavior.lookAround:
+        final lookX = math.sin(t * math.pi * 2) * 0.75;
+        return MihuuMascotPetState(eyeLookOffset: Offset(lookX, 0.0));
+      case _StopBehavior.happy:
+        final envelope = math.sin(t * math.pi).clamp(0.0, 1.0);
+        return MihuuMascotPetState(
+          eyeClosure: envelope,
+          smileIntensity: envelope * 0.9,
+          blushIntensity: envelope * 0.5,
+        );
+    }
+  }
+
+  @override
+  void dispose() {
+    _stopTimer?.cancel();
+    _walkController.dispose();
+    _stopAnimController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = _isReducedMotion;
+    final listenable = Listenable.merge([_walkController, _stopAnimController]);
+
+    return SizedBox(
+      height: _mascotSize,
+      child: AnimatedBuilder(
+        animation: listenable,
+        builder: (context, _) {
+          final walkT = _walkController.value;
+          final walkIntensity = (!reduced && _isWalking)
+              ? math.sin(walkT * math.pi).clamp(0.0, 1.0)
+              : 0.0;
+          final walkPhase = _distanceTraveled * (math.pi / _pxPerHalfStride);
+          final petState =
+              reduced ? null : _buildStopPetState(_stopAnimController.value);
+
+          return Align(
+            alignment: Alignment.topLeft,
+            child: Transform.translate(
+              offset: Offset(_currentX.clamp(0.0, _maxX), 0),
+              child: MihuuAnimatedMascot(
+                character: widget.character,
+                pose: MihuuMascotPose.peeking,
+                size: _mascotSize,
+                animate: !reduced,
+                showIdleTail: true,
+                petState: petState,
+                walkPhase: walkPhase,
+                walkIntensity: walkIntensity,
+                walkDirection: _direction,
+              ),
+            ),
+          );
+        },
       ),
     );
   }
