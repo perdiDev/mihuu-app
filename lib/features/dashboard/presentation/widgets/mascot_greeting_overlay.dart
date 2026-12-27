@@ -143,8 +143,8 @@ class _MascotGreetingRoutePageState
 
     _bubbleController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 360),
-      reverseDuration: const Duration(milliseconds: 220),
+      duration: const Duration(milliseconds: 480),
+      reverseDuration: const Duration(milliseconds: 200),
     );
     _surpriseController = AnimationController(
       vsync: this,
@@ -168,14 +168,16 @@ class _MascotGreetingRoutePageState
     )
       ..addListener(_onHopTick)
       ..addStatusListener(_onHopStatus);
-    _bubbleScale = CurvedAnimation(
-      parent: _bubbleController,
-      curve: Curves.easeOutBack,
-      reverseCurve: Curves.easeInCubic,
+    _bubbleScale = Tween<double>(begin: 0.25, end: 1.0).animate(
+      CurvedAnimation(
+        parent: _bubbleController,
+        curve: Curves.elasticOut,
+        reverseCurve: Curves.easeInCubic,
+      ),
     );
     _bubbleOpacity = CurvedAnimation(
       parent: _bubbleController,
-      curve: const Interval(0.0, 0.7, curve: Curves.easeOut),
+      curve: const Interval(0.0, 0.35, curve: Curves.easeOut),
       reverseCurve: Curves.easeIn,
     );
 
@@ -563,69 +565,88 @@ class _MascotGreetingRoutePageState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                // Speech bubble with soft pop animation.
-                FadeTransition(
-                  opacity: _bubbleOpacity,
-                  child: ScaleTransition(
-                    scale: _bubbleScale,
-                    alignment: Alignment.bottomCenter,
-                    child: GestureDetector(
-                      onTap: () {},
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 32),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 20,
-                                vertical: 14,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ds.cardBackground,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: theme.colorScheme.primary
-                                      .withValues(alpha: 0.22),
-                                  width: 1.4,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.14),
-                                    blurRadius: 18,
-                                    offset: const Offset(0, 6),
+                // Speech bubble popping out right above the mascot's head.
+                Transform.translate(
+                  offset: const Offset(0, 32),
+                  child: FadeTransition(
+                    opacity: _bubbleOpacity,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.35),
+                        end: Offset.zero,
+                      ).animate(
+                        CurvedAnimation(
+                          parent: _bubbleController,
+                          curve: Curves.easeOutBack,
+                          reverseCurve: Curves.easeInCubic,
+                        ),
+                      ),
+                      child: ScaleTransition(
+                        scale: _bubbleScale,
+                        alignment: const Alignment(-0.35, 1.0),
+                        child: GestureDetector(
+                          onTap: () {},
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 32),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 20,
+                                    vertical: 14,
                                   ),
-                                ],
-                              ),
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 180),
-                                child: Text(
-                                  displayText,
-                                  key: ValueKey<String>(displayText),
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    height: 1.38,
-                                    color: theme.colorScheme.onSurface,
+                                  decoration: BoxDecoration(
+                                    color: ds.cardBackground,
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: theme.colorScheme.primary
+                                          .withValues(alpha: 0.22),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.14),
+                                        blurRadius: 18,
+                                        offset: const Offset(0, 6),
+                                      ),
+                                    ],
+                                  ),
+                                  child: AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 180),
+                                    child: Text(
+                                      displayText,
+                                      key: ValueKey<String>(displayText),
+                                      textAlign: TextAlign.center,
+                                      style:
+                                          theme.textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        height: 1.38,
+                                        color: theme.colorScheme.onSurface,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                Align(
+                                  alignment: const Alignment(-0.35, 0.0),
+                                  child: CustomPaint(
+                                    size: const Size(24, 13),
+                                    painter: _BubbleTailPainter(
+                                      fillColor: ds.cardBackground,
+                                      borderColor: theme.colorScheme.primary
+                                          .withValues(alpha: 0.22),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            CustomPaint(
-                              size: const Size(18, 9),
-                              painter: _BubbleTailPainter(
-                                fillColor: ds.cardBackground,
-                                borderColor: theme.colorScheme.primary
-                                    .withValues(alpha: 0.22),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-                const SizedBox(height: 12),
                 // Main mascot reusing the existing Hero tag 'maskot'.
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
@@ -842,10 +863,13 @@ class _BubbleTailPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final w = size.width;
+    final h = size.height;
+
     final path = Path()
       ..moveTo(0, 0)
-      ..lineTo(size.width * 0.5, size.height)
-      ..lineTo(size.width, 0)
+      ..quadraticBezierTo(w * 0.20, h * 0.72, w * 0.74, h)
+      ..quadraticBezierTo(w * 0.56, h * 0.50, w, 0)
       ..close();
 
     canvas.drawPath(
@@ -857,8 +881,8 @@ class _BubbleTailPainter extends CustomPainter {
 
     final borderPath = Path()
       ..moveTo(0, 0)
-      ..lineTo(size.width * 0.5, size.height)
-      ..lineTo(size.width, 0);
+      ..quadraticBezierTo(w * 0.20, h * 0.72, w * 0.74, h)
+      ..quadraticBezierTo(w * 0.56, h * 0.50, w, 0);
 
     canvas.drawPath(
       borderPath,
@@ -866,6 +890,7 @@ class _BubbleTailPainter extends CustomPainter {
         ..color = borderColor
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
   }
@@ -936,12 +961,12 @@ class _SurpriseLightingPainter extends CustomPainter {
       }
     }
 
-    // 4. Persistent ambient twinkling sparkles around the mascot.
+    // 4. Persistent ambient twinkling sparkles beside the mascot (inside screen bounds).
     const stars = [
-      (Offset(0.18, 0.28), 7.0, 0.0),
-      (Offset(0.84, 0.26), 6.2, 0.32),
-      (Offset(0.14, 0.64), 4.8, 0.65),
-      (Offset(0.86, 0.60), 5.4, 0.18),
+      (Offset(0.26, 0.44), 7.2, 0.0),
+      (Offset(0.74, 0.42), 6.5, 0.32),
+      (Offset(0.29, 0.64), 5.0, 0.65),
+      (Offset(0.71, 0.62), 5.6, 0.18),
     ];
     for (final (norm, baseR, offset) in stars) {
       final pos = Offset(size.width * norm.dx, size.height * norm.dy);
