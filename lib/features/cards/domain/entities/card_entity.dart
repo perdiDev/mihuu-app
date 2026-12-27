@@ -3,6 +3,7 @@ enum CardType {
   savings(label: 'Tabungan', defaultIconKey: 'savings'),
   bank(label: 'Bank', defaultIconKey: 'account_balance'),
   ewallet(label: 'E-Wallet', defaultIconKey: 'account_balance_wallet'),
+  paylater(label: 'PayLater / Kredit', defaultIconKey: 'credit_card'),
   other(label: 'Lainnya', defaultIconKey: 'credit_card');
 
   const CardType({
@@ -12,6 +13,8 @@ enum CardType {
 
   final String label;
   final String defaultIconKey;
+
+  bool get isPaylater => this == CardType.paylater;
 }
 
 class CardEntity {
@@ -20,6 +23,9 @@ class CardEntity {
     required this.name,
     required this.kind,
     required this.initialBalance,
+    this.creditLimit = 0,
+    this.billingDay,
+    this.dueDay,
     required this.colorHex,
     required this.iconKey,
     required this.isDefault,
@@ -32,12 +38,17 @@ class CardEntity {
   final String name;
   final CardType kind;
   final int initialBalance;
+  final int creditLimit;
+  final int? billingDay;
+  final int? dueDay;
   final int colorHex;
   final String iconKey;
   final bool isDefault;
   final bool isHidden;
   final DateTime createdAt;
   final DateTime updatedAt;
+
+  bool get isPaylater => kind == CardType.paylater;
 }
 
 class CardBalanceSummary {

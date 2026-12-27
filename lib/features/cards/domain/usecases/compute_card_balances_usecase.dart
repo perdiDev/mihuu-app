@@ -27,6 +27,7 @@ class ComputeCardBalancesUseCase {
   }) {
     var sum = 0;
     for (final summary in summaries) {
+      if (summary.card.isPaylater) continue;
       if (!includeHidden && summary.card.isHidden) continue;
       sum += summary.currentBalance;
     }
@@ -34,13 +35,13 @@ class ComputeCardBalancesUseCase {
   }
 
   int hiddenCountOf(List<CardBalanceSummary> summaries) {
-    return summaries.where((s) => s.card.isHidden).length;
+    return summaries.where((s) => !s.card.isPaylater && s.card.isHidden).length;
   }
 
   int hiddenBalanceOf(List<CardBalanceSummary> summaries) {
     var sum = 0;
     for (final summary in summaries) {
-      if (summary.card.isHidden) {
+      if (!summary.card.isPaylater && summary.card.isHidden) {
         sum += summary.currentBalance;
       }
     }
@@ -51,10 +52,16 @@ class ComputeCardBalancesUseCase {
     CardBalanceSummary target,
     List<CardBalanceSummary> summaries,
   ) {
-    if (target.card.isHidden || target.currentBalance <= 0) return null;
+    if (target.card.isPaylater ||
+        target.card.isHidden ||
+        target.currentBalance <= 0) {
+      return null;
+    }
     var totalPositive = 0;
     for (final summary in summaries) {
-      if (!summary.card.isHidden && summary.currentBalance > 0) {
+      if (!summary.card.isPaylater &&
+          !summary.card.isHidden &&
+          summary.currentBalance > 0) {
         totalPositive += summary.currentBalance;
       }
     }

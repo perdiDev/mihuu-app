@@ -110,4 +110,65 @@ class ExecuteWalletTransferUseCase {
       adminFeeNote: adminFeeNote,
     );
   }
+
+  Future<WalletTransferRecord?> loadByGroupId(String transferGroupId) {
+    return _repository.getWalletTransferByGroupId(transferGroupId);
+  }
+
+  Future<void> update({
+    required String transferGroupId,
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  }) {
+    if (fromCardId == toCardId) {
+      throw const TransactionFailure(
+        'Dompet asal dan tujuan tidak boleh sama.',
+      );
+    }
+    if (amount <= 0) {
+      throw const TransactionFailure(
+        'Masukkan nominal transfer lebih dari Rp0.',
+      );
+    }
+    if (adminFee < 0) {
+      throw const TransactionFailure(
+        'Biaya admin tidak boleh negatif.',
+      );
+    }
+    if (adminFee > 0 && adminFeeCategoryId == null) {
+      throw const TransactionFailure(
+        'Kategori biaya admin belum siap.',
+      );
+    }
+
+    return _repository.updateWalletTransfer(
+      transferGroupId: transferGroupId,
+      fromCardId: fromCardId,
+      toCardId: toCardId,
+      amount: amount,
+      expenseCategoryId: expenseCategoryId,
+      incomeCategoryId: incomeCategoryId,
+      occurredAt: occurredAt,
+      outgoingTitle: outgoingTitle,
+      incomingTitle: incomingTitle,
+      outgoingNote: outgoingNote,
+      incomingNote: incomingNote,
+      adminFee: adminFee,
+      adminFeeCategoryId: adminFeeCategoryId,
+      adminFeeTitle: adminFeeTitle,
+      adminFeeNote: adminFeeNote,
+    );
+  }
 }
