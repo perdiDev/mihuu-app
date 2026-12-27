@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../features/transactions/domain/entities/transaction_nature.dart';
 import 'app_database.dart';
 
 /// Populates an isolated in-memory [AppDatabase] with rich, realistic
@@ -118,6 +119,7 @@ Future<void> seedDemoDatabase(
     required String title,
     required int amount,
     required TransactionType type,
+    TransactionNature nature = TransactionNature.regular,
     required int categoryId,
     required int cardId,
     required DateTime localTime,
@@ -136,6 +138,7 @@ Future<void> seedDemoDatabase(
         title: title,
         amount: amount,
         type: type,
+        nature: Value(nature),
         categoryId: categoryId,
         cardId: cardId,
         occurredAt: utc,
@@ -164,22 +167,22 @@ Future<void> seedDemoDatabase(
       title: title,
       amount: amount,
       type: TransactionType.expense,
+      nature: TransactionNature.walletTransfer,
       categoryId: expCat('Lainnya'),
       cardId: fromCardId,
       localTime: localTime,
       note: note ?? 'Transfer keluar',
-      tag: 'transfer',
       transferGroupId: groupId,
     );
     addTx(
       title: title,
       amount: amount,
       type: TransactionType.income,
+      nature: TransactionNature.walletTransfer,
       categoryId: incCat('Lainnya'),
       cardId: toCardId,
       localTime: localTime.add(const Duration(seconds: 5)),
       note: note ?? 'Transfer masuk',
-      tag: 'transfer',
       transferGroupId: groupId,
     );
   }

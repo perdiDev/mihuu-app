@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'demo_mode_provider.dart';
 import 'demo_mode_seeder.dart';
 
+import '../../features/transactions/domain/entities/transaction_nature.dart';
 import 'tables/arisan_groups_table.dart';
 import 'tables/budget_categories_table.dart';
 import 'tables/budgets_table.dart';
@@ -88,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 23;
+  int get schemaVersion => 24;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -264,6 +265,17 @@ class AppDatabase extends _$AppDatabase {
         await _createIndexIfMissing(
           m,
           idxTransactionsParentTransferGroupId,
+        );
+      }
+      if (from < 24 && await _hasTable('transactions')) {
+        await _addColumnIfMissing(
+          m,
+          transactions,
+          transactions.nature,
+        );
+        await _createIndexIfMissing(
+          m,
+          idxTransactionsNature,
         );
       }
     },

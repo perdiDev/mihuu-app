@@ -1274,6 +1274,16 @@ class $TransactionsTable extends Transactions
         type: DriftSqlType.string,
         requiredDuringInsert: true,
       ).withConverter<TransactionType>($TransactionsTable.$convertertype);
+  @override
+  late final GeneratedColumnWithTypeConverter<TransactionNature, String>
+  nature = GeneratedColumn<String>(
+    'nature',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('regular'),
+  ).withConverter<TransactionNature>($TransactionsTable.$converternature);
   static const VerificationMeta _categoryIdMeta = const VerificationMeta(
     'categoryId',
   );
@@ -1441,6 +1451,7 @@ class $TransactionsTable extends Transactions
     title,
     amount,
     type,
+    nature,
     categoryId,
     cardId,
     occurredAt,
@@ -1613,6 +1624,12 @@ class $TransactionsTable extends Transactions
           data['${effectivePrefix}type'],
         )!,
       ),
+      nature: $TransactionsTable.$converternature.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}nature'],
+        )!,
+      ),
       categoryId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}category_id'],
@@ -1679,6 +1696,10 @@ class $TransactionsTable extends Transactions
 
   static JsonTypeConverter2<TransactionType, String, String> $convertertype =
       const EnumNameConverter<TransactionType>(TransactionType.values);
+  static JsonTypeConverter2<TransactionNature, String, String>
+  $converternature = const EnumNameConverter<TransactionNature>(
+    TransactionNature.values,
+  );
 }
 
 class Transaction extends DataClass implements Insertable<Transaction> {
@@ -1686,6 +1707,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   final String title;
   final int amount;
   final TransactionType type;
+  final TransactionNature nature;
   final int categoryId;
   final int cardId;
   final DateTime occurredAt;
@@ -1705,6 +1727,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     required this.title,
     required this.amount,
     required this.type,
+    required this.nature,
     required this.categoryId,
     required this.cardId,
     required this.occurredAt,
@@ -1729,6 +1752,11 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     {
       map['type'] = Variable<String>(
         $TransactionsTable.$convertertype.toSql(type),
+      );
+    }
+    {
+      map['nature'] = Variable<String>(
+        $TransactionsTable.$converternature.toSql(nature),
       );
     }
     map['category_id'] = Variable<int>(categoryId);
@@ -1770,6 +1798,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       title: Value(title),
       amount: Value(amount),
       type: Value(type),
+      nature: Value(nature),
       categoryId: Value(categoryId),
       cardId: Value(cardId),
       occurredAt: Value(occurredAt),
@@ -1809,6 +1838,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       type: $TransactionsTable.$convertertype.fromJson(
         serializer.fromJson<String>(json['type']),
       ),
+      nature: $TransactionsTable.$converternature.fromJson(
+        serializer.fromJson<String>(json['nature']),
+      ),
       categoryId: serializer.fromJson<int>(json['categoryId']),
       cardId: serializer.fromJson<int>(json['cardId']),
       occurredAt: serializer.fromJson<DateTime>(json['occurredAt']),
@@ -1839,6 +1871,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'type': serializer.toJson<String>(
         $TransactionsTable.$convertertype.toJson(type),
       ),
+      'nature': serializer.toJson<String>(
+        $TransactionsTable.$converternature.toJson(nature),
+      ),
       'categoryId': serializer.toJson<int>(categoryId),
       'cardId': serializer.toJson<int>(cardId),
       'occurredAt': serializer.toJson<DateTime>(occurredAt),
@@ -1863,6 +1898,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     String? title,
     int? amount,
     TransactionType? type,
+    TransactionNature? nature,
     int? categoryId,
     int? cardId,
     DateTime? occurredAt,
@@ -1882,6 +1918,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     title: title ?? this.title,
     amount: amount ?? this.amount,
     type: type ?? this.type,
+    nature: nature ?? this.nature,
     categoryId: categoryId ?? this.categoryId,
     cardId: cardId ?? this.cardId,
     occurredAt: occurredAt ?? this.occurredAt,
@@ -1909,6 +1946,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       title: data.title.present ? data.title.value : this.title,
       amount: data.amount.present ? data.amount.value : this.amount,
       type: data.type.present ? data.type.value : this.type,
+      nature: data.nature.present ? data.nature.value : this.nature,
       categoryId: data.categoryId.present
           ? data.categoryId.value
           : this.categoryId,
@@ -1943,6 +1981,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('title: $title, ')
           ..write('amount: $amount, ')
           ..write('type: $type, ')
+          ..write('nature: $nature, ')
           ..write('categoryId: $categoryId, ')
           ..write('cardId: $cardId, ')
           ..write('occurredAt: $occurredAt, ')
@@ -1967,6 +2006,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     title,
     amount,
     type,
+    nature,
     categoryId,
     cardId,
     occurredAt,
@@ -1990,6 +2030,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.title == this.title &&
           other.amount == this.amount &&
           other.type == this.type &&
+          other.nature == this.nature &&
           other.categoryId == this.categoryId &&
           other.cardId == this.cardId &&
           other.occurredAt == this.occurredAt &&
@@ -2011,6 +2052,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<String> title;
   final Value<int> amount;
   final Value<TransactionType> type;
+  final Value<TransactionNature> nature;
   final Value<int> categoryId;
   final Value<int> cardId;
   final Value<DateTime> occurredAt;
@@ -2030,6 +2072,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.title = const Value.absent(),
     this.amount = const Value.absent(),
     this.type = const Value.absent(),
+    this.nature = const Value.absent(),
     this.categoryId = const Value.absent(),
     this.cardId = const Value.absent(),
     this.occurredAt = const Value.absent(),
@@ -2050,6 +2093,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     required String title,
     required int amount,
     required TransactionType type,
+    this.nature = const Value.absent(),
     required int categoryId,
     required int cardId,
     required DateTime occurredAt,
@@ -2075,6 +2119,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<String>? title,
     Expression<int>? amount,
     Expression<String>? type,
+    Expression<String>? nature,
     Expression<int>? categoryId,
     Expression<int>? cardId,
     Expression<DateTime>? occurredAt,
@@ -2095,6 +2140,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (title != null) 'title': title,
       if (amount != null) 'amount': amount,
       if (type != null) 'type': type,
+      if (nature != null) 'nature': nature,
       if (categoryId != null) 'category_id': categoryId,
       if (cardId != null) 'card_id': cardId,
       if (occurredAt != null) 'occurred_at': occurredAt,
@@ -2119,6 +2165,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<String>? title,
     Value<int>? amount,
     Value<TransactionType>? type,
+    Value<TransactionNature>? nature,
     Value<int>? categoryId,
     Value<int>? cardId,
     Value<DateTime>? occurredAt,
@@ -2139,6 +2186,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       title: title ?? this.title,
       amount: amount ?? this.amount,
       type: type ?? this.type,
+      nature: nature ?? this.nature,
       categoryId: categoryId ?? this.categoryId,
       cardId: cardId ?? this.cardId,
       occurredAt: occurredAt ?? this.occurredAt,
@@ -2172,6 +2220,11 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (type.present) {
       map['type'] = Variable<String>(
         $TransactionsTable.$convertertype.toSql(type.value),
+      );
+    }
+    if (nature.present) {
+      map['nature'] = Variable<String>(
+        $TransactionsTable.$converternature.toSql(nature.value),
       );
     }
     if (categoryId.present) {
@@ -2228,6 +2281,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('title: $title, ')
           ..write('amount: $amount, ')
           ..write('type: $type, ')
+          ..write('nature: $nature, ')
           ..write('categoryId: $categoryId, ')
           ..write('cardId: $cardId, ')
           ..write('occurredAt: $occurredAt, ')
@@ -14235,6 +14289,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_transactions_type',
     'CREATE INDEX idx_transactions_type ON transactions (type)',
   );
+  late final Index idxTransactionsNature = Index(
+    'idx_transactions_nature',
+    'CREATE INDEX idx_transactions_nature ON transactions (nature)',
+  );
   late final Index idxTransactionsDeletedAt = Index(
     'idx_transactions_deleted_at',
     'CREATE INDEX idx_transactions_deleted_at ON transactions (deleted_at)',
@@ -14350,6 +14408,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxTransactionsCategoryId,
     idxTransactionsCardId,
     idxTransactionsType,
+    idxTransactionsNature,
     idxTransactionsDeletedAt,
     idxTransactionsTransferGroupId,
     idxTransactionsParentTransferGroupId,
@@ -16223,6 +16282,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       required String title,
       required int amount,
       required TransactionType type,
+      Value<TransactionNature> nature,
       required int categoryId,
       required int cardId,
       required DateTime occurredAt,
@@ -16244,6 +16304,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<String> title,
       Value<int> amount,
       Value<TransactionType> type,
+      Value<TransactionNature> nature,
       Value<int> categoryId,
       Value<int> cardId,
       Value<DateTime> occurredAt,
@@ -16405,6 +16466,12 @@ class $$TransactionsTableFilterComposer
   ColumnWithTypeConverterFilters<TransactionType, TransactionType, String>
   get type => $composableBuilder(
     column: $table.type,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TransactionNature, TransactionNature, String>
+  get nature => $composableBuilder(
+    column: $table.nature,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
@@ -16644,6 +16711,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get nature => $composableBuilder(
+    column: $table.nature,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
     column: $table.occurredAt,
     builder: (column) => ColumnOrderings(column),
@@ -16771,6 +16843,9 @@ class $$TransactionsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<TransactionType, String> get type =>
       $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TransactionNature, String> get nature =>
+      $composableBuilder(column: $table.nature, builder: (column) => column);
 
   GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
     column: $table.occurredAt,
@@ -17003,6 +17078,7 @@ class $$TransactionsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<int> amount = const Value.absent(),
                 Value<TransactionType> type = const Value.absent(),
+                Value<TransactionNature> nature = const Value.absent(),
                 Value<int> categoryId = const Value.absent(),
                 Value<int> cardId = const Value.absent(),
                 Value<DateTime> occurredAt = const Value.absent(),
@@ -17022,6 +17098,7 @@ class $$TransactionsTableTableManager
                 title: title,
                 amount: amount,
                 type: type,
+                nature: nature,
                 categoryId: categoryId,
                 cardId: cardId,
                 occurredAt: occurredAt,
@@ -17043,6 +17120,7 @@ class $$TransactionsTableTableManager
                 required String title,
                 required int amount,
                 required TransactionType type,
+                Value<TransactionNature> nature = const Value.absent(),
                 required int categoryId,
                 required int cardId,
                 required DateTime occurredAt,
@@ -17062,6 +17140,7 @@ class $$TransactionsTableTableManager
                 title: title,
                 amount: amount,
                 type: type,
+                nature: nature,
                 categoryId: categoryId,
                 cardId: cardId,
                 occurredAt: occurredAt,
