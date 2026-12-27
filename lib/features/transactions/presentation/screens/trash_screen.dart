@@ -24,12 +24,41 @@ class TrashScreen extends ConsumerStatefulWidget {
 }
 
 class _TrashScreenState extends ConsumerState<TrashScreen> {
+  final Set<int> _selectedIds = <int>{};
+  bool _isBatchBusy = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(transactionRepositoryProvider).purgeExpiredTrash();
     });
+  }
+
+  void _toggleSelection(int id) {
+    setState(() {
+      if (_selectedIds.contains(id)) {
+        _selectedIds.remove(id);
+      } else {
+        _selectedIds.add(id);
+      }
+    });
+  }
+
+  void _toggleSelectAll(List<TransactionEntity> items) {
+    setState(() {
+      if (_selectedIds.length == items.length) {
+        _selectedIds.clear();
+      } else {
+        _selectedIds
+          ..clear()
+          ..addAll(items.map((e) => e.id));
+      }
+    });
+  }
+
+  void _clearSelection() {
+    setState(_selectedIds.clear);
   }
 
   @override
@@ -41,12 +70,27 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
+    final activeItems = trashAsync.asData?.value ?? const <TransactionEntity>[];
+    final validSelectedIds = activeItems
+        .where((e) => _selectedIds.contains(e.id))
+        .map((e) => e.id)
+        .toList();
+    final isSelectionActive = validSelectedIds.isNotEmpty;
+
     return MihuuThemedScaffold(
       body: Column(
         children: [
           MihuuHeader(
-            title: s.trashHeaderTitle,
-            subtitle: s.trashHeaderSubtitle,
+            title: isSelectionActive
+                ? (language.isEnglish
+                    ? '${validSelectedIds.length} selected'
+                    : '${validSelectedIds.length} dipilih')
+                : s.trashHeaderTitle,
+            subtitle: isSelectionActive
+                ? (language.isEnglish
+                    ? 'Tap items to toggle selection'
+                    : 'Ketuk item untuk ubah pilihan')
+                : s.trashHeaderSubtitle,
             showBack: true,
           ),
           Expanded(
@@ -106,8 +150,15 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                   );
                 }
 
+                final allSelected = validSelectedIds.length == items.length;
+
                 return ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 36),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    4,
+                    16,
+                    isSelectionActive ? 110 : 36,
+                  ),
                   itemCount: items.length + 1,
                   itemBuilder: (context, index) {
                     if (index == 0) {
@@ -121,19 +172,89 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                           child: Row(
                             children: [
                               Icon(
-                                LucideIcons.info,
+                                isSelectionActive
+                                    ? LucideIcons.listChecks
+                                    : LucideIcons.info,
                                 size: 17,
                                 color: theme.colorScheme.primary,
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  s.trashCountNotice(items.length),
+                                  isSelectionActive
+                                      ? (language.isEnglish
+                                          ? '${validSelectedIds.length} of ${items.length} selected'
+                                          : '${validSelectedIds.length} dari ${items.length} dipilih')
+                                      : s.trashCountNotice(items.length),
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     color: theme.colorScheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
+                              if (isSelectionActive) ...[
+                                GestureDetector(
+                                  onTap: () => _toggleSelectAll(items),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      allSelected
+                                          ? (language.isEnglish
+                                              ? 'Clear'
+                                              : 'Batal')
+                                          : (language.isEnglish
+                                              ? 'Select all'
+                                              : 'Pilih semua'),
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        color: theme.colorScheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                if (!allSelected) ...[
+                                  const SizedBox(width: 6),
+                                  GestureDetector(
+                                    onTap: _clearSelection,
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 4,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        language.isEnglish ? 'Cancel' : 'Batal',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ] else
+                                GestureDetector(
+                                  onTap: () => _toggleSelectAll(items),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 2,
+                                    ),
+                                    child: Text(
+                                      language.isEnglish ? 'Select' : 'Pilih',
+                                      style:
+                                          theme.textTheme.labelMedium?.copyWith(
+                                        color: theme.colorScheme.primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                             ],
                           ),
                         ),
@@ -149,96 +270,118 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                     final badgeColor = tx.categoryColorHex != null
                         ? Color(tx.categoryColorHex!)
                         : (isIncome ? ds.incomeSurface : ds.expenseSurface);
+                    final isSelected = _selectedIds.contains(tx.id);
 
-                    return MihuuSurfaceCard(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 40,
-                                height: 40,
-                                decoration: BoxDecoration(
-                                  color: badgeColor.withValues(alpha: 0.34),
-                                  borderRadius: BorderRadius.circular(12),
+                    return GestureDetector(
+                      onTap: isSelectionActive
+                          ? () => _toggleSelection(tx.id)
+                          : null,
+                      onLongPress: () => _toggleSelection(tx.id),
+                      child: MihuuSurfaceCard(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                if (isSelectionActive) ...[
+                                  Icon(
+                                    isSelected
+                                        ? LucideIcons.circleCheck
+                                        : LucideIcons.circle,
+                                    size: 20,
+                                    color: isSelected
+                                        ? theme.colorScheme.primary
+                                        : theme.colorScheme.outline,
+                                  ),
+                                  const SizedBox(width: 10),
+                                ],
+                                Container(
+                                  width: 40,
+                                  height: 40,
+                                  decoration: BoxDecoration(
+                                    color: badgeColor.withValues(alpha: 0.34),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Icon(
+                                    categoryIconFromKey(tx.categoryIconKey),
+                                    size: 18,
+                                    color: theme.colorScheme.onSurface,
+                                  ),
                                 ),
-                                child: Icon(
-                                  categoryIconFromKey(tx.categoryIconKey),
-                                  size: 18,
-                                  color: theme.colorScheme.onSurface,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      tx.title,
-                                      style:
-                                          theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        tx.title,
+                                        style: theme.textTheme.titleSmall
+                                            ?.copyWith(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
+                                      Text(
+                                        s.trashDeletedMeta(
+                                          dateFormat.format(deletedAt),
+                                          daysLeft,
+                                        ),
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Text(
+                                  CurrencyFormatter.formatSigned(
+                                    tx.amount,
+                                    isIncome: isIncome,
+                                  ),
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: isIncome
+                                        ? ds.incomeColor
+                                        : ds.expenseColor,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (!isSelectionActive) ...[
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: MihuuButton(
+                                      label: s.restore,
+                                      icon: LucideIcons.rotateCcw,
+                                      variant: MihuuButtonVariant.soft,
+                                      height: 38,
+                                      onPressed: () => _restore(tx, s),
                                     ),
-                                    Text(
-                                      s.trashDeletedMeta(
-                                        dateFormat.format(deletedAt),
-                                        daysLeft,
-                                      ),
-                                      style:
-                                          theme.textTheme.labelSmall?.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              Text(
-                                CurrencyFormatter.formatSigned(
-                                  tx.amount,
-                                  isIncome: isIncome,
-                                ),
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: isIncome
-                                      ? ds.incomeColor
-                                      : ds.expenseColor,
-                                  fontFeatures: const [
-                                    FontFeature.tabularFigures(),
-                                  ],
-                                ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  MihuuButton(
+                                    label: s.deletePermanently,
+                                    icon: LucideIcons.trash2,
+                                    variant: MihuuButtonVariant.secondary,
+                                    height: 38,
+                                    onPressed: () => _deletePermanently(tx, s),
+                                  ),
+                                ],
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: MihuuButton(
-                                  label: s.restore,
-                                  icon: LucideIcons.rotateCcw,
-                                  variant: MihuuButtonVariant.soft,
-                                  height: 38,
-                                  onPressed: () => _restore(tx, s),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              MihuuButton(
-                                label: s.deletePermanently,
-                                icon: LucideIcons.trash2,
-                                variant: MihuuButtonVariant.secondary,
-                                height: 38,
-                                onPressed: () => _deletePermanently(tx, s),
-                              ),
-                            ],
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     );
                   },
@@ -246,9 +389,107 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
               },
             ),
           ),
+          if (isSelectionActive)
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                child: MihuuSurfaceCard(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: MihuuButton(
+                          label: language.isEnglish
+                              ? 'Restore (${validSelectedIds.length})'
+                              : 'Pulihkan (${validSelectedIds.length})',
+                          icon: LucideIcons.rotateCcw,
+                          variant: MihuuButtonVariant.soft,
+                          height: 42,
+                          onPressed: _isBatchBusy
+                              ? null
+                              : () => _batchRestore(
+                                    validSelectedIds,
+                                    language.isEnglish,
+                                  ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: MihuuButton(
+                          label: language.isEnglish
+                              ? 'Delete (${validSelectedIds.length})'
+                              : 'Hapus (${validSelectedIds.length})',
+                          icon: LucideIcons.trash2,
+                          variant: MihuuButtonVariant.secondary,
+                          height: 42,
+                          onPressed: _isBatchBusy
+                              ? null
+                              : () => _batchDeletePermanently(
+                                    validSelectedIds,
+                                    language.isEnglish,
+                                  ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );
+  }
+
+  Future<void> _batchRestore(List<int> ids, bool isEnglish) async {
+    setState(() => _isBatchBusy = true);
+    try {
+      final repo = ref.read(transactionRepositoryProvider);
+      for (final id in ids) {
+        await repo.restoreTransaction(id);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      showMihuuToast(
+        context,
+        isEnglish
+            ? '${ids.length} transactions restored'
+            : '${ids.length} transaksi dipulihkan',
+      );
+    } finally {
+      if (mounted) setState(() => _isBatchBusy = false);
+    }
+  }
+
+  Future<void> _batchDeletePermanently(List<int> ids, bool isEnglish) async {
+    final confirmed = await showMihuuConfirmDialog(
+      context,
+      title: isEnglish
+          ? 'Delete ${ids.length} transactions?'
+          : 'Hapus ${ids.length} transaksi?',
+      message: isEnglish
+          ? 'Selected transactions will be permanently deleted and cannot be restored.'
+          : 'Transaksi yang dipilih akan dihapus permanen dan tidak bisa dipulihkan lagi.',
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _isBatchBusy = true);
+    try {
+      final repo = ref.read(transactionRepositoryProvider);
+      for (final id in ids) {
+        await repo.permanentlyDeleteTransaction(id);
+      }
+      if (!mounted) return;
+      _clearSelection();
+      showMihuuToast(
+        context,
+        isEnglish
+            ? '${ids.length} transactions deleted permanently'
+            : '${ids.length} transaksi dihapus permanen',
+      );
+    } finally {
+      if (mounted) setState(() => _isBatchBusy = false);
+    }
   }
 
   Future<void> _restore(TransactionEntity tx, AppStrings s) async {

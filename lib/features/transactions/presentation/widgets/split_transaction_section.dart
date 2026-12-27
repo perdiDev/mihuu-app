@@ -78,34 +78,34 @@ class SplitTransactionSection extends ConsumerWidget {
     final remaining = totalAmount - allocated;
     final matched = totalAmount > 0 && remaining == 0;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: enabled
-            ? theme.colorScheme.primary.withValues(alpha: 0.06)
-            : theme.colorScheme.onSurface.withValues(alpha: 0.04),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: enabled
-              ? theme.colorScheme.primary.withValues(alpha: 0.35)
-              : ds.cardBorder.withValues(alpha: 0.45),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          MihuuPressable(
-            onTap: onToggle,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        MihuuPressable(
+          onTap: onToggle,
+          pressedScale: 0.99,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
             child: Row(
               children: [
-                Icon(
-                  enabled ? LucideIcons.squareCheck : LucideIcons.split,
-                  size: 20,
-                  color: enabled
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurfaceVariant,
+                Container(
+                  width: 34,
+                  height: 34,
+                  decoration: BoxDecoration(
+                    color: enabled
+                        ? theme.colorScheme.primary.withValues(alpha: 0.14)
+                        : theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    LucideIcons.split,
+                    size: 17,
+                    color: enabled
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -116,6 +116,7 @@ class SplitTransactionSection extends ConsumerWidget {
                           fontWeight: FontWeight.w700,
                         ),
                       ),
+                      const SizedBox(height: 1),
                       Text(
                         s.splitSubtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -125,61 +126,92 @@ class SplitTransactionSection extends ConsumerWidget {
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
+                _SplitTogglePill(active: enabled),
               ],
             ),
           ),
-          if (enabled) ...[
+        ),
+        if (enabled) ...[
+          const SizedBox(height: 12),
+          for (var i = 0; i < rows.length; i++) ...[
+            Divider(
+              height: 1,
+              thickness: 1,
+              color: ds.cardBorder.withValues(alpha: 0.4),
+            ),
             const SizedBox(height: 12),
-            for (var i = 0; i < rows.length; i++) ...[
-              _SplitRowCard(
-                index: i,
-                row: rows[i],
-                categories: categories,
-                canRemove: rows.length > 2,
-                s: s,
-                onRemove: () => onRemoveRow(i),
-                onChanged: onChanged,
-              ),
-              const SizedBox(height: 8),
-            ],
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    matched
-                        ? s.splitMatched
-                        : remaining > 0
-                            ? s.splitRemaining(
-                                CurrencyFormatter.format(remaining),
-                              )
-                            : s.splitOver(
-                                CurrencyFormatter.format(-remaining),
-                              ),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
+            _SplitRowItem(
+              index: i,
+              row: rows[i],
+              categories: categories,
+              canRemove: rows.length > 2,
+              s: s,
+              onRemove: () => onRemoveRow(i),
+              onChanged: onChanged,
+            ),
+            if (i < rows.length - 1) const SizedBox(height: 12),
+          ],
+          const SizedBox(height: 12),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: ds.cardBorder.withValues(alpha: 0.4),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      matched ? LucideIcons.circleCheck : LucideIcons.info,
+                      size: 15,
                       color: matched ? ds.incomeColor : ds.expenseColor,
                     ),
-                  ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        matched
+                            ? s.splitMatched
+                            : remaining > 0
+                                ? s.splitRemaining(
+                                    CurrencyFormatter.format(remaining),
+                                  )
+                                : s.splitOver(
+                                    CurrencyFormatter.format(-remaining),
+                                  ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: matched ? ds.incomeColor : ds.expenseColor,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-                MihuuButton(
-                  label: s.splitAdd,
-                  icon: LucideIcons.plus,
-                  variant: MihuuButtonVariant.secondary,
-                  height: 36,
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  onPressed: onAddRow,
-                ),
-              ],
-            ),
-          ],
+              ),
+              const SizedBox(width: 8),
+              MihuuButton(
+                label: s.splitAdd,
+                icon: LucideIcons.plus,
+                variant: MihuuButtonVariant.soft,
+                height: 36,
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                onPressed: onAddRow,
+              ),
+            ],
+          ),
         ],
-      ),
+      ],
     );
   }
 }
 
-class _SplitRowCard extends StatelessWidget {
-  const _SplitRowCard({
+class _SplitRowItem extends StatelessWidget {
+  const _SplitRowItem({
     required this.index,
     required this.row,
     required this.categories,
@@ -201,93 +233,155 @@ class _SplitRowCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final inputRadius = (ds.buttonRadius * 0.85).clamp(12.0, 16.0);
 
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: ds.cardBackground,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: ds.cardBorder.withValues(alpha: 0.6)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Text(
+              s.splitPart(index + 1),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+            if (canRemove)
+              MihuuIconButton(
+                icon: LucideIcons.x,
+                tooltip: s.splitRemovePart,
+                size: 28,
+                iconSize: 14,
+                bordered: false,
+                backgroundColor:
+                    theme.colorScheme.onSurface.withValues(alpha: 0.05),
+                onPressed: onRemove,
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: categories.map((cat) {
+              final selected = cat.id == row.categoryId;
+              final chipColor = Color(cat.colorHex);
+              return Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: MihuuChip(
+                  label: cat.name,
+                  icon: categoryIconFromKey(cat.iconKey),
+                  selected: selected,
+                  selectedBackground: chipColor.withValues(alpha: 0.55),
+                  selectedForeground: theme.colorScheme.onSurface,
+                  unselectedBackground: chipColor.withValues(alpha: 0.14),
+                  onTap: () {
+                    row.categoryId = cat.id;
+                    onChanged();
+                  },
+                ),
+              );
+            }).toList(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+            borderRadius: BorderRadius.circular(inputRadius),
+            border: Border.all(
+              color: ds.cardBorder.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Row(
             children: [
               Text(
-                s.splitPart(index + 1),
-                style: theme.textTheme.labelSmall?.copyWith(
+                'Rp',
+                style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const Spacer(),
-              if (canRemove)
-                MihuuIconButton(
-                  icon: LucideIcons.x,
-                  tooltip: s.splitRemovePart,
-                  size: 26,
-                  iconSize: 14,
-                  bordered: false,
-                  onPressed: onRemove,
+              const SizedBox(width: 8),
+              Container(
+                width: 1,
+                height: 18,
+                color: ds.cardBorder.withValues(alpha: 0.55),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: TextField(
+                  controller: row.amountController,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: const [RupiahInputFormatter()],
+                  onChanged: (_) => onChanged(),
+                  cursorColor: theme.colorScheme.primary,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                  decoration: InputDecoration(
+                    hintText: s.splitAmountHint,
+                    hintStyle: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant
+                          .withValues(alpha: 0.65),
+                    ),
+                    isDense: true,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    disabledBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
                 ),
+              ),
             ],
           ),
-          const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: categories.map((cat) {
-                final selected = cat.id == row.categoryId;
-                final chipColor = Color(cat.colorHex);
-                return Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: MihuuChip(
-                    label: cat.name,
-                    icon: categoryIconFromKey(cat.iconKey),
-                    selected: selected,
-                    selectedBackground: chipColor.withValues(alpha: 0.55),
-                    selectedForeground: theme.colorScheme.onSurface,
-                    unselectedBackground: chipColor.withValues(alpha: 0.14),
-                    onTap: () {
-                      row.categoryId = cat.id;
-                      onChanged();
-                    },
-                  ),
-                );
-              }).toList(),
-            ),
+        ),
+      ],
+    );
+  }
+}
+
+class _SplitTogglePill extends StatelessWidget {
+  const _SplitTogglePill({required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: 42,
+      height: 24,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: active
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurface.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: active ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: active ? ds.onPrimarySafe : ds.cardBackground,
+            shape: BoxShape.circle,
           ),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: TextField(
-              controller: row.amountController,
-              keyboardType: TextInputType.number,
-              inputFormatters: const [RupiahInputFormatter()],
-              onChanged: (_) => onChanged(),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              decoration: InputDecoration(
-                prefixText: 'Rp ',
-                prefixStyle: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                  fontWeight: FontWeight.w700,
-                ),
-                hintText: s.splitAmountHint,
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

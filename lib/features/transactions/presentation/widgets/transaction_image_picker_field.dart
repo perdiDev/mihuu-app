@@ -31,21 +31,52 @@ class TransactionImagePickerField extends ConsumerWidget {
     final ds = MihuuDesignSystem.of(context);
     final language = ref.watch(userProfileProvider.select((p) => p.language));
     final s = AppStrings.of(language);
-    final radius = (ds.cardRadius * 0.72).clamp(12.0, 18.0);
+    final radius = (ds.buttonRadius * 0.85).clamp(12.0, 16.0);
     final hasImage = imagePath != null && imagePath!.isNotEmpty;
 
     if (!hasImage) {
-      return MihuuButton(
-        label: isPicking ? s.imgPickerOpening : s.imgPickerAdd,
-        icon: isPicking
-            ? LucideIcons.clock
-            : LucideIcons.image,
-        variant: MihuuButtonVariant.secondary,
-        alignment: Alignment.centerLeft,
-        expand: true,
-        height: 48,
-        padding: const EdgeInsets.symmetric(horizontal: 14),
-        onPressed: isPicking ? null : onPick,
+      return MihuuPressable(
+        onTap: isPicking ? null : onPick,
+        pressedScale: 0.985,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.03),
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: ds.cardBorder.withValues(alpha: 0.6),
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  isPicking ? LucideIcons.clock : LucideIcons.imagePlus,
+                  size: 17,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  isPicking ? s.imgPickerOpening : s.imgPickerAdd,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w500,
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
@@ -54,9 +85,9 @@ class TransactionImagePickerField extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.04),
+        color: ds.cardBackground.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: ds.cardBorder.withValues(alpha: 0.7)),
+        border: Border.all(color: ds.cardBorder.withValues(alpha: 0.68)),
       ),
       child: Row(
         children: [

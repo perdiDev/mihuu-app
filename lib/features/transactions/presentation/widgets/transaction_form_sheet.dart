@@ -116,6 +116,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   bool _isPickingImage = false;
   String? _errorMessage;
   bool _isSaving = false;
+  bool _isSubmitting = false;
   final _amountFieldKey = GlobalKey();
   int _amountShakeToken = 0;
   bool _amountErrorHighlighted = false;
@@ -319,14 +320,19 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     if (chips.isEmpty) return const SizedBox.shrink();
 
     final colorScheme = Theme.of(context).colorScheme;
+    final ds = MihuuDesignSystem.of(context);
+    final fieldRadius = (ds.buttonRadius * 0.85).clamp(12.0, 16.0);
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(
-          color: colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
-          borderRadius: BorderRadius.circular(14),
+          color: colorScheme.primary.withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(fieldRadius),
+          border: Border.all(
+            color: colorScheme.primary.withValues(alpha: 0.2),
+          ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,8 +634,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                const _SheetDragHandle(),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 14, 12, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 12, 8),
                   child: Row(
                     children: [
                       Expanded(
@@ -797,11 +804,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    const _SheetDragHandle(),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            'Tag / Hashtag',
+                            'Hashtag',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w800,
                             ),
@@ -822,13 +830,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                       controller: _tagController,
                       label: ref.read(userProfileProvider).language ==
                               AppLanguage.en
-                          ? 'Tag / Hashtag (optional)'
-                          : 'Tag / Hashtag (opsional)',
+                          ? 'Hashtag (optional)'
+                          : 'Hashtag (opsional)',
                       hint: ref.read(userProfileProvider).language ==
                               AppLanguage.en
                           ? 'E.g. #discount #groceries #trip'
                           : 'Mis. #jastip #diskon #barengteman',
-                      prefixIcon: LucideIcons.tag,
+                      prefixIcon: LucideIcons.hash,
                       textCapitalization: TextCapitalization.none,
                       textInputAction: TextInputAction.done,
                       onChanged: (_) {
@@ -881,6 +889,16 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   }
 
   Future<void> _save({bool continueEntry = false}) async {
+    if (_isSaving || _isSubmitting) return;
+    _isSubmitting = true;
+    try {
+      await _performSave(continueEntry: continueEntry);
+    } finally {
+      _isSubmitting = false;
+    }
+  }
+
+  Future<void> _performSave({bool continueEntry = false}) async {
     final amount = AmountExpressionEvaluator.evaluate(_amountExpression);
     if (amount == null && _amountExpression.isNotEmpty) {
       HapticFeedback.heavyImpact();
@@ -918,12 +936,20 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           );
       if (duplicates.isNotEmpty && mounted) {
         final dup = duplicates.first;
-        final timeStr = DateFormat('HH:mm', 'id_ID').format(dup.occurredAt.toLocal());
+        final isEn = ref.read(userProfileProvider).language.isEnglish;
+        final timeStr =
+            DateFormat('HH:mm', isEn ? 'en_US' : 'id_ID').format(
+          dup.occurredAt.toLocal(),
+        );
         final keepSaving = await showMihuuConfirmDialog(
           context,
-          title: 'Kayaknya catatan ganda?',
-          message:
-              'Sudah ada "${dup.title}" sebesar ${CurrencyFormatter.format(dup.amount)} di kategori yang sama (pukul $timeStr). Tetap simpan transaksi ini?',
+          title: isEn ? 'Looks like a duplicate?' : 'Kayaknya catatan ganda?',
+          message: isEn
+              ? '"${dup.title}" for ${CurrencyFormatter.format(dup.amount)} is already recorded in the same category ($timeStr). Save this transaction anyway?'
+              : 'Sudah ada "${dup.title}" sebesar ${CurrencyFormatter.format(dup.amount)} di kategori yang sama (pukul $timeStr). Tetap simpan transaksi ini?',
+          cancelLabel: isEn ? 'Cancel' : 'Batal',
+          confirmLabel: isEn ? 'Keep Saving' : 'Tetap Simpan',
+          destructive: false,
         );
         if (!keepSaving) return;
       }
@@ -937,7 +963,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     });
 
     try {
-      final splits = _splitEnabled
+      final splits = (_type == TransactionKind.expense && _splitEnabled)
           ? _splitRows.map((r) => r.toEntity()).toList()
           : const <TransactionSplitEntity>[];
       final rawTitle = _titleController.text.trim();
@@ -1018,10 +1044,31 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       }
       _clearDraft();
       if (mounted) {
-        if (continueEntry && widget.existing == null) {
-          final savedLabel = _titleController.text.trim().isEmpty
-              ? CurrencyFormatter.format(amount)
-              : '${_titleController.text.trim()} (${CurrencyFormatter.format(amount)})';
+        final savedLabel = _titleController.text.trim().isEmpty
+            ? CurrencyFormatter.format(amount)
+            : '${_titleController.text.trim()} (${CurrencyFormatter.format(amount)})';
+        final language = ref.read(userProfileProvider).language;
+        final isExpense = _type == TransactionKind.expense;
+        final isEditingExisting = widget.existing != null;
+        final toastType =
+            isExpense ? MihuuToastType.expense : MihuuToastType.income;
+        final toastTitle = isEditingExisting
+            ? (isExpense
+                ? (language.isEnglish
+                    ? 'Expense updated'
+                    : 'Pengeluaran diperbarui')
+                : (language.isEnglish
+                    ? 'Income updated'
+                    : 'Pemasukan diperbarui'))
+            : (isExpense
+                ? (language.isEnglish
+                    ? 'Expense saved'
+                    : 'Pengeluaran tersimpan')
+                : (language.isEnglish
+                    ? 'Income saved'
+                    : 'Pemasukan tersimpan'));
+
+        if (continueEntry && !isEditingExisting) {
           setState(() {
             _amountExpression = '';
             _titleController.clear();
@@ -1041,11 +1088,17 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           });
           showMihuuToast(
             context,
-            AppStrings.of(
-              ref.read(userProfileProvider).language,
-            ).txFormSavedContinue(savedLabel),
+            AppStrings.of(language).txFormSavedContinue(savedLabel),
+            title: toastTitle,
+            type: toastType,
           );
         } else {
+          showMihuuToast(
+            context,
+            savedLabel,
+            title: toastTitle,
+            type: toastType,
+          );
           Navigator.of(context).pop();
         }
       }
@@ -1143,7 +1196,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                     return false;
                   },
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1151,13 +1204,19 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                           Container(
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 9,
+                              horizontal: 14,
+                              vertical: 10,
                             ),
                             decoration: BoxDecoration(
                               color: theme.colorScheme.primary
-                                  .withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(12),
+                                  .withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(
+                                (ds.buttonRadius * 0.85).clamp(12.0, 16.0),
+                              ),
+                              border: Border.all(
+                                color: theme.colorScheme.primary
+                                    .withValues(alpha: 0.24),
+                              ),
                             ),
                             child: Row(
                               children: [
@@ -1204,18 +1263,20 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                           selected: _type,
                           s: s,
                           onChanged: (next) {
+                            if (next == _type) return;
+                            HapticFeedback.selectionClick();
                             setState(() {
                               _type = next;
                               _selectedCategoryId = null;
                             });
                           },
                         ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         ShakeErrorWrapper(
                           key: _amountFieldKey,
                           shakeToken: _amountShakeToken,
                           highlighted: _amountErrorHighlighted,
-                          borderRadius: 18,
+                          borderRadius: (ds.cardRadius * 0.85).clamp(14.0, 22.0),
                           child: _AmountDisplayCard(
                             expression: _amountExpression,
                             previewAmount: previewAmount,
@@ -1233,15 +1294,11 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             },
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          s.filterCategory,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 14),
+                        _FormSectionCard(
+                          children: [
+                            _FormSectionLabel(label: s.filterCategory),
+                            const SizedBox(height: 8),
                         categoriesAsync.when(
                           loading: () => const Padding(
                             padding: EdgeInsets.symmetric(vertical: 8),
@@ -1300,7 +1357,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                   ),
                                   decoration: BoxDecoration(
                                     color: chipColor.withValues(alpha: 0.14),
-                                    borderRadius: BorderRadius.circular(14),
+                                    borderRadius: BorderRadius.circular(
+                                      (ds.buttonRadius * 0.85).clamp(12.0, 16.0),
+                                    ),
                                     border: Border.all(
                                       color: ds.cardBorder
                                           .withValues(alpha: 0.65),
@@ -1340,7 +1399,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                         ),
                                       ),
                                       Icon(
-                                        LucideIcons.chevronDown,
+                                        LucideIcons.chevronRight,
                                         size: 18,
                                         color: theme
                                             .colorScheme.onSurfaceVariant,
@@ -1445,14 +1504,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             );
                           },
                         ),
-                        const SizedBox(height: 16),
-                        Text(
-                          s.filterWallet,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
+                        const SizedBox(height: 14),
+                        _FormSectionLabel(label: s.filterWallet),
                         const SizedBox(height: 8),
                         cardsAsync.when(
                           loading: () => const Padding(
@@ -1485,20 +1538,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                               child: Row(
                                 children: cards.map((card) {
                                   final selected = card.id == _selectedCardId;
-                                  final chipColor = Color(card.colorHex);
                                   return Padding(
-                                    padding: const EdgeInsets.only(right: 8),
-                                    child: MihuuChip(
-                                      label: card.name,
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: _WalletChipCard(
+                                      name: card.name,
                                       icon: cardIconFromKey(card.iconKey),
+                                      color: Color(card.colorHex),
                                       selected: selected,
-                                      selectedBackground:
-                                          chipColor.withValues(alpha: 0.22),
-                                      selectedForeground:
-                                          theme.colorScheme.onSurface,
-                                      unselectedBackground:
-                                          chipColor.withValues(alpha: 0.08),
-                                      selectedBorderColor: chipColor,
                                       onTap: () {
                                         _dismissAllKeyboards();
                                         setState(
@@ -1572,282 +1618,378 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                             ),
                           ],
                         ),
-                        if (_type == TransactionKind.expense) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            s.txFormMoodLabel,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: SpendingMood.values.map((mood) {
-                                final selected = _mood == mood;
-                                final moodColor = spendingMoodColor(mood);
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: MihuuChip(
-                                    label: mood.label,
-                                    icon: spendingMoodIcon(mood),
-                                    selected: selected,
-                                    selectedBackground:
-                                        moodColor.withValues(alpha: 0.2),
-                                    selectedForeground: moodColor,
-                                    unselectedBackground:
-                                        moodColor.withValues(alpha: 0.07),
-                                    selectedBorderColor: moodColor,
-                                    onTap: () {
-                                      _dismissAllKeyboards();
-                                      setState(
-                                        () => _mood = selected ? null : mood,
-                                      );
-                                    },
-                                  ),
-                                );
-                              }).toList(),
-                            ),
-                          ),
-                        ],
-                        if ((categoriesAsync.value?.length ?? 0) >= 2) ...[
-                          const SizedBox(height: 16),
-                          SplitTransactionSection(
-                            enabled: _splitEnabled,
-                            totalAmount: effectiveAmount ?? 0,
-                            categories: categoriesAsync.value!,
-                            rows: _splitRows,
-                            onToggle: () {
-                              final categories = categoriesAsync.value!;
-                              _dismissAllKeyboards();
-                              setState(() {
-                                _splitEnabled = !_splitEnabled;
-                                if (_splitEnabled && _splitRows.isEmpty) {
-                                  final total = effectiveAmount ?? 0;
-                                  final half = total ~/ 2;
-                                  _splitRows.add(
-                                    SplitDraftRow(
-                                      categoryId: _selectedCategoryId ??
-                                          categories[0].id,
-                                      amount: half,
-                                    ),
-                                  );
-                                  _splitRows.add(
-                                    SplitDraftRow(
-                                      categoryId: categories[1].id,
-                                      amount: total - half,
-                                    ),
-                                  );
-                                }
-                              });
-                            },
-                            onAddRow: () {
-                              final categories = categoriesAsync.value!;
-                              setState(() {
-                                _splitRows.add(
-                                  SplitDraftRow(
-                                    categoryId: categories.first.id,
-                                  ),
-                                );
-                              });
-                            },
-                            onRemoveRow: (idx) {
-                              setState(() {
-                                final removed = _splitRows.removeAt(idx);
-                                removed.dispose();
-                              });
-                            },
-                            onChanged: () => setState(() {}),
-                          ),
-                        ],
-                        const SizedBox(height: 16),
-                        Text(
-                          s.txFormTagLabel,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          ],
                         ),
-                        const SizedBox(height: 8),
-                        MihuuPressable(
-                          onTap: _openTagDrawer,
-                          pressedScale: 0.985,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
+                        const SizedBox(height: 12),
+                        _FormSectionCard(
+                          children: [
+                            AnimatedSize(
+                              duration: const Duration(milliseconds: 280),
+                              curve: const Cubic(0.22, 1, 0.36, 1),
+                              alignment: Alignment.topCenter,
+                              child: _type == TransactionKind.expense
+                                  ? Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        _FormSectionLabel(
+                                          label: s.txFormMoodLabel,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: Row(
+                                            children: SpendingMood.values
+                                                .map((mood) {
+                                              final selected = _mood == mood;
+                                              final moodColor =
+                                                  spendingMoodColor(mood);
+                                              return Padding(
+                                                padding: const EdgeInsets.only(
+                                                  right: 8,
+                                                ),
+                                                child: MihuuChip(
+                                                  label: mood.label,
+                                                  icon: spendingMoodIcon(mood),
+                                                  selected: selected,
+                                                  selectedBackground: moodColor
+                                                      .withValues(alpha: 0.2),
+                                                  selectedForeground: moodColor,
+                                                  unselectedBackground:
+                                                      moodColor.withValues(
+                                                    alpha: 0.07,
+                                                  ),
+                                                  selectedBorderColor:
+                                                      moodColor,
+                                                  onTap: () {
+                                                    _dismissAllKeyboards();
+                                                    setState(
+                                                      () => _mood = selected
+                                                          ? null
+                                                          : mood,
+                                                    );
+                                                  },
+                                                ),
+                                              );
+                                            }).toList(),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 14),
+                                      ],
+                                    )
+                                  : const SizedBox(width: double.infinity),
                             ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.04),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: ds.cardBorder.withValues(alpha: 0.65),
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  LucideIcons.tag,
-                                  size: 16,
-                                  color: theme.colorScheme.onSurfaceVariant,
+                            _FormSectionLabel(label: s.txFormTagLabel),
+                            const SizedBox(height: 8),
+                            MihuuPressable(
+                              onTap: _openTagDrawer,
+                              pressedScale: 0.985,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    _tagController.text.trim().isEmpty
-                                        ? s.txFormTagHint
-                                        : _tagController.text.trim(),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: _tagController.text.trim().isEmpty
-                                          ? theme.colorScheme.onSurfaceVariant
-                                          : theme.colorScheme.onSurface,
-                                      fontWeight:
-                                          _tagController.text.trim().isEmpty
-                                              ? FontWeight.w500
-                                              : FontWeight.w600,
-                                    ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.03),
+                                  borderRadius: BorderRadius.circular(
+                                    (ds.buttonRadius * 0.85).clamp(12.0, 16.0),
+                                  ),
+                                  border: Border.all(
+                                    color: ds.cardBorder.withValues(alpha: 0.6),
                                   ),
                                 ),
-                                Icon(
-                                  LucideIcons.chevronDown,
-                                  size: 18,
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        TransactionImagePickerField(
-                          imagePath: _imagePath,
-                          isPicking: _isPickingImage,
-                          onPick: _pickImage,
-                          onRemove: () {
-                            _dismissAllKeyboards();
-                            setState(() => _imagePath = null);
-                          },
-                        ),
-                        if (_type == TransactionKind.expense &&
-                            widget.existing == null) ...[
-                          const SizedBox(height: 12),
-                          Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.onSurface
-                                  .withValues(alpha: 0.04),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                MihuuPressable(
-                                  onTap: () {
-                                    _dismissAllKeyboards();
-                                    setState(
-                                      () => _trackWarranty = !_trackWarranty,
-                                    );
-                                  },
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _trackWarranty
-                                            ? LucideIcons.squareCheck
-                                            : LucideIcons.square,
-                                        size: 20,
-                                        color: _trackWarranty
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 34,
+                                      height: 34,
+                                      decoration: BoxDecoration(
+                                        color: _tagController.text
+                                                .trim()
+                                                .isNotEmpty
+                                            ? theme.colorScheme.primary
+                                                .withValues(alpha: 0.14)
+                                            : theme.colorScheme.onSurface
+                                                .withValues(alpha: 0.06),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Icon(
+                                        LucideIcons.hash,
+                                        size: 16,
+                                        color: _tagController.text
+                                                .trim()
+                                                .isNotEmpty
                                             ? theme.colorScheme.primary
                                             : theme
                                                 .colorScheme.onSurfaceVariant,
                                       ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Text(
-                                          s.txFormTrackWarranty,
-                                          style: theme.textTheme.labelLarge
-                                              ?.copyWith(
-                                            fontWeight: FontWeight.w700,
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Text(
+                                        _tagController.text.trim().isEmpty
+                                            ? s.txFormTagHint
+                                            : _tagController.text.trim(),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                          color: _tagController.text.trim().isEmpty
+                                              ? theme.colorScheme.onSurfaceVariant
+                                              : theme.colorScheme.onSurface,
+                                          fontWeight:
+                                              _tagController.text.trim().isEmpty
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TransactionImagePickerField(
+                              imagePath: _imagePath,
+                              isPicking: _isPickingImage,
+                              onPick: _pickImage,
+                              onRemove: () {
+                                _dismissAllKeyboards();
+                                setState(() => _imagePath = null);
+                              },
+                            ),
+                            const SizedBox(height: 14),
+                            MihuuTextField(
+                              controller: _noteController,
+                              focusNode: _noteFocusNode,
+                              label: s.txFormNoteLabel,
+                              hint: s.txFormNoteHint,
+                              maxLines: 2,
+                              textCapitalization: TextCapitalization.sentences,
+                            ),
+                          ],
+                        ),
+                        AnimatedSize(
+                          duration: const Duration(milliseconds: 280),
+                          curve: const Cubic(0.22, 1, 0.36, 1),
+                          alignment: Alignment.topCenter,
+                          child: _type == TransactionKind.expense &&
+                                  ((categoriesAsync.value?.length ?? 0) >= 2 ||
+                                      widget.existing == null)
+                              ? Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: _FormSectionCard(
+                                    children: [
+                                      if ((categoriesAsync.value?.length ??
+                                              0) >=
+                                          2)
+                                        SplitTransactionSection(
+                                          enabled: _splitEnabled,
+                                          totalAmount: effectiveAmount ?? 0,
+                                          categories: categoriesAsync.value!,
+                                          rows: _splitRows,
+                                          onToggle: () {
+                                            final categories =
+                                                categoriesAsync.value!;
+                                            _dismissAllKeyboards();
+                                            setState(() {
+                                              _splitEnabled = !_splitEnabled;
+                                              if (_splitEnabled &&
+                                                  _splitRows.isEmpty) {
+                                                final total =
+                                                    effectiveAmount ?? 0;
+                                                final half = total ~/ 2;
+                                                _splitRows.add(
+                                                  SplitDraftRow(
+                                                    categoryId:
+                                                        _selectedCategoryId ??
+                                                            categories[0].id,
+                                                    amount: half,
+                                                  ),
+                                                );
+                                                _splitRows.add(
+                                                  SplitDraftRow(
+                                                    categoryId:
+                                                        categories[1].id,
+                                                    amount: total - half,
+                                                  ),
+                                                );
+                                              }
+                                            });
+                                          },
+                                          onAddRow: () {
+                                            final categories =
+                                                categoriesAsync.value!;
+                                            setState(() {
+                                              _splitRows.add(
+                                                SplitDraftRow(
+                                                  categoryId:
+                                                      categories.first.id,
+                                                ),
+                                              );
+                                            });
+                                          },
+                                          onRemoveRow: (idx) {
+                                            setState(() {
+                                              final removed =
+                                                  _splitRows.removeAt(idx);
+                                              removed.dispose();
+                                            });
+                                          },
+                                          onChanged: () => setState(() {}),
+                                        ),
+                                      if ((categoriesAsync.value?.length ??
+                                                  0) >=
+                                              2 &&
+                                          widget.existing == null)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 14,
+                                          ),
+                                          child: Divider(
+                                            height: 1,
+                                            thickness: 1,
+                                            color: ds.cardBorder
+                                                .withValues(alpha: 0.45),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                if (_trackWarranty) ...[
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      MihuuChip(
-                                        label: s.txFormWarranty,
-                                        icon: LucideIcons.shieldCheck,
-                                        selected: _trackKind ==
-                                            TrackedItemKind.warranty,
-                                        onTap: () => setState(() {
-                                          _trackKind = TrackedItemKind.warranty;
-                                          _trackDurationDays = 365;
-                                        }),
-                                      ),
-                                      MihuuChip(
-                                        label: s.txFormRestock,
-                                        icon: LucideIcons.refreshCw,
-                                        selected: _trackKind ==
-                                            TrackedItemKind.restock,
-                                        onTap: () => setState(() {
-                                          _trackKind = TrackedItemKind.restock;
-                                          _trackDurationDays = 60;
-                                        }),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      (label: s.txFormDuration30d, days: 30),
-                                      (label: s.txFormDuration60d, days: 60),
-                                      (label: s.txFormDuration6m, days: 180),
-                                      (label: s.txFormDuration1y, days: 365),
-                                    ].map((opt) {
-                                      return MihuuChip(
-                                        label: opt.label,
-                                        selected:
-                                            _trackDurationDays == opt.days,
-                                        onTap: () => setState(
-                                          () => _trackDurationDays = opt.days,
+                                      if (widget.existing == null)
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            MihuuPressable(
+                                              onTap: () {
+                                                _dismissAllKeyboards();
+                                                setState(
+                                                  () => _trackWarranty =
+                                                      !_trackWarranty,
+                                                );
+                                              },
+                                              pressedScale: 0.99,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  vertical: 2,
                                         ),
-                                      );
-                                    }).toList(),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 34,
+                                              height: 34,
+                                              decoration: BoxDecoration(
+                                                color: _trackWarranty
+                                                    ? theme.colorScheme.primary
+                                                        .withValues(alpha: 0.14)
+                                                    : theme
+                                                        .colorScheme.onSurface
+                                                        .withValues(
+                                                            alpha: 0.06),
+                                                borderRadius:
+                                                    BorderRadius.circular(10),
+                                              ),
+                                              child: Icon(
+                                                LucideIcons.shieldCheck,
+                                                size: 17,
+                                                color: _trackWarranty
+                                                    ? theme.colorScheme.primary
+                                                    : theme.colorScheme
+                                                        .onSurfaceVariant,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Text(
+                                                s.txFormTrackWarranty,
+                                                style: theme
+                                                    .textTheme.labelLarge
+                                                    ?.copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            _FormTogglePill(
+                                              active: _trackWarranty,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                    if (_trackWarranty) ...[
+                                      const SizedBox(height: 12),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          MihuuChip(
+                                            label: s.txFormWarranty,
+                                            icon: LucideIcons.shieldCheck,
+                                            selected: _trackKind ==
+                                                TrackedItemKind.warranty,
+                                            onTap: () => setState(() {
+                                              _trackKind =
+                                                  TrackedItemKind.warranty;
+                                              _trackDurationDays = 365;
+                                            }),
+                                          ),
+                                          MihuuChip(
+                                            label: s.txFormRestock,
+                                            icon: LucideIcons.refreshCw,
+                                            selected: _trackKind ==
+                                                TrackedItemKind.restock,
+                                            onTap: () => setState(() {
+                                              _trackKind =
+                                                  TrackedItemKind.restock;
+                                              _trackDurationDays = 60;
+                                            }),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          (
+                                            label: s.txFormDuration30d,
+                                            days: 30,
+                                          ),
+                                          (
+                                            label: s.txFormDuration60d,
+                                            days: 60,
+                                          ),
+                                          (
+                                            label: s.txFormDuration6m,
+                                            days: 180,
+                                          ),
+                                          (
+                                            label: s.txFormDuration1y,
+                                            days: 365,
+                                          ),
+                                        ].map((opt) {
+                                          return MihuuChip(
+                                            label: opt.label,
+                                            selected:
+                                                _trackDurationDays == opt.days,
+                                            onTap: () => setState(
+                                              () => _trackDurationDays =
+                                                  opt.days,
+                                            ),
+                                          );
+                                        }).toList(),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                    ],
                                   ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        MihuuTextField(
-                          controller: _noteController,
-                          focusNode: _noteFocusNode,
-                          label: s.txFormNoteLabel,
-                          hint: s.txFormNoteHint,
-                          maxLines: 2,
-                          textCapitalization: TextCapitalization.sentences,
+                                )
+                              : const SizedBox(width: double.infinity),
                         ),
                         if (_errorMessage != null) ...[
                           const SizedBox(height: 12),
-                          Text(
-                            _errorMessage!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.error,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
+                          _FormErrorBanner(message: _errorMessage!),
                         ],
                       ],
                     ),
@@ -2009,20 +2151,20 @@ class _AmountDisplayCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
-    final radius = (ds.cardRadius * 0.72).clamp(12.0, 20.0);
+    final radius = (ds.cardRadius * 0.85).clamp(14.0, 22.0);
     final formatted = AmountExpressionEvaluator.formatExpression(expression);
 
     return MihuuPressable(
       onTap: onTap,
       pressedScale: 0.985,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
+        duration: const Duration(milliseconds: 280),
+        curve: const Cubic(0.22, 1, 0.36, 1),
         decoration: BoxDecoration(
-          color: accentSurface.withValues(alpha: 0.55),
+          color: accentSurface.withValues(alpha: 0.58),
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: accentColor.withValues(alpha: isActive ? 0.65 : 0.2),
+            color: accentColor.withValues(alpha: isActive ? 0.65 : 0.22),
             width: isActive ? 1.5 : 1,
           ),
         ),
@@ -2146,39 +2288,77 @@ class _TypeToggleBar extends StatelessWidget {
   final AppStrings s;
   final ValueChanged<TransactionKind> onChanged;
 
+  static const _duration = Duration(milliseconds: 280);
+  static const _curve = Cubic(0.22, 1, 0.36, 1);
+
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final outerRadius = (ds.buttonRadius * 0.95).clamp(12.0, 18.0);
+    final innerRadius = (outerRadius - 4).clamp(8.0, 14.0);
+    final isExpense = selected == TransactionKind.expense;
+    final activeColor = isExpense ? ds.expenseColor : ds.incomeColor;
+    final activeBackground = isExpense ? ds.expenseSurface : ds.incomeSurface;
 
     return Container(
+      height: 46,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: theme.colorScheme.onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
+        color: ds.cardBackground.withValues(alpha: 0.75),
+        borderRadius: BorderRadius.circular(outerRadius),
+        border: Border.all(color: ds.cardBorder.withValues(alpha: 0.55)),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          Expanded(
-            child: _ToggleSegment(
-              label: s.filterExpense,
-              icon: LucideIcons.arrowUpRight,
-              isSelected: selected == TransactionKind.expense,
-              activeColor: ds.expenseColor,
-              activeBackground: ds.expenseSurface,
-              onTap: () => onChanged(TransactionKind.expense),
+          AnimatedAlign(
+            duration: _duration,
+            curve: _curve,
+            alignment:
+                isExpense ? Alignment.centerLeft : Alignment.centerRight,
+            child: FractionallySizedBox(
+              widthFactor: 0.5,
+              heightFactor: 1.0,
+              child: AnimatedContainer(
+                duration: _duration,
+                curve: _curve,
+                decoration: BoxDecoration(
+                  color: activeBackground,
+                  borderRadius: BorderRadius.circular(innerRadius),
+                  border: Border.all(
+                    color: activeColor.withValues(alpha: 0.25),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: activeColor.withValues(alpha: 0.14),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
-          const SizedBox(width: 4),
-          Expanded(
-            child: _ToggleSegment(
-              label: s.filterIncome,
-              icon: LucideIcons.arrowDownLeft,
-              isSelected: selected == TransactionKind.income,
-              activeColor: ds.incomeColor,
-              activeBackground: ds.incomeSurface,
-              onTap: () => onChanged(TransactionKind.income),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: _ToggleSegment(
+                  label: s.filterExpense,
+                  icon: LucideIcons.arrowUpRight,
+                  isSelected: isExpense,
+                  activeColor: ds.expenseColor,
+                  onTap: () => onChanged(TransactionKind.expense),
+                ),
+              ),
+              Expanded(
+                child: _ToggleSegment(
+                  label: s.filterIncome,
+                  icon: LucideIcons.arrowDownLeft,
+                  isSelected: !isExpense,
+                  activeColor: ds.incomeColor,
+                  onTap: () => onChanged(TransactionKind.income),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -2192,7 +2372,6 @@ class _ToggleSegment extends StatelessWidget {
     required this.icon,
     required this.isSelected,
     required this.activeColor,
-    required this.activeBackground,
     required this.onTap,
   });
 
@@ -2200,44 +2379,284 @@ class _ToggleSegment extends StatelessWidget {
   final IconData icon;
   final bool isSelected;
   final Color activeColor;
-  final Color activeBackground;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final targetColor =
+        isSelected ? activeColor : theme.colorScheme.onSurfaceVariant;
+
+    return MihuuPressable(
+      onTap: onTap,
+      pressedScale: 0.96,
+      child: Center(
+        child: TweenAnimationBuilder<Color?>(
+          duration: _TypeToggleBar._duration,
+          curve: _TypeToggleBar._curve,
+          tween: ColorTween(end: targetColor),
+          builder: (context, color, _) {
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AnimatedScale(
+                  scale: isSelected ? 1.08 : 0.95,
+                  duration: _TypeToggleBar._duration,
+                  curve: _TypeToggleBar._curve,
+                  child: Icon(
+                    icon,
+                    size: 16,
+                    color: color,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                AnimatedDefaultTextStyle(
+                  duration: _TypeToggleBar._duration,
+                  curve: _TypeToggleBar._curve,
+                  style: (theme.textTheme.labelLarge ?? const TextStyle())
+                      .copyWith(
+                    fontWeight:
+                        isSelected ? FontWeight.w700 : FontWeight.w500,
+                    color: color,
+                  ),
+                  child: Text(label),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _FormSectionCard extends StatelessWidget {
+  const _FormSectionCard({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = MihuuDesignSystem.of(context);
+    final radius = (ds.cardRadius * 0.92).clamp(14.0, 22.0);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ds.cardBackground.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: ds.cardBorder.withValues(alpha: 0.6),
+          width: ds.borderWidth > 1.5 ? ds.borderWidth : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      ),
+    );
+  }
+}
+
+class _FormSectionLabel extends StatelessWidget {
+  const _FormSectionLabel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(left: 2),
+      child: Text(
+        label,
+        style: theme.textTheme.labelMedium?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+}
+
+class _FormTogglePill extends StatelessWidget {
+  const _FormTogglePill({required this.active});
+
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOutCubic,
+      width: 42,
+      height: 24,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: active
+            ? theme.colorScheme.primary
+            : theme.colorScheme.onSurface.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: AnimatedAlign(
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        alignment: active ? Alignment.centerRight : Alignment.centerLeft,
+        child: Container(
+          width: 18,
+          height: 18,
+          decoration: BoxDecoration(
+            color: active ? ds.onPrimarySafe : ds.cardBackground,
+            shape: BoxShape.circle,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FormErrorBanner extends StatelessWidget {
+  const _FormErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final ds = MihuuDesignSystem.of(context);
+    final radius = (ds.buttonRadius * 0.85).clamp(12.0, 16.0);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.error.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(
+          color: theme.colorScheme.error.withValues(alpha: 0.35),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            LucideIcons.circleAlert,
+            size: 17,
+            color: theme.colorScheme.error,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SheetDragHandle extends StatelessWidget {
+  const _SheetDragHandle();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Container(
+        width: 36,
+        height: 4,
+        margin: const EdgeInsets.only(top: 10, bottom: 6),
+        decoration: BoxDecoration(
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.18),
+          borderRadius: BorderRadius.circular(999),
+        ),
+      ),
+    );
+  }
+}
+
+class _WalletChipCard extends StatelessWidget {
+  const _WalletChipCard({
+    required this.name,
+    required this.icon,
+    required this.color,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String name;
+  final IconData icon;
+  final Color color;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final deeper = Color.lerp(color, Colors.black, 0.22) ?? color;
+    final lighter = Color.lerp(color, Colors.white, 0.12) ?? color;
+    final fgColor = selected
+        ? (ThemeData.estimateBrightnessForColor(color) == Brightness.dark
+            ? Colors.white
+            : const Color(0xFF18181B))
+        : theme.colorScheme.onSurface.withValues(alpha: 0.85);
+    final iconColor = selected ? fgColor : color;
+
     return MihuuPressable(
       onTap: onTap,
       pressedScale: 0.96,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? activeBackground : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: isSelected
-              ? Border.all(color: activeColor.withValues(alpha: 0.25))
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: selected
+                ? [lighter, color, deeper]
+                : [
+                    color.withValues(alpha: 0.15),
+                    color.withValues(alpha: 0.05),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(
+            color: selected
+                ? lighter.withValues(alpha: 0.65)
+                : color.withValues(alpha: 0.24),
+            width: 1,
+          ),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: color.withValues(alpha: 0.28),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ]
               : null,
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              size: 16,
-              color: isSelected
-                  ? activeColor
-                  : theme.colorScheme.onSurfaceVariant,
+              size: 15,
+              color: iconColor,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 7),
             Text(
-              label,
-              style: theme.textTheme.labelLarge?.copyWith(
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                color: isSelected
-                    ? activeColor
-                    : theme.colorScheme.onSurfaceVariant,
+              name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: fgColor,
+                letterSpacing: -0.1,
               ),
             ),
           ],
