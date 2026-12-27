@@ -23,6 +23,7 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/radial_swipe_fab.dart';
 import '../../../backup/data/backup_repository.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../cards/presentation/providers/paylater_providers.dart';
 import '../../../cards/presentation/widgets/card_icon_helper.dart';
 import '../../../cards/presentation/widgets/dashboard_cards_strip.dart';
 import '../../../cards/presentation/widgets/wallet_transfer_sheet.dart';
@@ -286,6 +287,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     );
     final cardSummaries =
         ref.watch(cardBalanceSummariesProvider).value ?? const [];
+    final paylaterSummaries = ref.watch(paylaterAccountSummariesProvider);
     final selectedCardId = ref.watch(selectedDashboardCardProvider);
     final computeSummary = ref.watch(computeDashboardSummaryUseCaseProvider);
     final profile = ref.watch(userProfileProvider);
@@ -375,6 +377,35 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
               ),
               for (final cs in cardSummaries)
                 () {
+                  if (cs.card.isPaylater) {
+                    final pl = paylaterSummaries
+                        .where((p) => p.cardId == cs.card.id)
+                        .firstOrNull;
+                    var totalUsage = 0;
+                    var totalPaid = 0;
+                    if (pl != null) {
+                      for (final st in pl.statements) {
+                        totalUsage += st.grossBillAmount;
+                        totalPaid += st.paidTotal;
+                      }
+                    }
+                    return BalanceDeckItem(
+                      id: cs.card.id,
+                      title: cs.card.name,
+                      monthLabel: s.dashPaylaterPeriodBadge,
+                      balance: pl?.totalUnpaidBill ?? 0,
+                      totalIncome: totalUsage,
+                      totalExpense: totalPaid,
+                      badgeIcon: cardIconFromKey(cs.card.iconKey),
+                      accentColor: Color(cs.card.colorHex),
+                      incomeLabel: s.dashPaylaterUsage,
+                      expenseLabel: s.dashPaylaterPaid,
+                      incomeIcon: LucideIcons.arrowUpRight,
+                      expenseIcon: LucideIcons.check,
+                      showFlowSigns: false,
+                      swapFlowColors: true,
+                    );
+                  }
                   var cardIncome = 0;
                   var cardExpense = 0;
                   for (final tx in allMonthlyTransactions) {
@@ -394,6 +425,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     totalExpense: cardExpense,
                     badgeIcon: cardIconFromKey(cs.card.iconKey),
                     accentColor: Color(cs.card.colorHex),
+                    incomeLabel: s.dashMoneyIn,
+                    expenseLabel: s.dashMoneyOut,
                   );
                 }(),
             ];
@@ -510,7 +543,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                             },
                           ),
                         ),
-                        if (monthlyBillPayments > 0) ...[
+                        if (activeCardId == null && monthlyBillPayments > 0) ...[
                           const SizedBox(height: 10),
                           Padding(
                             padding: const EdgeInsets.symmetric(

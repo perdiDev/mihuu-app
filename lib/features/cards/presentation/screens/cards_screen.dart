@@ -405,7 +405,9 @@ class _WalletHeroSummaryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final positiveVisible = summaries
-        .where((s) => !s.card.isHidden && s.currentBalance > 0)
+        .where(
+          (s) => !s.card.isHidden && !s.card.isPaylater && s.currentBalance > 0,
+        )
         .toList()
       ..sort((a, b) => b.currentBalance.compareTo(a.currentBalance));
     final totalPositiveVisible = positiveVisible.fold<int>(

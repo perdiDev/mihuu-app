@@ -21,6 +21,12 @@ class BalanceSummaryCard extends ConsumerWidget {
     this.title,
     this.badgeIcon,
     this.accentColor,
+    this.incomeLabel,
+    this.expenseLabel,
+    this.incomeIcon,
+    this.expenseIcon,
+    this.showFlowSigns = true,
+    this.swapFlowColors = false,
     this.enableTiltSheen = true,
     this.onTapIncome,
     this.onTapExpense,
@@ -33,6 +39,12 @@ class BalanceSummaryCard extends ConsumerWidget {
   final String? title;
   final IconData? badgeIcon;
   final Color? accentColor;
+  final String? incomeLabel;
+  final String? expenseLabel;
+  final IconData? incomeIcon;
+  final IconData? expenseIcon;
+  final bool showFlowSigns;
+  final bool swapFlowColors;
   final bool enableTiltSheen;
   final VoidCallback? onTapIncome;
   final VoidCallback? onTapExpense;
@@ -162,23 +174,27 @@ class BalanceSummaryCard extends ConsumerWidget {
                         pressedScale: 0.96,
                         onTap: onTapIncome,
                         child: _FlowStat(
-                          label: s.dashIncome,
+                          label: incomeLabel ?? s.dashIncome,
                           amount: totalIncome,
                           isIncome: true,
+                          showSign: showFlowSigns,
                           hidden: isHidden,
                           reduceMotion: reduceMotion,
-                          accentColor: ds.incomeColor,
-                          icon: LucideIcons.arrowDownLeft,
+                          accentColor:
+                              swapFlowColors ? ds.expenseColor : ds.incomeColor,
+                          icon: incomeIcon ?? LucideIcons.arrowDownLeft,
                         ),
                       )
                     : _FlowStat(
-                        label: s.dashIncome,
+                        label: incomeLabel ?? s.dashIncome,
                         amount: totalIncome,
                         isIncome: true,
+                        showSign: showFlowSigns,
                         hidden: isHidden,
                         reduceMotion: reduceMotion,
-                        accentColor: ds.incomeColor,
-                        icon: LucideIcons.arrowDownLeft,
+                        accentColor:
+                            swapFlowColors ? ds.expenseColor : ds.incomeColor,
+                        icon: incomeIcon ?? LucideIcons.arrowDownLeft,
                       ),
               ),
               Container(
@@ -193,23 +209,27 @@ class BalanceSummaryCard extends ConsumerWidget {
                         pressedScale: 0.96,
                         onTap: onTapExpense,
                         child: _FlowStat(
-                          label: s.dashExpense,
+                          label: expenseLabel ?? s.dashExpense,
                           amount: totalExpense,
                           isIncome: false,
+                          showSign: showFlowSigns,
                           hidden: isHidden,
                           reduceMotion: reduceMotion,
-                          accentColor: ds.expenseColor,
-                          icon: LucideIcons.arrowUpRight,
+                          accentColor:
+                              swapFlowColors ? ds.incomeColor : ds.expenseColor,
+                          icon: expenseIcon ?? LucideIcons.arrowUpRight,
                         ),
                       )
                     : _FlowStat(
-                        label: s.dashExpense,
+                        label: expenseLabel ?? s.dashExpense,
                         amount: totalExpense,
                         isIncome: false,
+                        showSign: showFlowSigns,
                         hidden: isHidden,
                         reduceMotion: reduceMotion,
-                        accentColor: ds.expenseColor,
-                        icon: LucideIcons.arrowUpRight,
+                        accentColor:
+                            swapFlowColors ? ds.incomeColor : ds.expenseColor,
+                        icon: expenseIcon ?? LucideIcons.arrowUpRight,
                       ),
               ),
             ],
@@ -225,6 +245,7 @@ class _FlowStat extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.isIncome,
+    this.showSign = true,
     required this.hidden,
     required this.reduceMotion,
     required this.accentColor,
@@ -234,6 +255,7 @@ class _FlowStat extends StatelessWidget {
   final String label;
   final int amount;
   final bool isIncome;
+  final bool showSign;
   final bool hidden;
   final bool reduceMotion;
   final Color accentColor;
@@ -242,7 +264,7 @@ class _FlowStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final sign = isIncome ? '+' : '-';
+    final sign = showSign ? (isIncome ? '+' : '-') : 'Rp';
 
     return Row(
       children: [
@@ -279,10 +301,12 @@ class _FlowStat extends StatelessWidget {
                       ),
                     )
                   : SafeCurrencyText(
-                      CurrencyFormatter.formatSigned(
-                        amount,
-                        isIncome: isIncome,
-                      ),
+                      showSign
+                          ? CurrencyFormatter.formatSigned(
+                              amount,
+                              isIncome: isIncome,
+                            )
+                          : CurrencyFormatter.format(amount),
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w700,
                         color: accentColor,

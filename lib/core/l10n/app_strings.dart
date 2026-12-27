@@ -909,6 +909,12 @@ class AppStrings {
   String get dashHideBalance => _en ? 'Hide balance' : 'Sembunyikan saldo';
   String get dashIncome => _en ? 'Income' : 'Pemasukan';
   String get dashExpense => _en ? 'Expense' : 'Pengeluaran';
+  String get dashMoneyIn => _en ? 'Money In' : 'Uang Masuk';
+  String get dashMoneyOut => _en ? 'Money Out' : 'Uang Keluar';
+  String get dashPaylaterPeriodBadge =>
+      _en ? 'Remaining Balance' : 'Sisa Tagihan';
+  String get dashPaylaterUsage => _en ? 'Usage' : 'Pemakaian';
+  String get dashPaylaterPaid => _en ? 'Paid' : 'Sudah Dibayar';
 
   // Calendar Heatmap Card
   String get calHeatmapTitle =>
@@ -1142,7 +1148,7 @@ class AppStrings {
 
   // Dashboard balance deck
   String get dashboardBalanceThisMonth =>
-      _en ? 'Cashflow This Month' : 'Arus Kas Bulan Ini';
+      _en ? 'Summary This Month' : 'Ringkasan Bulan Ini';
 
   // Low balance encouragement messages
   String lowBalanceEncouragementMessage(int day) {

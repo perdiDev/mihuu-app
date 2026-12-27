@@ -16,6 +16,12 @@ class BalanceDeckItem {
     required this.totalExpense,
     this.badgeIcon,
     this.accentColor,
+    this.incomeLabel,
+    this.expenseLabel,
+    this.incomeIcon,
+    this.expenseIcon,
+    this.showFlowSigns = true,
+    this.swapFlowColors = false,
   });
 
   /// `null` represents the combined "Semua" card.
@@ -27,6 +33,12 @@ class BalanceDeckItem {
   final int totalExpense;
   final IconData? badgeIcon;
   final Color? accentColor;
+  final String? incomeLabel;
+  final String? expenseLabel;
+  final IconData? incomeIcon;
+  final IconData? expenseIcon;
+  final bool showFlowSigns;
+  final bool swapFlowColors;
 }
 
 class StackedBalanceCardDeck extends StatefulWidget {
@@ -235,6 +247,12 @@ class _StackedBalanceCardDeckState extends State<StackedBalanceCardDeck>
       title: item.title,
       badgeIcon: item.badgeIcon,
       accentColor: item.accentColor,
+      incomeLabel: item.incomeLabel,
+      expenseLabel: item.expenseLabel,
+      incomeIcon: item.incomeIcon,
+      expenseIcon: item.expenseIcon,
+      showFlowSigns: item.showFlowSigns,
+      swapFlowColors: item.swapFlowColors,
       enableTiltSheen: isFront && !widget.reduceMotion,
       onTapIncome: interactive ? widget.onTapIncome : null,
       onTapExpense: interactive ? widget.onTapExpense : null,
