@@ -24,6 +24,7 @@ import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../features/dashboard/presentation/screens/mihuu_wrapped_screen.dart';
 import '../../features/debts/presentation/screens/debt_detail_screen.dart';
 import '../../features/debts/presentation/screens/debts_screen.dart';
+import '../../features/debts/presentation/screens/paylater_detail_screen.dart';
 import '../../features/decision_helper/presentation/screens/decision_helper_screen.dart';
 import '../../features/gamification/presentation/screens/badges_screen.dart';
 import '../../features/gamification/presentation/screens/reward_vouchers_screen.dart';
@@ -115,6 +116,15 @@ final appRouter = GoRouter(
         final debtId =
             int.tryParse(state.uri.queryParameters['debtId'] ?? '') ?? 0;
         return DebtDetailScreen(debtId: debtId);
+      },
+    ),
+    GoRoute(
+      path: '/paylater-detail',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) {
+        final cardId =
+            int.tryParse(state.uri.queryParameters['cardId'] ?? '') ?? 0;
+        return PaylaterDetailScreen(cardId: cardId);
       },
     ),
     GoRoute(
