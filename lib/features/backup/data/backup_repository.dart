@@ -186,6 +186,7 @@ class BackupRepository {
                 'lateFee': p.lateFee,
                 'paidAt': p.paidAt.toUtc().toIso8601String(),
                 'transferGroupId': p.transferGroupId,
+                'interestTransactionId': p.interestTransactionId,
                 'lateFeeTransactionId': p.lateFeeTransactionId,
                 'note': p.note,
                 'createdAt': p.createdAt.toUtc().toIso8601String(),
@@ -770,6 +771,8 @@ class BackupRepository {
                 lateFee: Value(item['lateFee'] as int? ?? 0),
                 paidAt: DateTime.parse(item['paidAt'] as String),
                 transferGroupId: Value(item['transferGroupId'] as String?),
+                interestTransactionId:
+                    Value(item['interestTransactionId'] as int?),
                 lateFeeTransactionId:
                     Value(item['lateFeeTransactionId'] as int?),
                 note: Value(item['note'] as String?),
