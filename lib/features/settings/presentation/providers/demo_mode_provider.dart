@@ -1,27 +1,8 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-
 import '../../../dashboard/domain/entities/dashboard_summary.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
 import '../../../transactions/domain/entities/transaction_entity.dart';
 
-/// Session-only Sandbox Demo Mode so users can safely explore or showcase
-/// Mihuu with sample data without touching their real local database.
-class DemoModeNotifier extends Notifier<bool> {
-  @override
-  bool build() => false;
-
-  void setEnabled(bool enabled) {
-    state = enabled;
-  }
-
-  void toggle() {
-    state = !state;
-  }
-}
-
-final demoModeProvider = NotifierProvider<DemoModeNotifier, bool>(
-  DemoModeNotifier.new,
-);
+export '../../../../core/database/demo_mode_provider.dart';
 
 /// Deterministic sample data used only when [demoModeProvider] is active.
 class DemoSampleData {

@@ -43,6 +43,8 @@ class UserProfileState {
     this.dashboardCardOrder = DashboardModules.defaultCardOrder,
     this.hiddenDashboardCards = const [],
     this.pinnedQuickActions = DashboardModules.defaultPinnedActions,
+    this.pinnedActionsShowLabel = true,
+    this.pinnedActionsColumns = 1,
     this.adaptiveCategorySort = true,
     this.categoryAsDrawer = true,
     this.manualCategoryOrder = const [],
@@ -87,6 +89,8 @@ class UserProfileState {
   final List<String> dashboardCardOrder;
   final List<String> hiddenDashboardCards;
   final List<String> pinnedQuickActions;
+  final bool pinnedActionsShowLabel;
+  final int pinnedActionsColumns;
   final bool adaptiveCategorySort;
   final bool categoryAsDrawer;
   final List<int> manualCategoryOrder;
@@ -145,6 +149,8 @@ class UserProfileState {
     List<String>? dashboardCardOrder,
     List<String>? hiddenDashboardCards,
     List<String>? pinnedQuickActions,
+    bool? pinnedActionsShowLabel,
+    int? pinnedActionsColumns,
     bool? adaptiveCategorySort,
     bool? categoryAsDrawer,
     List<int>? manualCategoryOrder,
@@ -198,6 +204,9 @@ class UserProfileState {
       dashboardCardOrder: dashboardCardOrder ?? this.dashboardCardOrder,
       hiddenDashboardCards: hiddenDashboardCards ?? this.hiddenDashboardCards,
       pinnedQuickActions: pinnedQuickActions ?? this.pinnedQuickActions,
+      pinnedActionsShowLabel:
+          pinnedActionsShowLabel ?? this.pinnedActionsShowLabel,
+      pinnedActionsColumns: pinnedActionsColumns ?? this.pinnedActionsColumns,
       adaptiveCategorySort: adaptiveCategorySort ?? this.adaptiveCategorySort,
       categoryAsDrawer: categoryAsDrawer ?? this.categoryAsDrawer,
       manualCategoryOrder: manualCategoryOrder ?? this.manualCategoryOrder,
@@ -305,6 +314,8 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
   static const _kWeekStartsOnMonday = 'mihuu_week_starts_on_monday';
   static const _kOutdoorContrastMode = 'mihuu_outdoor_contrast_mode';
   static const _kAppLanguage = 'mihuu_app_language';
+  static const _kPinnedActionsShowLabel = 'mihuu_pinned_actions_show_label';
+  static const _kPinnedActionsColumns = 'mihuu_pinned_actions_columns';
 
   @override
   UserProfileState build() {
@@ -359,6 +370,9 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
           (storedPinned != null && storedPinned.isNotEmpty)
               ? storedPinned
               : DashboardModules.defaultPinnedActions,
+      pinnedActionsShowLabel: prefs.getBool(_kPinnedActionsShowLabel) ?? true,
+      pinnedActionsColumns:
+          (prefs.getInt(_kPinnedActionsColumns) ?? 1).clamp(1, 2),
       adaptiveCategorySort: prefs.getBool(_kAdaptiveCategorySort) ?? true,
       categoryAsDrawer: prefs.getBool(_kCategoryAsDrawer) ?? true,
       manualCategoryOrder: storedManualCats
@@ -639,10 +653,35 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
   }
 
   Future<void> setPinnedQuickActions(List<String> actionIds) async {
-    final clamped = actionIds.toSet().take(6).toList(growable: false);
+    final normalized = actionIds.toSet().toList(growable: false);
     final prefs = ref.read(sharedPreferencesProvider);
-    await prefs.setStringList(_kPinnedQuickActions, clamped);
-    state = state.copyWith(pinnedQuickActions: clamped);
+    await prefs.setStringList(_kPinnedQuickActions, normalized);
+    state = state.copyWith(pinnedQuickActions: normalized);
+  }
+
+  Future<void> setPinnedActionsShowLabel(bool showLabel) async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setBool(_kPinnedActionsShowLabel, showLabel);
+    state = state.copyWith(pinnedActionsShowLabel: showLabel);
+  }
+
+  Future<void> setPinnedActionsColumns(int columns) async {
+    final normalized = columns.clamp(1, 2);
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.setInt(_kPinnedActionsColumns, normalized);
+    state = state.copyWith(pinnedActionsColumns: normalized);
+  }
+
+  Future<void> resetPinnedQuickActions() async {
+    final prefs = ref.read(sharedPreferencesProvider);
+    await prefs.remove(_kPinnedQuickActions);
+    await prefs.remove(_kPinnedActionsShowLabel);
+    await prefs.remove(_kPinnedActionsColumns);
+    state = state.copyWith(
+      pinnedQuickActions: DashboardModules.defaultPinnedActions,
+      pinnedActionsShowLabel: true,
+      pinnedActionsColumns: 1,
+    );
   }
 
   Future<void> setAdaptiveCategorySort(bool adaptive) async {

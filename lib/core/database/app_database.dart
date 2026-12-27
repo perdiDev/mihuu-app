@@ -1,6 +1,11 @@
 import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
 import 'package:drift_flutter/drift_flutter.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import 'demo_mode_provider.dart';
+import 'demo_mode_seeder.dart';
 
 import 'tables/arisan_groups_table.dart';
 import 'tables/budget_categories_table.dart';
@@ -65,7 +70,10 @@ part 'app_database.g.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
+  AppDatabase([QueryExecutor? executor, this.afterCreate])
+      : super(executor ?? _openConnection());
+
+  final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
   int get schemaVersion => 16;
@@ -76,6 +84,9 @@ class AppDatabase extends _$AppDatabase {
       await m.createAll();
       await _seedDefaultCategories();
       await _seedDefaultCards();
+      if (afterCreate != null) {
+        await afterCreate!(this);
+      }
     },
     onUpgrade: (m, from, to) async {
       if (from < 2) {
@@ -594,9 +605,22 @@ class AppDatabase extends _$AppDatabase {
   }
 }
 
-@Riverpod(keepAlive: true)
-AppDatabase appDatabase(Ref ref) {
+final _persistentAppDatabaseProvider = Provider<AppDatabase>((ref) {
   final db = AppDatabase();
   ref.onDispose(db.close);
   return db;
+});
+
+@Riverpod(keepAlive: true)
+AppDatabase appDatabase(Ref ref) {
+  final isDemoMode = ref.watch(demoModeProvider);
+  if (!isDemoMode) {
+    return ref.watch(_persistentAppDatabaseProvider);
+  }
+  // Mode Pamer intentionally uses a separate in-memory executor alongside
+  // the persistent `mihuu_db` instance so both remain completely isolated.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  final demoDb = AppDatabase(NativeDatabase.memory(), seedDemoDatabase);
+  ref.onDispose(demoDb.close);
+  return demoDb;
 }

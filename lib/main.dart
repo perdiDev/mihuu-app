@@ -7,6 +7,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/l10n/app_language.dart';
 import 'core/router/app_router.dart';
 import 'core/services/error_log_service.dart';
 import 'core/services/shake_detector_service.dart';
@@ -15,6 +16,7 @@ import 'core/theme/app_theme_state.dart';
 import 'core/theme/mihuu_theme.dart';
 import 'core/theme/theme_preset.dart';
 import 'core/theme/widgets/circular_theme_reveal.dart';
+import 'core/widgets/demo_mode_banner_host.dart';
 import 'features/security/presentation/widgets/app_lock_gate.dart';
 import 'features/settings/presentation/providers/user_profile_provider.dart';
 
@@ -188,7 +190,10 @@ class _MihuuAppState extends ConsumerState<MihuuApp> {
         child: CircularThemeRevealScope(
           reduceMotion: reduceMotion,
           child: AppLockGate(
-            child: child ?? const SizedBox.shrink(),
+            child: DemoModeBannerHost(
+              isEnglish: language == AppLanguage.en,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         ),
       ),

@@ -7,6 +7,7 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/services/feedback_config.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/demo_mode_banner_host.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../providers/demo_mode_provider.dart';
 import '../providers/user_profile_provider.dart';
@@ -106,9 +107,11 @@ class SettingsGeneralScreen extends ConsumerWidget {
                       valueLabel: demoMode ? strings.active : strings.inactive,
                       selected: demoMode,
                       onToggle: () {
-                        final next = !demoMode;
-                        ref.read(demoModeProvider.notifier).setEnabled(next);
-                        showMihuuToast(context, strings.demoModeToast(next));
+                        if (demoMode) {
+                          confirmExitDemoMode(context, ref, isEnglish: isEn);
+                        } else {
+                          confirmEnterDemoMode(context, ref, isEnglish: isEn);
+                        }
                       },
                     ),
                   ],
