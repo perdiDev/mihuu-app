@@ -47,6 +47,36 @@ class RecentTransactionsSection extends ConsumerWidget {
     return DateFormat('d MMM yyyy', s.language.localeCode).format(date);
   }
 
+  static List<TransactionEntity> _collapseTransferPairs(
+    List<TransactionEntity> items,
+  ) {
+    final preferredByGroup = <String, TransactionEntity>{};
+    for (final tx in items) {
+      final groupId = tx.transferGroupId;
+      if (groupId == null || groupId.isEmpty) continue;
+      final current = preferredByGroup[groupId];
+      if (current == null ||
+          (current.type != TransactionKind.expense &&
+              tx.type == TransactionKind.expense)) {
+        preferredByGroup[groupId] = tx;
+      }
+    }
+
+    final seenGroups = <String>{};
+    final result = <TransactionEntity>[];
+    for (final tx in items) {
+      final groupId = tx.transferGroupId;
+      if (groupId == null || groupId.isEmpty) {
+        result.add(tx);
+        continue;
+      }
+      if (seenGroups.add(groupId)) {
+        result.add(preferredByGroup[groupId]!);
+      }
+    }
+    return result;
+  }
+
   static List<List<TransactionEntity>> _groupByDay(
     List<TransactionEntity> items,
   ) {
@@ -69,7 +99,7 @@ class RecentTransactionsSection extends ConsumerWidget {
     final s = AppStrings.of(
       ref.watch(userProfileProvider.select((p) => p.language)),
     );
-    final groups = _groupByDay(transactions);
+    final groups = _groupByDay(_collapseTransferPairs(transactions));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

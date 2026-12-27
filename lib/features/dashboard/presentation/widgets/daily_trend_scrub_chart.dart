@@ -86,6 +86,7 @@ class _DailyTrendScrubChartState extends ConsumerState<DailyTrendScrubChart> {
     ];
 
     for (final tx in widget.transactions) {
+      if (tx.isTransfer) continue;
       final local = tx.occurredAt.toLocal();
       final txDay = DateTime(local.year, local.month, local.day);
       final offsetDays = txDay.difference(start).inDays;

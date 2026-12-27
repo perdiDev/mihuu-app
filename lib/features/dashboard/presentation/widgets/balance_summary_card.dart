@@ -54,8 +54,6 @@ class BalanceSummaryCard extends ConsumerWidget {
       userProfileProvider.select((state) => state.language),
     );
     final s = AppStrings.of(language);
-    final totalFlow = totalIncome + totalExpense;
-    final incomeRatio = totalFlow > 0 ? totalIncome / totalFlow : 0.0;
     final resolvedAccent = accentColor ?? theme.colorScheme.primary;
 
     return MihuuBalanceFrame(
@@ -149,13 +147,6 @@ class BalanceSummaryCard extends ConsumerWidget {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          _CashflowRatioBar(
-            incomeRatio: incomeRatio,
-            hasFlow: totalFlow > 0,
-            incomeColor: ds.incomeColor,
-            expenseColor: ds.expenseColor,
-          ),
           const SizedBox(height: 16),
           Divider(
             height: 1,
@@ -224,62 +215,6 @@ class BalanceSummaryCard extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _CashflowRatioBar extends StatelessWidget {
-  const _CashflowRatioBar({
-    required this.incomeRatio,
-    required this.hasFlow,
-    required this.incomeColor,
-    required this.expenseColor,
-  });
-
-  final double incomeRatio;
-  final bool hasFlow;
-  final Color incomeColor;
-  final Color expenseColor;
-
-  @override
-  Widget build(BuildContext context) {
-    if (!hasFlow) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(999),
-        child: SizedBox(
-          height: 6,
-          width: double.infinity,
-          child: ColoredBox(
-            color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.08),
-          ),
-        ),
-      );
-    }
-
-    final incomeFlex = (incomeRatio * 100).round().clamp(0, 100);
-    final expenseFlex = 100 - incomeFlex;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(999),
-      child: SizedBox(
-        height: 6,
-        child: Row(
-          children: [
-            if (incomeFlex > 0)
-              Expanded(
-                flex: incomeFlex,
-                child: ColoredBox(color: incomeColor),
-              ),
-            if (incomeFlex > 0 && expenseFlex > 0)
-              const SizedBox(width: 3),
-            if (expenseFlex > 0)
-              Expanded(
-                flex: expenseFlex,
-                child: ColoredBox(color: expenseColor.withValues(alpha: 0.85)),
-              ),
-          ],
-        ),
       ),
     );
   }

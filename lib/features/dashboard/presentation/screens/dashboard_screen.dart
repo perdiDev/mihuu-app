@@ -355,6 +355,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
           data: (summary) {
             final allMonthlyTransactions =
                 monthlyTxAsync.value ?? const <TransactionEntity>[];
+            final monthlyBillPayments = allMonthlyTransactions
+                .where(
+                  (tx) =>
+                      tx.type == TransactionKind.expense &&
+                      (tx.tag?.contains('#paylater_payment') ?? false),
+                )
+                .fold<int>(0, (sum, tx) => sum + tx.amount);
 
             final deckItems = <BalanceDeckItem>[
               BalanceDeckItem(
@@ -439,57 +446,139 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                     padding: const EdgeInsets.only(
                       bottom: DashboardLayoutTokens.sectionGap,
                     ),
-                    child: Builder(
-                      builder: (cardCtx) => StackedBalanceCardDeck(
-                        items: deckItems,
-                        selectedIndex: activeDeckIndex,
-                        reduceMotion: profile.reduceMotion,
-                        onSelectedIndexChanged: (nextIndex) {
-                          if (nextIndex < 0 || nextIndex >= deckItems.length) {
-                            return;
-                          }
-                          ref
-                              .read(selectedDashboardCardProvider.notifier)
-                              .select(deckItems[nextIndex].id);
-                        },
-                        onTapCard: () {
-                          if (activeCardId != null) {
-                            ref
-                                .read(historyFilterProvider.notifier)
-                                .filterByCard(activeCardId);
-                          } else {
-                            ref.read(historyFilterProvider.notifier).clear();
-                          }
-                          pushMihuuContainerTransform<void>(
-                            cardCtx,
-                            builder: (_) => const TransactionsHistoryScreen(),
-                          );
-                        },
-                        onTapIncome: () {
-                          ref.read(historyFilterProvider.notifier).setFilter(
-                                TransactionFilter(
-                                  cardId: activeCardId,
-                                  type: TransactionKind.income,
-                                ),
+                    child: Column(
+                      children: [
+                        Builder(
+                          builder: (cardCtx) => StackedBalanceCardDeck(
+                            items: deckItems,
+                            selectedIndex: activeDeckIndex,
+                            reduceMotion: profile.reduceMotion,
+                            onSelectedIndexChanged: (nextIndex) {
+                              if (nextIndex < 0 ||
+                                  nextIndex >= deckItems.length) {
+                                return;
+                              }
+                              ref
+                                  .read(selectedDashboardCardProvider.notifier)
+                                  .select(deckItems[nextIndex].id);
+                            },
+                            onTapCard: () {
+                              if (activeCardId != null) {
+                                ref
+                                    .read(historyFilterProvider.notifier)
+                                    .filterByCard(activeCardId);
+                              } else {
+                                ref
+                                    .read(historyFilterProvider.notifier)
+                                    .clear();
+                              }
+                              pushMihuuContainerTransform<void>(
+                                cardCtx,
+                                builder: (_) =>
+                                    const TransactionsHistoryScreen(),
                               );
-                          pushMihuuContainerTransform<void>(
-                            cardCtx,
-                            builder: (_) => const TransactionsHistoryScreen(),
-                          );
-                        },
-                        onTapExpense: () {
-                          ref.read(historyFilterProvider.notifier).setFilter(
-                                TransactionFilter(
-                                  cardId: activeCardId,
-                                  type: TransactionKind.expense,
-                                ),
+                            },
+                            onTapIncome: () {
+                              ref
+                                  .read(historyFilterProvider.notifier)
+                                  .setFilter(
+                                    TransactionFilter(
+                                      cardId: activeCardId,
+                                      type: TransactionKind.income,
+                                    ),
+                                  );
+                              pushMihuuContainerTransform<void>(
+                                cardCtx,
+                                builder: (_) =>
+                                    const TransactionsHistoryScreen(),
                               );
-                          pushMihuuContainerTransform<void>(
-                            cardCtx,
-                            builder: (_) => const TransactionsHistoryScreen(),
-                          );
-                        },
-                      ),
+                            },
+                            onTapExpense: () {
+                              ref
+                                  .read(historyFilterProvider.notifier)
+                                  .setFilter(
+                                    TransactionFilter(
+                                      cardId: activeCardId,
+                                      type: TransactionKind.expense,
+                                    ),
+                                  );
+                              pushMihuuContainerTransform<void>(
+                                cardCtx,
+                                builder: (_) =>
+                                    const TransactionsHistoryScreen(),
+                              );
+                            },
+                          ),
+                        ),
+                        if (monthlyBillPayments > 0) ...[
+                          const SizedBox(height: 10),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                            ),
+                            child: MihuuPressable(
+                              onTap: () => context.push('/utang-piutang'),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: theme.colorScheme.onSurface
+                                      .withValues(alpha: 0.045),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      LucideIcons.arrowLeftRight,
+                                      size: 14,
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        isEn
+                                            ? 'Bill payments'
+                                            : 'Pelunasan tagihan',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    Text(
+                                      profile.balanceHidden
+                                          ? 'Rp ••••'
+                                          : CurrencyFormatter.format(
+                                              monthlyBillPayments,
+                                            ),
+                                      style:
+                                          theme.textTheme.labelSmall?.copyWith(
+                                        color: theme.colorScheme.onSurface,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      LucideIcons.chevronRight,
+                                      size: 14,
+                                      color:
+                                          theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 DashboardModules.cardQuickInbox => QuickInboxBannerCard(
@@ -727,14 +816,28 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     if (!confirmed || !context.mounted) return;
 
     final repository = ref.read(transactionRepositoryProvider);
-    await repository.deleteTransaction(transaction.id);
+    try {
+      await repository.deleteTransaction(transaction.id);
+    } on Exception catch (_) {
+      if (!context.mounted) return;
+      showMihuuToast(context, 'Gagal menghapus transaksi. Coba lagi.');
+      return;
+    }
 
     if (!context.mounted) return;
     showMihuuToast(
       context,
       'Transaksi "${transaction.title}" dipindahkan ke Tong Sampah.',
       actionLabel: 'Batalkan',
-      onAction: () => repository.restoreTransaction(transaction.id),
+      onAction: () async {
+        try {
+          await repository.restoreTransaction(transaction.id);
+        } on Exception catch (_) {
+          if (context.mounted) {
+            showMihuuToast(context, 'Gagal memulihkan transaksi.');
+          }
+        }
+      },
     );
   }
 }
