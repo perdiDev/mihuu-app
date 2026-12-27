@@ -24,7 +24,9 @@ import '../../../transactions/presentation/providers/transaction_providers.dart'
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../../domain/entities/budget_entity.dart';
 import '../../domain/repositories/budget_repository.dart';
+import '../../domain/usecases/compute_adaptive_budget_recommendations_usecase.dart';
 import '../providers/budget_providers.dart';
+import '../widgets/adaptive_budget_recommendations_card.dart';
 
 extension _BudgetPeriodKindLabel on BudgetPeriodKind {
   String labelOf(AppStrings s, {required bool isEn}) => switch (this) {
@@ -406,6 +408,23 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
     }
   }
 
+  void _applyAdaptiveRecommendation(AdaptiveBudgetRecommendation rec) {
+    setState(() {
+      _titleController.text = rec.category.name;
+      _selectedIconKey = rec.category.iconKey;
+      _selectedColorHex = rec.category.colorHex;
+      _selectedCategoryIds
+        ..clear()
+        ..add(rec.category.id);
+      _useCustomRange = false;
+      _periodKind = BudgetPeriodKind.monthly;
+      _amountController.text = RupiahInputFormatter.formatDigits(
+        rec.recommendedLimit.toString(),
+      );
+      _errorText = null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -472,6 +491,13 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
                   ),
                   const SizedBox(height: 12),
                 ],
+                if (!_isEditing)
+                  AdaptiveBudgetRecommendationsCard(
+                    isEn: isEn,
+                    onlyNew: true,
+                    padding: const EdgeInsets.only(bottom: 12),
+                    onSelect: _applyAdaptiveRecommendation,
+                  ),
                 MihuuSurfaceCard(
                   padding: const EdgeInsets.all(16),
                   child: Column(

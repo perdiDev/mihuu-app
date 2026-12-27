@@ -15,9 +15,21 @@ class AdaptiveBudgetRecommendationsCard extends ConsumerStatefulWidget {
   const AdaptiveBudgetRecommendationsCard({
     super.key,
     required this.isEn,
+    this.onlyNew = false,
+    this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 12),
+    this.onSelect,
   });
 
   final bool isEn;
+
+  /// When true, hides suggestions that only adjust an already-existing budget.
+  final bool onlyNew;
+
+  final EdgeInsetsGeometry padding;
+
+  /// When provided, tapping a suggestion invokes this callback instead of
+  /// saving immediately to the database.
+  final ValueChanged<AdaptiveBudgetRecommendation>? onSelect;
 
   @override
   ConsumerState<AdaptiveBudgetRecommendationsCard> createState() =>
@@ -103,7 +115,10 @@ class _AdaptiveBudgetRecommendationsCardState
     final recsAsync = ref.watch(adaptiveBudgetRecommendationsProvider);
     final allBudgets =
         ref.watch(allBudgetsProvider).asData?.value ?? const <BudgetEntity>[];
-    final recs = recsAsync.asData?.value;
+    final rawRecs = recsAsync.asData?.value;
+    final recs = widget.onlyNew
+        ? rawRecs?.where((r) => !r.isUpdate).toList(growable: false)
+        : rawRecs;
 
     if (recs == null || recs.isEmpty) {
       return const SizedBox.shrink();
@@ -112,11 +127,13 @@ class _AdaptiveBudgetRecommendationsCardState
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
     final isEn = widget.isEn;
-    final visibleCount = _expanded ? recs.length : (recs.length > 3 ? 3 : recs.length);
+    final visibleCount =
+        _expanded ? recs.length : (recs.length > 3 ? 3 : recs.length);
     final visible = recs.take(visibleCount).toList(growable: false);
+    final onSelect = widget.onSelect;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      padding: widget.padding,
       child: MihuuSurfaceCard(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -175,7 +192,10 @@ class _AdaptiveBudgetRecommendationsCardState
                 rec: visible[i],
                 isEn: isEn,
                 isApplying: _applyingCategoryId == visible[i].category.id,
-                onApply: () => _applyRecommendation(visible[i], allBudgets),
+                useSelectLabel: onSelect != null,
+                onApply: onSelect != null
+                    ? () => onSelect(visible[i])
+                    : () => _applyRecommendation(visible[i], allBudgets),
               ),
             ],
             if (recs.length > 3) ...[
@@ -207,11 +227,13 @@ class _RecommendationRow extends StatelessWidget {
     required this.isEn,
     required this.isApplying,
     required this.onApply,
+    this.useSelectLabel = false,
   });
 
   final AdaptiveBudgetRecommendation rec;
   final bool isEn;
   final bool isApplying;
+  final bool useSelectLabel;
   final VoidCallback onApply;
 
   @override
@@ -272,7 +294,9 @@ class _RecommendationRow extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         MihuuButton(
-          label: isEn ? 'Set $formattedLimit' : 'Atur ke $formattedLimit',
+          label: useSelectLabel
+              ? (isEn ? 'Use' : 'Pakai')
+              : (isEn ? 'Set $formattedLimit' : 'Atur ke $formattedLimit'),
           variant: MihuuButtonVariant.secondary,
           height: 34,
           padding: const EdgeInsets.symmetric(horizontal: 10),

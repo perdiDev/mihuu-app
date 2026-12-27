@@ -6,14 +6,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
-import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
+import '../../../../core/widgets/mihuu_empty_state.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/budget_entity.dart';
 import '../providers/budget_providers.dart';
 import '../screens/budget_form_screen.dart';
-import '../widgets/adaptive_budget_recommendations_card.dart';
 import '../widgets/budget_category_card.dart';
 
 enum _BudgetConditionFilter { overBudget, nearLimit, safe, unused }
@@ -213,35 +212,33 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               ),
               data: (dataItems) {
                 if (dataItems.isEmpty) {
-                  return ListView(
-                    padding: const EdgeInsets.only(top: 4, bottom: 180),
-                    children: [
-                      AdaptiveBudgetRecommendationsCard(isEn: isEn),
-                      _BudgetEmptyState(
-                        title: strings.budgetEmptyTitle,
-                        subtitle: strings.budgetEmptySubtitle,
-                        buttonLabel: strings.budgetAdd,
-                        onAdd: () => context.push(
-                          '/budget-form',
-                          extra: const BudgetFormRouteArgs(),
-                        ),
-                      ),
-                    ],
+                  return MihuuEmptyState(
+                    icon: LucideIcons.chartPie,
+                    title: strings.budgetEmptyTitle,
+                    subtitle: strings.budgetEmptySubtitle,
+                    actionLabel: strings.budgetAdd,
+                    actionIcon: LucideIcons.plus,
+                    onAction: () => context.push(
+                      '/budget-form',
+                      extra: const BudgetFormRouteArgs(),
+                    ),
                   );
                 }
 
                 if (!hasActiveFilter &&
                     activeItems.isEmpty &&
                     inactiveItems.isNotEmpty) {
-                  return _BudgetEmptyState(
+                  return MihuuEmptyState(
+                    icon: LucideIcons.chartPie,
                     title: isEn
                         ? 'No active budgets'
                         : 'Belum ada budget aktif',
                     subtitle: isEn
                         ? 'You have ${inactiveItems.length} paused, upcoming, or ended budgets.'
                         : 'Kamu punya ${inactiveItems.length} budget yang dijeda, akan datang, atau berakhir.',
-                    buttonLabel: strings.budgetAdd,
-                    onAdd: () => context.push(
+                    actionLabel: strings.budgetAdd,
+                    actionIcon: LucideIcons.plus,
+                    onAction: () => context.push(
                       '/budget-form',
                       extra: const BudgetFormRouteArgs(),
                     ),
@@ -281,15 +278,17 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 }).toList();
 
                 if (filtered.isEmpty) {
-                  return _BudgetEmptyState(
+                  return MihuuEmptyState(
+                    icon: LucideIcons.searchX,
                     title: isEn
                         ? 'No matching budgets'
                         : 'Tidak ada budget yang cocok',
                     subtitle: isEn
                         ? 'Try removing or resetting some filters.'
                         : 'Coba hapus atau reset beberapa filter.',
-                    buttonLabel: isEn ? 'Reset filter' : 'Reset filter',
-                    onAdd: _resetFilters,
+                    actionLabel: isEn ? 'Reset filter' : 'Reset filter',
+                    actionIcon: LucideIcons.rotateCcw,
+                    onAction: _resetFilters,
                   );
                 }
 
@@ -301,10 +300,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                       .add(item);
                 }
 
-                final entries = <Widget>[
-                  if (!hasActiveFilter)
-                    AdaptiveBudgetRecommendationsCard(isEn: isEn),
-                ];
+                final entries = <Widget>[];
                 final now = DateTime.now();
                 for (final kind in _kGroupOrder) {
                   final list = grouped[kind];
@@ -947,86 +943,6 @@ class _GroupHeader extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _BudgetEmptyState extends StatelessWidget {
-  const _BudgetEmptyState({
-    required this.title,
-    required this.subtitle,
-    required this.buttonLabel,
-    required this.onAdd,
-    this.secondaryLabel,
-    this.onSecondary,
-  });
-
-  final String title;
-  final String subtitle;
-  final String buttonLabel;
-  final VoidCallback onAdd;
-  final String? secondaryLabel;
-  final VoidCallback? onSecondary;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: MihuuSurfaceCard(
-        margin: const EdgeInsets.symmetric(horizontal: 24),
-        padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 68,
-              height: 68,
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primary.withValues(alpha: 0.11),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                LucideIcons.chartPie,
-                size: 30,
-                color: theme.colorScheme.primary,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 20),
-            MihuuButton(
-              label: buttonLabel,
-              icon: LucideIcons.plus,
-              variant: MihuuButtonVariant.soft,
-              height: 44,
-              onPressed: onAdd,
-            ),
-            if (secondaryLabel != null && onSecondary != null) ...[
-              const SizedBox(height: 8),
-              MihuuButton(
-                label: secondaryLabel!,
-                variant: MihuuButtonVariant.ghost,
-                height: 40,
-                onPressed: onSecondary,
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }
