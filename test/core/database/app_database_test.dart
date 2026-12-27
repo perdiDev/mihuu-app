@@ -360,7 +360,7 @@ void main() {
   test(
     'inserts atomic wallet transfer with admin fee and syncs delete/restore/update',
     () async {
-      expect(db.schemaVersion, 16);
+      expect(db.schemaVersion, 23);
       final dataSource = TransactionLocalDataSource(db);
       final cards = await db.select(db.cards).get();
       final expenseCats = await (db.select(db.categories)
@@ -418,7 +418,7 @@ void main() {
       expect(afterUpdate.every((r) => r.amount == 300000), isTrue);
       expect(afterUpdate.every((r) => r.occurredAt.isAtSameMomentAs(updatedDate)), isTrue);
 
-      // Soft-delete one leg deletes both legs, leaves admin fee intact
+      // Soft-delete one leg deletes both legs and linked admin fee
       await dataSource.deleteTransaction(transferRows[0].id);
       final afterDelete = await db.select(db.transactions).get();
       expect(
@@ -428,16 +428,24 @@ void main() {
         isTrue,
       );
       expect(
-        afterDelete.where((r) => r.transferGroupId == null).single.deletedAt,
-        isNull,
+        afterDelete.where((r) => r.transferGroupId == null).single.deletedAt !=
+            null,
+        isTrue,
       );
 
-      // Restore one leg restores both legs
+      // Restore one leg restores both legs and linked admin fee
       await dataSource.restoreTransaction(transferRows[1].id);
-      final afterRestore = await (db.select(db.transactions)
-            ..where((t) => t.transferGroupId.equals(groupId)))
-          .get();
-      expect(afterRestore.every((r) => r.deletedAt == null), isTrue);
+      final afterRestore = await db.select(db.transactions).get();
+      expect(
+        afterRestore
+            .where((r) => r.transferGroupId == groupId)
+            .every((r) => r.deletedAt == null),
+        isTrue,
+      );
+      expect(
+        afterRestore.where((r) => r.transferGroupId == null).single.deletedAt,
+        isNull,
+      );
 
       // Permanently delete one leg deletes both legs
       await dataSource.permanentlyDeleteTransaction(transferRows[0].id);
@@ -445,6 +453,86 @@ void main() {
             ..where((t) => t.transferGroupId.equals(groupId)))
           .get();
       expect(afterPurge, isEmpty);
+    },
+  );
+
+  test(
+    'updates wallet transfer atomically and hard-deletes admin fee when zeroed',
+    () async {
+      final dataSource = TransactionLocalDataSource(db);
+      final cards = await db.select(db.cards).get();
+      final expenseCat = await (db.select(db.categories)
+            ..where((c) => c.type.equals(TransactionType.expense.name)))
+          .get();
+      final incomeCat = await (db.select(db.categories)
+            ..where((c) => c.type.equals(TransactionType.income.name)))
+          .get();
+
+      final groupId = await dataSource.insertWalletTransfer(
+        fromCardId: cards[0].id,
+        toCardId: cards[1].id,
+        amount: 100000,
+        expenseCategoryId: expenseCat.first.id,
+        incomeCategoryId: incomeCat.first.id,
+        occurredAt: DateTime(2026, 6, 1, 10),
+        outgoingTitle: 'Transfer keluar',
+        incomingTitle: 'Transfer masuk',
+        adminFee: 0,
+      );
+
+      final loaded = await dataSource.getWalletTransferByGroupId(groupId);
+      expect(loaded != null, isTrue);
+      expect(loaded!.outgoing.amount, 100000);
+      expect(loaded.adminFee, isNull);
+
+      // Update amount, swap wallets, and add admin fee (0 -> 2500)
+      await dataSource.updateWalletTransfer(
+        transferGroupId: groupId,
+        fromCardId: cards[1].id,
+        toCardId: cards[0].id,
+        amount: 150000,
+        expenseCategoryId: expenseCat.first.id,
+        incomeCategoryId: incomeCat.first.id,
+        occurredAt: DateTime(2026, 6, 2, 12),
+        outgoingTitle: 'Transfer keluar edit',
+        incomingTitle: 'Transfer masuk edit',
+        outgoingNote: 'Catatan edit',
+        incomingNote: 'Catatan edit',
+        adminFee: 2500,
+        adminFeeCategoryId: expenseCat.first.id,
+        adminFeeTitle: 'Biaya Admin Edit',
+      );
+
+      final afterAddFee = await dataSource.getWalletTransferByGroupId(groupId);
+      expect(afterAddFee != null, isTrue);
+      expect(afterAddFee!.outgoing.cardId, cards[1].id);
+      expect(afterAddFee.incoming.cardId, cards[0].id);
+      expect(afterAddFee.outgoing.amount, 150000);
+      expect(afterAddFee.incoming.amount, 150000);
+      expect(afterAddFee.adminFee?.amount, 2500);
+      expect(afterAddFee.adminFee?.cardId, cards[1].id);
+
+      // Remove admin fee (2500 -> 0) should hard-delete the admin fee row
+      await dataSource.updateWalletTransfer(
+        transferGroupId: groupId,
+        fromCardId: cards[1].id,
+        toCardId: cards[0].id,
+        amount: 150000,
+        expenseCategoryId: expenseCat.first.id,
+        incomeCategoryId: incomeCat.first.id,
+        occurredAt: DateTime(2026, 6, 2, 12),
+        outgoingTitle: 'Transfer keluar edit',
+        incomingTitle: 'Transfer masuk edit',
+        adminFee: 0,
+      );
+
+      final afterRemoveFee =
+          await dataSource.getWalletTransferByGroupId(groupId);
+      expect(afterRemoveFee!.adminFee, isNull);
+      final feeRows = await (db.select(db.transactions)
+            ..where((t) => t.parentTransferGroupId.equals(groupId)))
+          .get();
+      expect(feeRows, isEmpty);
     },
   );
 }
