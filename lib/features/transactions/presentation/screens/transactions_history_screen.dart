@@ -1289,10 +1289,15 @@ class _TransactionsHistoryScreenState
     WidgetRef ref,
     TransactionEntity tx,
   ) async {
+    final isPaylaterPayment = tx.isSystemLocked;
     final confirmed = await showMihuuConfirmDialog(
       context,
-      title: _s.txMoveToTrashTitle,
-      message: _s.txMoveToTrashMessage(tx.title),
+      title: isPaylaterPayment
+          ? 'Hapus pembayaran PayLater?'
+          : _s.txMoveToTrashTitle,
+      message: isPaylaterPayment
+          ? 'Hapus pembayaran PayLater ini? Saldo dompet dan sisa tagihan PayLater akan dikembalikan otomatis.'
+          : _s.txMoveToTrashMessage(tx.title),
     );
     if (!confirmed || !context.mounted) return;
 
@@ -1306,6 +1311,13 @@ class _TransactionsHistoryScreenState
     }
 
     if (!context.mounted) return;
+    if (isPaylaterPayment) {
+      showMihuuToast(
+        context,
+        'Pembayaran PayLater dihapus. Saldo dan tagihan telah dikembalikan.',
+      );
+      return;
+    }
     showMihuuToast(
       context,
       _s.txMovedToTrashToast(tx.title),

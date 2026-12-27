@@ -16,6 +16,7 @@ import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/spending_mood.dart';
 import '../../domain/entities/transaction_entity.dart';
+import '../providers/transaction_providers.dart';
 import 'category_icon_helper.dart';
 import 'spending_mood_icon_helper.dart';
 import 'transaction_form_sheet.dart';
@@ -384,6 +385,44 @@ class TransactionDetailSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Row(
                 children: [
+                  if (tx.isSystemLocked) ...[
+                    MihuuIconButton(
+                      icon: LucideIcons.trash2,
+                      tooltip: 'Hapus',
+                      size: 46,
+                      iconSize: 20,
+                      color: ds.expenseColor,
+                      backgroundColor: ds.expenseColor.withValues(alpha: 0.1),
+                      onPressed: () async {
+                        final confirmed = await showMihuuConfirmDialog(
+                          context,
+                          title: 'Hapus pembayaran PayLater?',
+                          message:
+                              'Hapus pembayaran PayLater ini? Saldo dompet dan sisa tagihan PayLater akan dikembalikan otomatis.',
+                        );
+                        if (!confirmed || !context.mounted) return;
+                        try {
+                          await ref
+                              .read(transactionRepositoryProvider)
+                              .deleteTransaction(tx.id);
+                        } on Exception catch (_) {
+                          if (!context.mounted) return;
+                          showMihuuToast(
+                            context,
+                            'Gagal menghapus transaksi. Coba lagi.',
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        Navigator.of(context).pop();
+                        showMihuuToast(
+                          context,
+                          'Pembayaran PayLater dihapus. Saldo dan tagihan telah dikembalikan.',
+                        );
+                      },
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: MihuuButton(
                       label: s.close,
@@ -393,7 +432,7 @@ class TransactionDetailSheet extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: tx.isPaylaterPayment
+                    child: tx.isSystemLocked
                         ? MihuuButton(
                             label: s.paylaterManageButton,
                             icon: LucideIcons.creditCard,
@@ -402,15 +441,16 @@ class TransactionDetailSheet extends ConsumerWidget {
                                       .read(paylaterPaymentsStreamProvider)
                                       .value ??
                                   const [];
-                              final linked = tx.transferGroupId == null
-                                  ? null
-                                  : payments
-                                      .where(
-                                        (p) =>
+                              final linked = payments
+                                  .where(
+                                    (p) =>
+                                        (tx.transferGroupId != null &&
                                             p.transferGroupId ==
-                                            tx.transferGroupId,
-                                      )
-                                      .firstOrNull;
+                                                tx.transferGroupId) ||
+                                        p.interestTransactionId == tx.id ||
+                                        p.lateFeeTransactionId == tx.id,
+                                  )
+                                  .firstOrNull;
                               final targetCardId = linked?.cardId ??
                                   (tx.type == TransactionKind.income
                                       ? tx.cardId
