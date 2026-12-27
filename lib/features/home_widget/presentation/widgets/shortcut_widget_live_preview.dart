@@ -24,7 +24,7 @@ IconData iconForShortcutKey(String iconKey) {
     'check_square' => LucideIcons.squareCheck,
     'users' => LucideIcons.users,
     'shield' => LucideIcons.shield,
-    'chart' => LucideIcons.chartColumn,
+    'chart' => LucideIcons.chartNoAxesCombined,
     'trend' => LucideIcons.trendingUp,
     'sparkles' => LucideIcons.sparkles,
     'scale' => LucideIcons.scale,
