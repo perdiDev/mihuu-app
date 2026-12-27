@@ -7,6 +7,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'demo_mode_provider.dart';
 import 'demo_mode_seeder.dart';
 
+import '../../features/savings/domain/entities/savings_entry_type.dart';
 import '../../features/transactions/domain/entities/transaction_nature.dart';
 import 'tables/arisan_groups_table.dart';
 import 'tables/budget_categories_table.dart';
@@ -21,6 +22,7 @@ import 'tables/paylater_entries_table.dart';
 import 'tables/paylater_payments_table.dart';
 import 'tables/price_book_entries_table.dart';
 import 'tables/recurring_transactions_table.dart';
+import 'tables/savings_entries_table.dart';
 import 'tables/savings_goals_table.dart';
 import 'tables/shopping_items_table.dart';
 import 'tables/special_dates_table.dart';
@@ -44,6 +46,7 @@ export 'tables/paylater_entries_table.dart';
 export 'tables/paylater_payments_table.dart';
 export 'tables/price_book_entries_table.dart';
 export 'tables/recurring_transactions_table.dart';
+export 'tables/savings_entries_table.dart';
 export 'tables/savings_goals_table.dart';
 export 'tables/shopping_items_table.dart';
 export 'tables/special_dates_table.dart';
@@ -64,6 +67,7 @@ part 'app_database.g.dart';
     Budgets,
     BudgetCategories,
     SavingsGoals,
+    SavingsEntries,
     RecurringTransactions,
     TransactionTemplates,
     CoolingOffItems,
@@ -89,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -284,6 +288,19 @@ class AppDatabase extends _$AppDatabase {
           paylaterPayments,
           paylaterPayments.interestTransactionId,
         );
+      }
+      if (from < 26) {
+        if (await _hasTable(savingsGoals.actualTableName)) {
+          await _addColumnIfMissing(
+            m,
+            savingsGoals,
+            savingsGoals.defaultCardId,
+          );
+        }
+        await _createTableIfMissing(m, savingsEntries);
+        await _createIndexIfMissing(m, idxSavingsEntriesGoalId);
+        await _createIndexIfMissing(m, idxSavingsEntriesCardId);
+        await _createIndexIfMissing(m, idxSavingsEntriesOccurredAt);
       }
     },
     beforeOpen: (details) async {
