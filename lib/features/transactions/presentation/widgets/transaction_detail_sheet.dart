@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,8 @@ import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../cards/presentation/providers/paylater_providers.dart';
+import '../../../cards/presentation/widgets/wallet_transfer_sheet.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/category_entity.dart';
 import '../../domain/entities/spending_mood.dart';
@@ -127,11 +130,13 @@ class TransactionDetailSheet extends ConsumerWidget {
                                   borderRadius: BorderRadius.circular(99),
                                 ),
                                 child: Text(
-                                  tx.isTransfer
-                                      ? s.transferBadgeLabel
-                                      : (isIncome
-                                          ? s.filterIncome
-                                          : s.filterExpense),
+                                  tx.isPaylaterPayment
+                                      ? s.paylaterPaymentBadgeLabel
+                                      : (tx.isTransfer
+                                          ? s.transferBadgeLabel
+                                          : (isIncome
+                                              ? s.filterIncome
+                                              : s.filterExpense)),
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: accentColor,
                                     fontWeight: FontWeight.w700,
@@ -167,12 +172,16 @@ class TransactionDetailSheet extends ConsumerWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            CurrencyFormatter.formatSigned(
-                              tx.amount,
-                              isIncome: isIncome,
-                            ),
+                            tx.isTransfer
+                                ? CurrencyFormatter.format(tx.amount)
+                                : CurrencyFormatter.formatSigned(
+                                    tx.amount,
+                                    isIncome: isIncome,
+                                  ),
                             style: theme.textTheme.headlineSmall?.copyWith(
-                              color: accentColor,
+                              color: tx.isTransfer
+                                  ? theme.colorScheme.onSurface
+                                  : accentColor,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
@@ -209,31 +218,38 @@ class TransactionDetailSheet extends ConsumerWidget {
                           ),
                           if (tx.isTransfer) ...[
                             _DetailDivider(color: ds.cardBorder),
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 10,
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    LucideIcons.arrowLeftRight,
-                                    size: 15,
-                                    color: theme.colorScheme.primary,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      s.transferLinkedSyncNote,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant,
-                                      ),
+                            tx.isPaylaterPayment
+                                ? _DetailRow(
+                                    icon: LucideIcons.arrowLeftRight,
+                                    label: s.txDetailSyncLabel,
+                                    value: s.paylaterPaymentSyncNote,
+                                  )
+                                : Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 10,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          LucideIcons.arrowLeftRight,
+                                          size: 15,
+                                          color: theme.colorScheme.primary,
+                                        ),
+                                        const SizedBox(width: 10),
+                                        Expanded(
+                                          child: Text(
+                                            s.transferLinkedSyncNote,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
                           ],
                           if (tx.tag != null && tx.tag!.trim().isNotEmpty) ...[
                             _DetailDivider(color: ds.cardBorder),
@@ -377,14 +393,54 @@ class TransactionDetailSheet extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: MihuuButton(
-                      label: s.txDetailEdit,
-                      icon: LucideIcons.pencil,
-                      onPressed: () {
-                        Navigator.of(context).pop();
-                        showTransactionFormSheet(context, existing: tx);
-                      },
-                    ),
+                    child: tx.isPaylaterPayment
+                        ? MihuuButton(
+                            label: s.paylaterManageButton,
+                            icon: LucideIcons.creditCard,
+                            onPressed: () {
+                              final payments = ref
+                                      .read(paylaterPaymentsStreamProvider)
+                                      .value ??
+                                  const [];
+                              final linked = tx.transferGroupId == null
+                                  ? null
+                                  : payments
+                                      .where(
+                                        (p) =>
+                                            p.transferGroupId ==
+                                            tx.transferGroupId,
+                                      )
+                                      .firstOrNull;
+                              final targetCardId = linked?.cardId ??
+                                  (tx.type == TransactionKind.income
+                                      ? tx.cardId
+                                      : null);
+                              Navigator.of(context).pop();
+                              if (targetCardId != null && targetCardId > 0) {
+                                context.push(
+                                  '/paylater-detail?cardId=$targetCardId',
+                                );
+                              }
+                            },
+                          )
+                        : MihuuButton(
+                            label: s.txDetailEdit,
+                            icon: LucideIcons.pencil,
+                            onPressed: () {
+                              Navigator.of(context).pop();
+                              if (tx.isTransfer &&
+                                  !tx.isPaylaterPayment &&
+                                  tx.transferGroupId != null &&
+                                  tx.transferGroupId!.isNotEmpty) {
+                                showWalletTransferSheet(
+                                  context,
+                                  editTransferGroupId: tx.transferGroupId,
+                                );
+                              } else {
+                                showTransactionFormSheet(context, existing: tx);
+                              }
+                            },
+                          ),
                   ),
                 ],
               ),

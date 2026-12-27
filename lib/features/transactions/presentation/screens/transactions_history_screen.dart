@@ -172,8 +172,14 @@ class _TransactionsHistoryScreenState
     );
     if (!confirmed || !mounted) return;
     final repo = ref.read(transactionRepositoryProvider);
-    for (final id in ids) {
-      await repo.deleteTransaction(id);
+    try {
+      for (final id in ids) {
+        await repo.deleteTransaction(id);
+      }
+    } on Exception catch (_) {
+      if (!mounted) return;
+      showMihuuToast(context, 'Gagal menghapus beberapa transaksi. Coba lagi.');
+      return;
     }
     _clearSelection();
     if (!mounted) return;
@@ -182,8 +188,14 @@ class _TransactionsHistoryScreenState
       _s.txBatchMovedToast(ids.length),
       actionLabel: _s.txUndo,
       onAction: () async {
-        for (final id in ids) {
-          await repo.restoreTransaction(id);
+        try {
+          for (final id in ids) {
+            await repo.restoreTransaction(id);
+          }
+        } on Exception catch (_) {
+          if (mounted) {
+            showMihuuToast(context, 'Gagal memulihkan transaksi.');
+          }
         }
       },
     );
@@ -1285,14 +1297,28 @@ class _TransactionsHistoryScreenState
     if (!confirmed || !context.mounted) return;
 
     final repo = ref.read(transactionRepositoryProvider);
-    await repo.deleteTransaction(tx.id);
+    try {
+      await repo.deleteTransaction(tx.id);
+    } on Exception catch (_) {
+      if (!context.mounted) return;
+      showMihuuToast(context, 'Gagal menghapus transaksi. Coba lagi.');
+      return;
+    }
 
     if (!context.mounted) return;
     showMihuuToast(
       context,
       _s.txMovedToTrashToast(tx.title),
       actionLabel: _s.txUndo,
-      onAction: () => repo.restoreTransaction(tx.id),
+      onAction: () async {
+        try {
+          await repo.restoreTransaction(tx.id);
+        } on Exception catch (_) {
+          if (context.mounted) {
+            showMihuuToast(context, 'Gagal memulihkan transaksi.');
+          }
+        }
+      },
     );
   }
 }

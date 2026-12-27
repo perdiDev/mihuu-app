@@ -22,8 +22,13 @@ import '../../../../core/widgets/mihuu_date_picker.dart';
 import '../../../../core/widgets/mihuu_time_picker.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/shake_error_wrapper.dart';
+import '../../../cards/domain/entities/card_entity.dart';
+import '../../../cards/domain/entities/paylater_entities.dart';
+import '../../../cards/domain/usecases/paylater_billing_calculator.dart';
 import '../../../cards/presentation/providers/card_providers.dart';
+import '../../../cards/presentation/providers/paylater_providers.dart';
 import '../../../cards/presentation/widgets/card_icon_helper.dart';
+import '../../../cards/presentation/widgets/paylater_scheme_section.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../warranty/domain/entities/tracked_item_entity.dart';
 import '../../../warranty/presentation/providers/tracked_items_providers.dart';
@@ -112,6 +117,12 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
   int _trackDurationDays = 365;
   bool _splitEnabled = false;
   final List<SplitDraftRow> _splitRows = [];
+  PaylaterPaymentScheme _paylaterScheme = PaylaterPaymentScheme.single;
+  PaylaterFeeMode _paylaterFeeMode = PaylaterFeeMode.flat;
+  final _paylaterTenureController = TextEditingController(text: '3');
+  final _paylaterFeeController = TextEditingController();
+  bool _loadedExistingPaylater = false;
+  bool _isExistingPaylaterInstallment = false;
   bool _isKeypadVisible = true;
   bool _isPickingImage = false;
   String? _errorMessage;
@@ -221,6 +232,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           );
         }
       }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _loadExistingPaylaterSchedule(existing);
+      });
     } else {
       _type = widget.initialType ?? TransactionKind.expense;
       _occurredAt = widget.initialOccurredAt ?? DateTime.now();
@@ -235,6 +249,33 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       }
       _restoreDraftIfPresent();
     }
+  }
+
+  Future<void> _loadExistingPaylaterSchedule(TransactionEntity existing) async {
+    if (_loadedExistingPaylater) return;
+    _loadedExistingPaylater = true;
+    final entries = await ref
+        .read(paylaterRepositoryProvider)
+        .getEntriesForTransaction(existing.id);
+    if (entries.isEmpty || !mounted) return;
+    final totalEntries = entries.fold<int>(0, (sum, e) => sum + e.amount);
+    final diffFee = totalEntries - existing.amount;
+    final isInstallment = entries.length > 1 ||
+        entries.any((e) => e.entryType == PaylaterEntryType.installment);
+    setState(() {
+      _isExistingPaylaterInstallment = isInstallment;
+      if (isInstallment) {
+        _paylaterScheme = PaylaterPaymentScheme.installment;
+        _paylaterTenureController.text =
+            (entries.first.installmentTotal ?? entries.length).toString();
+        if (diffFee > 0) {
+          _paylaterFeeMode = PaylaterFeeMode.flat;
+          _paylaterFeeController.text = diffFee.toString();
+        }
+      } else {
+        _paylaterScheme = PaylaterPaymentScheme.single;
+      }
+    });
   }
 
   void _onTitleChangedForSuggestion() {
@@ -405,6 +446,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     _titleController.dispose();
     _tagController.dispose();
     _noteController.dispose();
+    _paylaterTenureController.dispose();
+    _paylaterFeeController.dispose();
     for (final row in _splitRows) {
       row.dispose();
     }
@@ -956,6 +999,13 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     }
 
     if (!mounted) return;
+    if (widget.existing?.isPaylaterPayment == true) {
+      final s = AppStrings.of(ref.read(userProfileProvider).language);
+      setState(() {
+        _errorMessage = s.paylaterPaymentEditBlocked;
+      });
+      return;
+    }
     setState(() {
       _errorMessage = null;
       _isSaving = true;
@@ -980,6 +1030,59 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
               (_type == TransactionKind.income
                   ? (isEn ? 'Income' : 'Pemasukan')
                   : (isEn ? 'Expense' : 'Pengeluaran')));
+      final cards = ref.read(cardsListProvider).value ?? const <CardEntity>[];
+      final selectedCard =
+          cards.where((c) => c.id == _selectedCardId).firstOrNull;
+      List<PaylaterEntryDraft>? paylaterEntries;
+      var clearPaylaterEntries = false;
+      if (_type == TransactionKind.expense &&
+          selectedCard != null &&
+          selectedCard.isPaylater) {
+        final billingDay = (selectedCard.billingDay ?? 1).clamp(1, 31);
+        final tenure = _paylaterScheme == PaylaterPaymentScheme.installment
+            ? PaylaterSchemeSection.parseTenure(_paylaterTenureController.text)
+            : 1;
+        final feeRaw = _paylaterScheme == PaylaterPaymentScheme.installment
+            ? PaylaterSchemeSection.parseFeeRaw(
+                _paylaterFeeController.text,
+                _paylaterFeeMode,
+              )
+            : 0;
+        final installmentFee = _paylaterScheme ==
+                PaylaterPaymentScheme.installment
+            ? PaylaterBillingCalculator.computeInstallmentFee(
+                principalAmount: amount,
+                feeMode: _paylaterFeeMode,
+                feeValue: feeRaw,
+                tenureMonths: tenure,
+              )
+            : 0;
+        final schedule = PaylaterBillingCalculator.buildSchedule(
+          occurredAt: _occurredAt,
+          billingDay: billingDay,
+          principalAmount: amount,
+          scheme: _paylaterScheme,
+          tenureMonths: tenure,
+          installmentFee: installmentFee,
+        );
+        paylaterEntries = schedule
+            .map(
+              (s) => (
+                billingYear: s.cycle.year,
+                billingMonth: s.cycle.month,
+                amount: s.amount,
+                principalAmount: s.principalAmount,
+                interestFeeAmount: s.interestFeeAmount,
+                entryType: s.entryType.name,
+                installmentIndex: s.installmentIndex,
+                installmentTotal: s.installmentTotal,
+              ),
+            )
+            .toList();
+      } else if (widget.existing != null) {
+        // Clear any stale PayLater entries if moved to a non-PayLater card or income.
+        clearPaylaterEntries = true;
+      }
       final savedId = await ref.read(saveTransactionUseCaseProvider).call(
             id: widget.existing?.id,
             title: effectiveTitle,
@@ -993,6 +1096,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             imagePath: _imagePath,
             mood: _type == TransactionKind.expense ? _mood?.storageKey : null,
             splits: splits,
+            paylaterEntries: paylaterEntries,
+            clearPaylaterEntries: clearPaylaterEntries,
           );
       final soundEnabled = ref.read(feedbackConfigProvider).masterSoundEnabled;
       if (_type == TransactionKind.income) {
@@ -1021,7 +1126,9 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
           }
         }
       }
-      if (_type == TransactionKind.expense && _trackWarranty) {
+      if (_type == TransactionKind.expense &&
+          _trackWarranty &&
+          widget.existing == null) {
         final expiry = _occurredAt.add(Duration(days: _trackDurationDays));
         final itemName = _titleController.text.trim().isEmpty
             ? 'Barang'
@@ -1533,28 +1640,143 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
                                 }
                               });
                             }
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: cards.map((card) {
-                                  final selected = card.id == _selectedCardId;
-                                  return Padding(
-                                    padding: const EdgeInsets.only(right: 10),
-                                    child: _WalletChipCard(
-                                      name: card.name,
-                                      icon: cardIconFromKey(card.iconKey),
-                                      color: Color(card.colorHex),
-                                      selected: selected,
-                                      onTap: () {
-                                        _dismissAllKeyboards();
-                                        setState(
-                                          () => _selectedCardId = card.id,
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: cards.map((card) {
+                                      final selected =
+                                          card.id == _selectedCardId;
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(right: 10),
+                                        child: _WalletChipCard(
+                                          name: card.name,
+                                          icon: cardIconFromKey(card.iconKey),
+                                          color: Color(card.colorHex),
+                                          selected: selected,
+                                          onTap: () {
+                                            _dismissAllKeyboards();
+                                            setState(
+                                              () => _selectedCardId = card.id,
+                                            );
+                                          },
+                                          ),
                                         );
-                                      },
+                                      }).toList(),
                                     ),
-                                  );
-                                }).toList(),
-                              ),
+                                ),
+                                if (_type == TransactionKind.expense)
+                                  Builder(
+                                    builder: (context) {
+                                      final activeCard = cards
+                                          .where(
+                                            (c) => c.id == _selectedCardId,
+                                          )
+                                          .firstOrNull;
+                                      if (activeCard == null ||
+                                          !activeCard.isPaylater) {
+                                        return const SizedBox.shrink();
+                                      }
+                                      final previewAmount =
+                                          AmountExpressionEvaluator.evaluate(
+                                                _amountExpression,
+                                              ) ??
+                                              0;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(top: 12),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: [
+                                            if (_isExistingPaylaterInstallment)
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  bottom: 8,
+                                                ),
+                                                child: Container(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 8,
+                                                  ),
+                                                  decoration: BoxDecoration(
+                                                    color: Theme.of(context)
+                                                        .colorScheme
+                                                        .primary
+                                                        .withValues(
+                                                          alpha: 0.08,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      10,
+                                                    ),
+                                                  ),
+                                                  child: Row(
+                                                    children: [
+                                                      Icon(
+                                                        LucideIcons.info,
+                                                        size: 14,
+                                                        color: Theme.of(context)
+                                                            .colorScheme
+                                                            .primary,
+                                                      ),
+                                                      const SizedBox(width: 8),
+                                                      Expanded(
+                                                        child: Text(
+                                                          s.paylaterInstallmentEditNotice,
+                                                          style: Theme.of(
+                                                            context,
+                                                          )
+                                                              .textTheme
+                                                              .bodySmall
+                                                              ?.copyWith(
+                                                                color: Theme.of(
+                                                                  context,
+                                                                )
+                                                                    .colorScheme
+                                                                    .onSurfaceVariant,
+                                                              ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ),
+                                            PaylaterSchemeSection(
+                                              card: activeCard,
+                                              occurredAt: _occurredAt,
+                                              principalAmount: previewAmount,
+                                              scheme: _paylaterScheme,
+                                              tenureController:
+                                                  _paylaterTenureController,
+                                              feeController:
+                                                  _paylaterFeeController,
+                                              feeMode: _paylaterFeeMode,
+                                              onSchemeChanged: (next) =>
+                                                  setState(
+                                                () => _paylaterScheme = next,
+                                              ),
+                                              onTenureQuickTap: (preset) =>
+                                                  setState(() {
+                                                _paylaterTenureController.text =
+                                                    preset.toString();
+                                              }),
+                                              onFeeModeChanged: (next) =>
+                                                  setState(() {
+                                                _paylaterFeeMode = next;
+                                                _paylaterFeeController.clear();
+                                              }),
+                                              onChanged: () => setState(() {}),
+                                            ),
+                                          ],
+                                        ),
+                                      );
+                                    },
+                                  ),
+                              ],
                             );
                           },
                         ),

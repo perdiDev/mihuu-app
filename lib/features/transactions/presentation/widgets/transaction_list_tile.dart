@@ -299,27 +299,37 @@ class TransactionListTile extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      isIncome
-                          ? LucideIcons.arrowDownLeft
-                          : LucideIcons.arrowUpRight,
+                      transaction.isTransfer
+                          ? LucideIcons.arrowLeftRight
+                          : (isIncome
+                              ? LucideIcons.arrowDownLeft
+                              : LucideIcons.arrowUpRight),
                       size: compact ? 12 : 14,
-                      color: isIncome ? ds.incomeColor : ds.expenseColor,
+                      color: transaction.isTransfer
+                          ? theme.colorScheme.onSurfaceVariant
+                          : (isIncome ? ds.incomeColor : ds.expenseColor),
                     ),
                     const SizedBox(width: 2),
                     Text(
                       hideAmount
-                          ? (isIncome ? '+ ••••' : '- ••••')
-                          : CurrencyFormatter.formatSigned(
-                              transaction.amount,
-                              isIncome: isIncome,
-                              style: effectiveStyle,
-                            ),
+                          ? (transaction.isTransfer
+                              ? '••••'
+                              : (isIncome ? '+ ••••' : '- ••••'))
+                          : (transaction.isTransfer
+                              ? CurrencyFormatter.format(transaction.amount)
+                              : CurrencyFormatter.formatSigned(
+                                  transaction.amount,
+                                  isIncome: isIncome,
+                                  style: effectiveStyle,
+                                )),
                       style: (compact
                               ? theme.textTheme.bodyMedium
                               : theme.textTheme.titleSmall)
                           ?.copyWith(
                         fontWeight: FontWeight.w700,
-                        color: isIncome ? ds.incomeColor : ds.expenseColor,
+                        color: transaction.isTransfer
+                            ? theme.colorScheme.onSurfaceVariant
+                            : (isIncome ? ds.incomeColor : ds.expenseColor),
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
