@@ -40,20 +40,35 @@ class RecurringTransactionEntity {
   final DateTime createdAt;
 
   /// Pure deterministic next due date calculation.
-  static DateTime advanceDate(DateTime date, RecurringPeriod period) {
+  ///
+  /// Pass [anchorDay] (e.g. the original day-of-month `31`) so monthly/yearly
+  /// schedules snap back after shorter months instead of drifting permanently.
+  static DateTime advanceDate(
+    DateTime date,
+    RecurringPeriod period, {
+    int? anchorDay,
+  }) {
+    final targetDay = anchorDay ?? date.day;
     return switch (period) {
       RecurringPeriod.daily => DateTime(date.year, date.month, date.day + 1),
       RecurringPeriod.weekly => DateTime(date.year, date.month, date.day + 7),
-      RecurringPeriod.monthly => _addOneMonthClamped(date),
-      RecurringPeriod.yearly => DateTime(date.year + 1, date.month, date.day),
+      RecurringPeriod.monthly => _addOneMonthClamped(date, targetDay),
+      RecurringPeriod.yearly => _addOneYearClamped(date, targetDay),
     };
   }
 
-  static DateTime _addOneMonthClamped(DateTime date) {
+  static DateTime _addOneMonthClamped(DateTime date, int targetDay) {
     final nextYear = date.month == 12 ? date.year + 1 : date.year;
     final nextMonth = date.month == 12 ? 1 : date.month + 1;
     final lastDay = DateTime(nextYear, nextMonth + 1, 0).day;
-    final day = date.day > lastDay ? lastDay : date.day;
+    final day = targetDay > lastDay ? lastDay : targetDay;
     return DateTime(nextYear, nextMonth, day);
+  }
+
+  static DateTime _addOneYearClamped(DateTime date, int targetDay) {
+    final nextYear = date.year + 1;
+    final lastDay = DateTime(nextYear, date.month + 1, 0).day;
+    final day = targetDay > lastDay ? lastDay : targetDay;
+    return DateTime(nextYear, date.month, day);
   }
 }

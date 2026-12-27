@@ -2,11 +2,14 @@ import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
 import '../../../transactions/domain/entities/category_entity.dart';
+import '../../../transactions/domain/usecases/save_transaction_usecase.dart';
 import '../../domain/entities/recurring_entity.dart';
 
 class RecurringRepository {
-  const RecurringRepository(this._db);
+  const RecurringRepository(this._db, {this._saveTransaction});
+
   final AppDatabase _db;
+  final SaveTransactionUseCase? _saveTransaction;
 
   Stream<List<RecurringTransactionEntity>> watchAll() {
     final q = _db.select(_db.recurringTransactions)
@@ -102,22 +105,43 @@ class RecurringRepository {
 
       for (final item in dueItems) {
         final period = _fromDbFreq(item.frequency);
+        final kind = item.type == TransactionType.income
+            ? TransactionKind.income
+            : TransactionKind.expense;
+        final anchorDay = item.nextDueDate.day;
         var due = item.nextDueDate;
         var guard = 0;
         while (!due.isAfter(endOfToday) && guard < 12) {
-          await _db.into(_db.transactions).insert(
-                TransactionsCompanion.insert(
-                  title: item.title,
-                  amount: item.amount,
-                  type: item.type,
-                  categoryId: item.categoryId,
-                  cardId: item.cardId,
-                  occurredAt: due,
-                  note: Value(item.note ?? 'Otomatis dari transaksi berulang'),
-                ),
-              );
+          final note = item.note ?? 'Otomatis dari transaksi berulang';
+          if (_saveTransaction != null) {
+            await _saveTransaction.call(
+              title: item.title,
+              amount: item.amount,
+              type: kind,
+              categoryId: item.categoryId,
+              cardId: item.cardId,
+              occurredAt: due,
+              note: note,
+            );
+          } else {
+            await _db.into(_db.transactions).insert(
+                  TransactionsCompanion.insert(
+                    title: item.title,
+                    amount: item.amount,
+                    type: item.type,
+                    categoryId: item.categoryId,
+                    cardId: item.cardId,
+                    occurredAt: due,
+                    note: Value(note),
+                  ),
+                );
+          }
           createdCount++;
-          due = RecurringTransactionEntity.advanceDate(due, period);
+          due = RecurringTransactionEntity.advanceDate(
+            due,
+            period,
+            anchorDay: anchorDay,
+          );
           guard++;
         }
         await (_db.update(_db.recurringTransactions)
