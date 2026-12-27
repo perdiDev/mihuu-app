@@ -84,11 +84,14 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
 
     final isEn =
         ref.read(userProfileProvider).language == AppLanguage.en;
-    showMihuuToast(
-      context,
-      isEn
-          ? 'Original colors for ${widget.preset.displayName} restored.'
-          : 'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isEn
+              ? 'Original colors for ${widget.preset.displayName} restored.'
+              : 'Warna asli ${widget.preset.displayName} sudah dikembalikan.',
+        ),
+      ),
     );
   }
 
