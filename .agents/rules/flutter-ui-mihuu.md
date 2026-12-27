@@ -13,6 +13,9 @@ description: Read when building or styling Flutter screens, widgets, themes, typ
 - Never hardcode raw hex `Color(...)`, magic spacing numbers, or ad-hoc `TextStyle` definitions inside feature widgets. Define and consume design tokens from `lib/core/theme/` (`MihuuDesignSystem`, `ThemeData`, `ColorScheme`, `TextTheme`).
 - Maintain readable contrast (WCAG AA) for text and currency figures on all theme surfaces.
 - **No downward arrow/chevron on calendar/period triggers:** Calendar, date, and period selector pills or buttons must **never** include a downward arrow/chevron icon (`chevronDown`, `arrow_drop_down`, `keyboard_arrow_down`, etc.).
+- **Clean currency inputs (no nested box & always-visible `Rp`):**
+  - When wrapping a `TextField` inside a custom decorated `Container`, ALWAYS set `filled: false` (along with `border: InputBorder.none`, `enabledBorder: InputBorder.none`, `focusedBorder: InputBorder.none`) so the global `InputDecorationTheme` does not render a second filled rectangle inside the outer border.
+  - For Rupiah input fields, do NOT put `(Rp)` in the field label. Instead, render `Rp ` inside the input container as a static `Text('Rp ')` widget in a `Row` next to `Expanded(child: TextField(...))` so the prefix stays visible even when unfocused or empty (do not rely on `InputDecoration.prefixText`, which hides on unfocused empty fields).
 
 ## Widget Composition & Performance
 - Use `const` constructors and `const` widget instances wherever possible to minimize unnecessary rebuilds.
