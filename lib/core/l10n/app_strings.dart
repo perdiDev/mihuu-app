@@ -741,7 +741,7 @@ class AppStrings {
   String get filterAll => _en ? 'All' : 'Semua';
   String get filterExpense => _en ? 'Expense' : 'Pengeluaran';
   String get filterIncome => _en ? 'Income' : 'Pemasukan';
-  String get filterWallet => _en ? 'Wallet / Card' : 'Dompet / Kartu';
+  String get filterWallet => _en ? 'Wallet' : 'Dompet';
   String get filterCategory => _en ? 'Category' : 'Kategori';
   String get filterShowLess => _en ? 'Show less' : 'Ringkas';
   String filterShowAll(int count) =>
@@ -801,9 +801,8 @@ class AppStrings {
   // Transaction Image Picker Field
   String get imgPickerOpening =>
       _en ? 'Opening photo...' : 'Membuka foto...';
-  String get imgPickerAdd => _en
-      ? 'Add image / receipt (optional)'
-      : 'Tambah gambar / struk (opsional)';
+  String get imgPickerAdd =>
+      _en ? 'Add receipt (optional)' : 'Tambah struk (opsional)';
   String get imgPickerReceiptTitle => _en ? 'Receipt Photo' : 'Foto Struk';
   String get imgPickerAttached =>
       _en ? 'Image attached' : 'Gambar terlampir';
@@ -876,9 +875,9 @@ class AppStrings {
   String get txFormMoodLabel =>
       _en ? 'Mood (optional)' : 'Suasana hati (opsional)';
   String get txFormTagLabel =>
-      _en ? 'Tag / Hashtag (optional)' : 'Tag / Hashtag (opsional)';
+      _en ? 'Hashtag (optional)' : 'Hashtag (opsional)';
   String get txFormTagHint =>
-      _en ? 'Select or add tag' : 'Pilih atau tambah tag';
+      _en ? 'Add hashtag' : 'Tambah hashtag';
   String get txFormTrackWarranty => _en
       ? 'Track warranty / item lifespan'
       : 'Simpan garansi / masa pakai barang';

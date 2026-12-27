@@ -255,7 +255,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Catat transaksi'), findsOneWidget);
-    expect(find.text('Dompet / Kartu'), findsOneWidget);
+    expect(find.text('Dompet'), findsOneWidget);
     expect(find.byIcon(LucideIcons.calendar), findsWidgets);
 
     await tester.tap(find.byTooltip('Kembali'));
