@@ -1,7 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'category_entity.dart';
+import 'transaction_nature.dart';
 import 'transaction_split_entity.dart';
+
+export 'transaction_nature.dart';
 
 part 'transaction_entity.freezed.dart';
 
@@ -12,6 +15,7 @@ abstract class TransactionEntity with _$TransactionEntity {
     required String title,
     required int amount,
     required TransactionKind type,
+    @Default(TransactionNature.regular) TransactionNature nature,
     required int categoryId,
     required int cardId,
     required DateTime occurredAt,
@@ -36,29 +40,13 @@ abstract class TransactionEntity with _$TransactionEntity {
 }
 
 extension TransactionEntityX on TransactionEntity {
-  bool get isTransfer {
-    final groupId = transferGroupId;
-    if (groupId != null && groupId.isNotEmpty) return true;
-    final rawTag = tag;
-    if (rawTag == null || rawTag.isEmpty) return false;
-    return rawTag.toLowerCase().split(RegExp(r'\s+')).contains('#transfer');
-  }
+  bool get isTransfer => nature.isTransferMovement;
 
-  bool get isPaylaterPayment {
-    final rawTag = tag;
-    if (rawTag == null || rawTag.isEmpty) return false;
-    return rawTag
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .contains('#paylater_payment');
-  }
+  bool get isTransferFee => nature == TransactionNature.transferFee;
 
-  bool get isPaylaterLateFee {
-    final rawTag = tag;
-    if (rawTag == null || rawTag.isEmpty) return false;
-    return rawTag
-        .toLowerCase()
-        .split(RegExp(r'\s+'))
-        .contains('#denda_paylater');
-  }
+  bool get isPaylaterPayment => nature == TransactionNature.paylaterPayment;
+
+  bool get isPaylaterLateFee => nature == TransactionNature.paylaterLateFee;
+
+  bool get isSystemLocked => nature.isSystemLocked;
 }
