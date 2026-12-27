@@ -128,6 +128,9 @@ class MihuuAnimatedMascot extends StatefulWidget {
     this.flipHorizontal = false,
     this.petState,
     this.showIdleTail = false,
+    this.walkPhase = 0.0,
+    this.walkIntensity = 0.0,
+    this.walkDirection = 1.0,
   });
 
   final MihuuMascotCharacter character;
@@ -138,6 +141,15 @@ class MihuuAnimatedMascot extends StatefulWidget {
   final bool flipHorizontal;
   final MihuuMascotPetState? petState;
   final bool showIdleTail;
+
+  /// Continuous phase driving alternating 2-paw walk cycle.
+  final double walkPhase;
+
+  /// 0 = standing still (both paws planted), 1 = actively walking.
+  final double walkIntensity;
+
+  /// Horizontal movement direction: 1.0 = right, -1.0 = left.
+  final double walkDirection;
 
   @override
   State<MihuuAnimatedMascot> createState() => _MihuuAnimatedMascotState();
@@ -284,6 +296,9 @@ class _MihuuAnimatedMascotState extends State<MihuuAnimatedMascot>
               tapProgress: _tapController.value,
               petState: widget.petState,
               showIdleTail: widget.showIdleTail,
+              walkPhase: widget.walkPhase,
+              walkIntensity: widget.walkIntensity,
+              walkDirection: widget.walkDirection,
             ),
           );
           if (!widget.flipHorizontal) return child;
@@ -443,6 +458,9 @@ class _MihuuMascotPainter extends CustomPainter {
     required this.tapProgress,
     this.petState,
     this.showIdleTail = false,
+    this.walkPhase = 0.0,
+    this.walkIntensity = 0.0,
+    this.walkDirection = 1.0,
   });
 
   final MihuuMascotCharacter character;
@@ -452,6 +470,9 @@ class _MihuuMascotPainter extends CustomPainter {
   final double tapProgress;
   final MihuuMascotPetState? petState;
   final bool showIdleTail;
+  final double walkPhase;
+  final double walkIntensity;
+  final double walkDirection;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -610,8 +631,28 @@ class _MihuuMascotPainter extends CustomPainter {
 
     final fillPaint = Paint()..color = palette.furMain;
 
-    // 1. Distinct tails behind the head.
+    // Subtle head bob & tilt (max 4 deg) while walking.
+    final clampedWalk = walkIntensity.clamp(0.0, 1.0);
+    final walkBobY = -math.sin(walkPhase).abs() * h * 0.035 * clampedWalk;
+    final walkTilt = math.sin(walkPhase) * (4.0 * math.pi / 180.0) * clampedWalk;
+    if (clampedWalk > 0.0) {
+      canvas.save();
+      canvas.translate(w * 0.5, h * 0.65 + walkBobY);
+      canvas.rotate(walkTilt);
+      canvas.translate(-w * 0.5, -h * 0.65);
+    }
     if (isPerched || showIdleTail) {
+      final walkTailSway = math.sin(walkPhase) * (12.0 * math.pi / 180.0);
+      final idleTailSway = math.sin(phase * 1.0) * (6.0 * math.pi / 180.0);
+      final tipTwitch = (idleProgress > 0.72 && idleProgress < 0.80)
+          ? math.sin(((idleProgress - 0.72) / 0.08) * math.pi) *
+              (6.0 * math.pi / 180.0)
+          : 0.0;
+      final blendedTailSway = showIdleTail
+          ? (idleTailSway * (1.0 - clampedWalk) +
+              walkTailSway * clampedWalk +
+              tipTwitch * (1.0 - clampedWalk))
+          : tailSway;
       final tailBoost = (isHappy ? math.sin(tapProgress * 18) * 0.25 : 0.0) +
           (pet != null && pet.furWave > 0.0 && pet.furWave < 1.0
               ? math.sin(pet.furWave * math.pi * 2) * 0.22
@@ -622,7 +663,7 @@ class _MihuuMascotPainter extends CustomPainter {
             canvas,
             base: Offset(centerX + headRx * 0.85, centerY + headRy * 0.56),
             scale: w * 0.017,
-            sway: tailSway + tailBoost,
+            sway: blendedTailSway + tailBoost,
             strokeWidth: strokeWidth,
           );
         case MihuuMascotCharacter.moonCat:
@@ -630,7 +671,7 @@ class _MihuuMascotPainter extends CustomPainter {
             canvas,
             base: Offset(centerX + headRx * 0.82, centerY + headRy * 0.52),
             scale: w * 0.017,
-            sway: tailSway + tailBoost * 0.6,
+            sway: blendedTailSway + tailBoost * 0.6,
             strokeWidth: strokeWidth,
           );
         case MihuuMascotCharacter.strawberryCat:
@@ -638,7 +679,7 @@ class _MihuuMascotPainter extends CustomPainter {
             canvas,
             base: Offset(centerX + headRx * 0.86, centerY + headRy * 0.60),
             scale: w * 0.016,
-            sway: tailSway + tailBoost * 1.4,
+            sway: blendedTailSway + tailBoost * 1.4,
             strokeWidth: strokeWidth,
           );
         case MihuuMascotCharacter.bear:
@@ -928,7 +969,11 @@ class _MihuuMascotPainter extends CustomPainter {
       );
     }
 
-    // 4. Tiny paws resting along the bottom rim (alternate kneading when petted).
+    // 4. Tiny paws resting along the bottom rim (alternate kneading when petted
+    // or stepping when walking).
+    if (clampedWalk > 0.0) {
+      canvas.restore();
+    }
     if (!isMini) {
       _drawPaws(
         canvas,
@@ -939,6 +984,9 @@ class _MihuuMascotPainter extends CustomPainter {
         strokeWidth: strokeWidth,
         kneadPhase: pet?.kneadPhase ?? 0.0,
         kneadIntensity: kneadAmt,
+        walkPhase: walkPhase,
+        walkIntensity: clampedWalk,
+        walkDirection: walkDirection,
       );
     }
 
@@ -1556,6 +1604,9 @@ class _MihuuMascotPainter extends CustomPainter {
     required double strokeWidth,
     double kneadPhase = 0.0,
     double kneadIntensity = 0.0,
+    double walkPhase = 0.0,
+    double walkIntensity = 0.0,
+    double walkDirection = 1.0,
   }) {
     final pawRx = headRx * 0.22;
     final pawRy = headRx * 0.165;
@@ -1570,9 +1621,12 @@ class _MihuuMascotPainter extends CustomPainter {
       final kneadWave = math.sin(kneadPhase + (side < 0 ? 0.0 : math.pi));
       final kneadY = kneadWave * pawRy * 0.55 * kneadIntensity;
       final kneadScaleY = 1.0 - kneadWave.abs() * 0.14 * kneadIntensity;
+      final stepWave = math.sin(walkPhase + (side < 0 ? 0.0 : math.pi));
+      final walkLift = math.max(0.0, stepWave) * pawRy * 0.85 * walkIntensity;
+      final walkStrideX = stepWave * pawRx * 0.42 * walkIntensity * walkDirection;
       final pawCenter = Offset(
-        centerX + side * headRx * 0.48,
-        bottomY - pawRy * 0.65 + bobY + kneadY,
+        centerX + side * headRx * 0.48 + walkStrideX,
+        bottomY - pawRy * 0.65 + bobY + kneadY - walkLift,
       );
       final pawRect = Rect.fromCenter(
         center: pawCenter,
@@ -1678,6 +1732,9 @@ class _MihuuMascotPainter extends CustomPainter {
         oldDelegate.tapProgress != tapProgress ||
         oldDelegate.showIdleTail != showIdleTail ||
         oldDelegate.petState != petState ||
+        oldDelegate.walkPhase != walkPhase ||
+        oldDelegate.walkIntensity != walkIntensity ||
+        oldDelegate.walkDirection != walkDirection ||
         oldDelegate.palette.furMain != palette.furMain ||
         oldDelegate.palette.outline != palette.outline;
   }
