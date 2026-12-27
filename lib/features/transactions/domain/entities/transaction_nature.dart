@@ -20,6 +20,9 @@ enum TransactionNature {
 
   /// Late fee attached to a [paylaterPayment].
   paylaterLateFee,
+
+  /// Internal movement between a wallet and a savings goal.
+  savingsTransfer,
 }
 
 extension TransactionNatureX on TransactionNature {
@@ -40,12 +43,14 @@ extension TransactionNatureX on TransactionNature {
   /// rather than net income or spending.
   bool get isTransferMovement =>
       this == TransactionNature.walletTransfer ||
-      this == TransactionNature.paylaterPayment;
+      this == TransactionNature.paylaterPayment ||
+      this == TransactionNature.savingsTransfer;
 
   /// True when generic transaction edit/delete flows must refuse direct changes
   /// because another domain table owns the lifecycle.
   bool get isSystemLocked =>
       this == TransactionNature.paylaterPayment ||
       this == TransactionNature.paylaterInterest ||
-      this == TransactionNature.paylaterLateFee;
+      this == TransactionNature.paylaterLateFee ||
+      this == TransactionNature.savingsTransfer;
 }

@@ -61,6 +61,12 @@ void main() {
     expect(TransactionNature.paylaterLateFee.affectsBudget, isTrue);
     expect(TransactionNature.paylaterLateFee.isTransferMovement, isFalse);
     expect(TransactionNature.paylaterLateFee.isSystemLocked, isTrue);
+
+    expect(TransactionNature.savingsTransfer.countsAsSpending, isFalse);
+    expect(TransactionNature.savingsTransfer.countsAsIncome, isFalse);
+    expect(TransactionNature.savingsTransfer.affectsBudget, isFalse);
+    expect(TransactionNature.savingsTransfer.isTransferMovement, isTrue);
+    expect(TransactionNature.savingsTransfer.isSystemLocked, isTrue);
   });
 
   test('user-entered system-like tags do not alter regular transaction nature',
