@@ -8,6 +8,7 @@ class _SimDebtState {
     required this.balance,
     required this.minimumPayment,
     required this.interestRateBps,
+    this.isPaylater = false,
   });
 
   final int id;
@@ -15,6 +16,7 @@ class _SimDebtState {
   int balance;
   final int minimumPayment;
   final int interestRateBps;
+  final bool isPaylater;
   int interestPaid = 0;
   int? payoffMonth;
 }
@@ -27,22 +29,30 @@ class SimulateDebtPayoff {
   PayoffComparisonResult compare({
     required List<DebtEntity> debts,
     required int extraMonthlyPayment,
+    List<PayoffDebtInput> paylaterDebts = const [],
   }) {
-    final activeDebts = debts
-        .where(
-          (d) =>
-              d.type == DebtType.debt && !d.isSettled && d.remainingAmount > 0,
-        )
-        .toList();
+    final activeInputs = <PayoffDebtInput>[
+      for (final d in debts)
+        if (d.type == DebtType.debt && !d.isSettled && d.remainingAmount > 0)
+          PayoffDebtInput(
+            id: d.id,
+            name: d.name,
+            balance: d.remainingAmount,
+            minimumPayment: d.minimumPayment,
+            interestRateBps: d.interestRateBps,
+          ),
+      for (final p in paylaterDebts)
+        if (p.balance > 0) p,
+    ];
 
     final safeExtra = extraMonthlyPayment < 0 ? 0 : extraMonthlyPayment;
-    final snowball = simulate(
-      debts: activeDebts,
+    final snowball = _simulateInputs(
+      inputs: activeInputs,
       extraMonthlyPayment: safeExtra,
       strategy: PayoffStrategy.snowball,
     );
-    final avalanche = simulate(
-      debts: activeDebts,
+    final avalanche = _simulateInputs(
+      inputs: activeInputs,
       extraMonthlyPayment: safeExtra,
       strategy: PayoffStrategy.avalanche,
     );
@@ -57,8 +67,33 @@ class SimulateDebtPayoff {
     required List<DebtEntity> debts,
     required int extraMonthlyPayment,
     required PayoffStrategy strategy,
+    List<PayoffDebtInput> paylaterDebts = const [],
   }) {
-    if (debts.isEmpty) {
+    final inputs = <PayoffDebtInput>[
+      for (final d in debts)
+        PayoffDebtInput(
+          id: d.id,
+          name: d.name,
+          balance: d.remainingAmount,
+          minimumPayment: d.minimumPayment,
+          interestRateBps: d.interestRateBps,
+        ),
+      for (final p in paylaterDebts)
+        if (p.balance > 0) p,
+    ];
+    return _simulateInputs(
+      inputs: inputs,
+      extraMonthlyPayment: extraMonthlyPayment,
+      strategy: strategy,
+    );
+  }
+
+  PayoffPlanResult _simulateInputs({
+    required List<PayoffDebtInput> inputs,
+    required int extraMonthlyPayment,
+    required PayoffStrategy strategy,
+  }) {
+    if (inputs.isEmpty) {
       return PayoffPlanResult(
         strategy: strategy,
         monthsToPayoff: 0,
@@ -69,14 +104,15 @@ class SimulateDebtPayoff {
       );
     }
 
-    final states = debts
+    final states = inputs
         .map(
           (d) => _SimDebtState(
             id: d.id,
             name: d.name,
-            balance: d.remainingAmount,
+            balance: d.balance,
             minimumPayment: d.minimumPayment < 0 ? 0 : d.minimumPayment,
             interestRateBps: d.interestRateBps < 0 ? 0 : d.interestRateBps,
+            isPaylater: d.isPaylater,
           ),
         )
         .toList();
@@ -119,6 +155,7 @@ class SimulateDebtPayoff {
               name: s.name,
               payoffMonth: month,
               interestPaid: s.interestPaid,
+              isPaylater: s.isPaylater,
             ),
           );
         }

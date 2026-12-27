@@ -138,9 +138,22 @@ class DebtEntity {
   int get upfrontFeeInTotal =>
       upfrontFeeMode == DebtUpfrontFeeMode.addToTotal ? upfrontFee : 0;
 
+  /// Effective interest/fee included in the scheduled payable total.
+  /// Uses explicit [installmentFee] when present; otherwise computes flat
+  /// equivalent interest from [interestRateBps] and [tenureMonths] to stay
+  /// consistent with [CalculateInstallmentSchedule].
+  int get effectiveInterestFee {
+    if (installmentFee > 0) return installmentFee;
+    final tenure = tenureMonths;
+    if (interestRateBps > 0 && tenure != null && tenure > 0) {
+      return (principalAmount * interestRateBps * tenure + 60000) ~/ 120000;
+    }
+    return 0;
+  }
+
   /// Base scheduled bill before late charges.
   int get basePayableAmount =>
-      principalAmount + upfrontFeeInTotal + installmentFee;
+      principalAmount + upfrontFeeInTotal + effectiveInterestFee;
 
   int get totalPayableAmount => basePayableAmount + totalLateFee;
 

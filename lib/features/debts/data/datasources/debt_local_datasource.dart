@@ -155,8 +155,25 @@ class DebtLocalDataSource {
     });
   }
 
-  Future<void> deleteDebt(int id) async {
-    await (_db.delete(_db.debts)..where((t) => t.id.equals(id))).go();
+  Future<void> deleteDebt(int id) {
+    return _db.transaction(() async {
+      final debtRow = await (_db.select(_db.debts)
+            ..where((t) => t.id.equals(id)))
+          .getSingleOrNull();
+      if (debtRow != null) {
+        final payments = await (_db.select(_db.debtPayments)
+              ..where((p) => p.debtId.equals(id)))
+            .get();
+        for (final p in payments) {
+          if (p.cardId != null) {
+            final total = p.amount + p.lateFee;
+            final reverseDelta = debtRow.type == 'debt' ? total : -total;
+            await _adjustCardBalance(p.cardId!, reverseDelta);
+          }
+        }
+      }
+      await (_db.delete(_db.debts)..where((t) => t.id.equals(id))).go();
+    });
   }
 
   Future<void> addPayment({
@@ -188,7 +205,8 @@ class DebtLocalDataSource {
       );
 
       if (effectiveCardId != null && debtRow != null) {
-        final delta = debtRow.type == 'debt' ? -amount : amount;
+        final total = amount + lateFee;
+        final delta = debtRow.type == 'debt' ? -total : total;
         await _adjustCardBalance(effectiveCardId, delta);
       }
       await _recomputeSettledStatus(debtId);
@@ -216,8 +234,8 @@ class DebtLocalDataSource {
           .getSingleOrNull();
 
       if (oldRow.cardId != null && debtRow != null) {
-        final reverseDelta =
-            debtRow.type == 'debt' ? oldRow.amount : -oldRow.amount;
+        final oldTotal = oldRow.amount + oldRow.lateFee;
+        final reverseDelta = debtRow.type == 'debt' ? oldTotal : -oldTotal;
         await _adjustCardBalance(oldRow.cardId!, reverseDelta);
       }
 
@@ -236,7 +254,8 @@ class DebtLocalDataSource {
       );
 
       if (effectiveCardId != null && debtRow != null) {
-        final newDelta = debtRow.type == 'debt' ? -amount : amount;
+        final newTotal = amount + lateFee;
+        final newDelta = debtRow.type == 'debt' ? -newTotal : newTotal;
         await _adjustCardBalance(effectiveCardId, newDelta);
       }
       await _recomputeSettledStatus(oldRow.debtId);
@@ -255,8 +274,8 @@ class DebtLocalDataSource {
               ..where((t) => t.id.equals(row.debtId)))
             .getSingleOrNull();
         if (debtRow != null) {
-          final reverseDelta =
-              debtRow.type == 'debt' ? row.amount : -row.amount;
+          final total = row.amount + row.lateFee;
+          final reverseDelta = debtRow.type == 'debt' ? total : -total;
           await _adjustCardBalance(row.cardId!, reverseDelta);
         }
       }
@@ -294,9 +313,23 @@ class DebtLocalDataSource {
         payments.fold<int>(0, (sum, p) => sum + p.lateFee);
     final upfrontInTotal =
         debtRow.upfrontFeeMode == 'add_to_total' ? debtRow.upfrontFee : 0;
+    final int effectiveInterestFee;
+    if (debtRow.installmentFee > 0) {
+      effectiveInterestFee = debtRow.installmentFee;
+    } else if (debtRow.interestRateBps > 0 &&
+        debtRow.tenureMonths != null &&
+        debtRow.tenureMonths! > 0) {
+      effectiveInterestFee = (debtRow.principalAmount *
+                  debtRow.interestRateBps *
+                  debtRow.tenureMonths! +
+              60000) ~/
+          120000;
+    } else {
+      effectiveInterestFee = 0;
+    }
     final totalPayable = debtRow.principalAmount +
         upfrontInTotal +
-        debtRow.installmentFee +
+        effectiveInterestFee +
         debtRow.lateFee +
         totalPaymentLateFee;
     final settled = totalPaid >= totalPayable;

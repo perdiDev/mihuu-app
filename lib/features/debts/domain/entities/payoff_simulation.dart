@@ -1,17 +1,37 @@
 enum PayoffStrategy { snowball, avalanche }
 
+class PayoffDebtInput {
+  const PayoffDebtInput({
+    required this.id,
+    required this.name,
+    required this.balance,
+    required this.minimumPayment,
+    required this.interestRateBps,
+    this.isPaylater = false,
+  });
+
+  final int id;
+  final String name;
+  final int balance;
+  final int minimumPayment;
+  final int interestRateBps;
+  final bool isPaylater;
+}
+
 class PayoffDebtStep {
   const PayoffDebtStep({
     required this.debtId,
     required this.name,
     required this.payoffMonth,
     required this.interestPaid,
+    this.isPaylater = false,
   });
 
   final int debtId;
   final String name;
   final int payoffMonth;
   final int interestPaid;
+  final bool isPaylater;
 }
 
 class PayoffPlanResult {

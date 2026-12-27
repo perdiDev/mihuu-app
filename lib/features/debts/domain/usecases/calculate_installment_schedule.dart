@@ -67,13 +67,25 @@ class CalculateInstallmentSchedule {
     DateTime? now,
   }) {
     final safePrincipal = principalAmount < 0 ? 0 : principalAmount;
-    final safeTenure = tenureMonths <= 0 ? 1 : tenureMonths;
     final safeUpfront = upfrontFee < 0 ? 0 : upfrontFee;
+    final safeFixedMonthly = fixedMonthly < 0 ? 0 : fixedMonthly;
+    final safeFlatFee = flatFee < 0 ? 0 : flatFee;
+
+    final int safeTenure;
+    if (mode == InstallmentInterestMode.fixedMonthly &&
+        safeFixedMonthly > 0) {
+      final base = safePrincipal + safeUpfront + safeFlatFee;
+      safeTenure = base > 0
+          ? ((base + safeFixedMonthly - 1) ~/ safeFixedMonthly)
+          : (tenureMonths <= 0 ? 1 : tenureMonths);
+    } else {
+      safeTenure = tenureMonths <= 0 ? 1 : tenureMonths;
+    }
 
     final int totalInterestOrFee;
     switch (mode) {
       case InstallmentInterestMode.flatFee:
-        totalInterestOrFee = flatFee < 0 ? 0 : flatFee;
+        totalInterestOrFee = safeFlatFee;
       case InstallmentInterestMode.annualRateBps:
         final safeRate = annualRateBps < 0 ? 0 : annualRateBps;
         // Flat equivalent over tenureMonths using integer rounding:
@@ -81,20 +93,14 @@ class CalculateInstallmentSchedule {
         totalInterestOrFee =
             (safePrincipal * safeRate * safeTenure + 60000) ~/ 120000;
       case InstallmentInterestMode.fixedMonthly:
-        final safeMonthly = fixedMonthly < 0 ? 0 : fixedMonthly;
-        final computedTotal = safeMonthly * safeTenure;
-        final base = safePrincipal + safeUpfront;
-        totalInterestOrFee = computedTotal > base ? computedTotal - base : 0;
+        totalInterestOrFee = safeFlatFee;
     }
 
-    final totalPayable = mode == InstallmentInterestMode.fixedMonthly &&
-            fixedMonthly > 0
-        ? fixedMonthly * safeTenure
-        : safePrincipal + safeUpfront + totalInterestOrFee;
+    final totalPayable = safePrincipal + safeUpfront + totalInterestOrFee;
 
     final baseMonthly =
-        mode == InstallmentInterestMode.fixedMonthly && fixedMonthly > 0
-            ? fixedMonthly
+        mode == InstallmentInterestMode.fixedMonthly && safeFixedMonthly > 0
+            ? safeFixedMonthly
             : (totalPayable + safeTenure - 1) ~/ safeTenure;
 
     final todayRef = now ?? DateTime.now();
