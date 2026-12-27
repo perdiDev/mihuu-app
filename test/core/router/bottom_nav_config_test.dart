@@ -110,10 +110,12 @@ void main() {
 
       // Add one optional item (Pengaturan) -> 6/6 active
       await tester.scrollUntilVisible(
-        find.text('Pengaturan'),
+        find.byIcon(LucideIcons.plus).first,
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.byIcon(LucideIcons.plus).first);
+      await tester.pumpAndSettle();
       await tester.tap(find.byIcon(LucideIcons.plus).first);
       await tester.pumpAndSettle();
 

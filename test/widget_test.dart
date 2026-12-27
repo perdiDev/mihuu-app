@@ -182,8 +182,8 @@ void main() {
     expect(find.text('Beranda'), findsWidgets);
     expect(find.text('Transaksi'), findsOneWidget);
     expect(find.text('Budget'), findsOneWidget);
+    expect(find.text('Kartu'), findsOneWidget);
     expect(find.text('Analitik'), findsOneWidget);
-    expect(find.text('Pengaturan'), findsOneWidget);
   });
 
   testWidgets('Catat Manual sheet, Cards, and Riwayat routes work cleanly', (
