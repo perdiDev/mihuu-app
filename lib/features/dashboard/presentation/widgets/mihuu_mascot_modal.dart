@@ -261,7 +261,7 @@ class _MihuuMascotModalState extends ConsumerState<_MihuuMascotModal>
   bool _isChinScratch = false;
   double _twitchSide = 0.0;
   DateTime _lastStrokeAt = DateTime.fromMillisecondsSinceEpoch(0);
-  double _headShake = 0.0;
+  final double _headShake = 0.0;
 
   @override
   void initState() {
