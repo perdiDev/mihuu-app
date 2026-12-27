@@ -999,7 +999,7 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     }
 
     if (!mounted) return;
-    if (widget.existing?.isPaylaterPayment == true) {
+    if (widget.existing?.isSystemLocked == true) {
       final s = AppStrings.of(ref.read(userProfileProvider).language);
       setState(() {
         _errorMessage = s.paylaterPaymentEditBlocked;

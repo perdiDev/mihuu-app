@@ -443,6 +443,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
       title: t.title,
       amount: t.amount,
       type: _toDomainType(t.type),
+      nature: t.nature,
       categoryId: t.categoryId,
       cardId: t.cardId,
       occurredAt: t.occurredAt,

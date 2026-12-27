@@ -428,8 +428,8 @@ class TransactionDetailSheet extends ConsumerWidget {
                             icon: LucideIcons.pencil,
                             onPressed: () {
                               Navigator.of(context).pop();
-                              if (tx.isTransfer &&
-                                  !tx.isPaylaterPayment &&
+                              if (tx.nature ==
+                                      TransactionNature.walletTransfer &&
                                   tx.transferGroupId != null &&
                                   tx.transferGroupId!.isNotEmpty) {
                                 showWalletTransferSheet(

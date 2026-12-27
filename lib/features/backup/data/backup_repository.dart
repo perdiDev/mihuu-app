@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../transactions/domain/entities/transaction_nature.dart';
 
 class LocalBackupFileInfo {
   const LocalBackupFileInfo({
@@ -86,12 +87,14 @@ class BackupRepository {
                 'title': t.title,
                 'amount': t.amount,
                 'type': t.type.name,
+                'nature': t.nature.name,
                 'categoryId': t.categoryId,
                 'cardId': t.cardId,
                 'occurredAt': t.occurredAt.toUtc().toIso8601String(),
                 'note': t.note,
                 'tag': t.tag,
                 'transferGroupId': t.transferGroupId,
+                'parentTransferGroupId': t.parentTransferGroupId,
                 'imagePath': t.imagePath,
                 'mood': t.mood,
                 'isWorthIt': t.isWorthIt,
@@ -464,12 +467,17 @@ class BackupRepository {
                 title: item['title'] as String,
                 amount: item['amount'] as int,
                 type: TransactionType.values.byName(item['type'] as String),
+                nature: Value(
+                  TransactionNature.values.byName(item['nature'] as String),
+                ),
                 categoryId: item['categoryId'] as int,
                 cardId: item['cardId'] as int,
                 occurredAt: DateTime.parse(item['occurredAt'] as String),
                 note: Value(item['note'] as String?),
                 tag: Value(item['tag'] as String?),
                 transferGroupId: Value(item['transferGroupId'] as String?),
+                parentTransferGroupId:
+                    Value(item['parentTransferGroupId'] as String?),
                 imagePath: Value(item['imagePath'] as String?),
                 mood: Value(item['mood'] as String?),
                 isWorthIt: Value(item['isWorthIt'] as bool? ?? false),

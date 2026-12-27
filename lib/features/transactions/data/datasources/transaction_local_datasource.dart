@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../domain/entities/transaction_nature.dart';
 
 class TransactionSplitWithCategoryRow {
   const TransactionSplitWithCategoryRow({
@@ -259,18 +260,13 @@ class TransactionLocalDataSource {
           .getSingleOrNull();
       if (existingBeforeUpdate == null) return 0;
 
-      final existingGroupId = existingBeforeUpdate.transferGroupId;
-      if (existingGroupId != null && existingGroupId.isNotEmpty) {
-        final linkedPayment = await (_db.select(_db.paylaterPayments)
-              ..where((p) => p.transferGroupId.equals(existingGroupId)))
-            .getSingleOrNull();
-        if (linkedPayment != null) {
-          throw StateError('paylater_payment_locked');
-        }
+      if (existingBeforeUpdate.nature.isSystemLocked) {
+        throw StateError('paylater_payment_locked');
       }
 
+      final existingGroupId = existingBeforeUpdate.transferGroupId;
       final isTransferLeg =
-          existingGroupId != null && existingGroupId.isNotEmpty;
+          existingBeforeUpdate.nature == TransactionNature.walletTransfer;
       final query = _db.update(_db.transactions)..where((t) => t.id.equals(id));
       final updatedCount = await query.write(
         TransactionsCompanion(
@@ -420,7 +416,7 @@ class TransactionLocalDataSource {
               cardId: fromCardId,
               occurredAt: occurredAtUtc,
               note: Value(outgoingNote),
-              tag: const Value('#transfer'),
+              nature: const Value(TransactionNature.walletTransfer),
               transferGroupId: Value(transferGroupId),
             ),
           );
@@ -434,7 +430,7 @@ class TransactionLocalDataSource {
               cardId: toCardId,
               occurredAt: occurredAtUtc,
               note: Value(incomingNote),
-              tag: const Value('#transfer'),
+              nature: const Value(TransactionNature.walletTransfer),
               transferGroupId: Value(transferGroupId),
             ),
           );
@@ -449,7 +445,7 @@ class TransactionLocalDataSource {
                 cardId: fromCardId,
                 occurredAt: occurredAtUtc,
                 note: Value(adminFeeNote),
-                tag: const Value('#biaya_admin'),
+                nature: const Value(TransactionNature.transferFee),
                 transferGroupId: const Value(null),
                 parentTransferGroupId: Value(transferGroupId),
               ),
@@ -482,6 +478,7 @@ class TransactionLocalDataSource {
           ..where(
             (t) =>
                 t.parentTransferGroupId.equals(transferGroupId) &
+                t.nature.equalsValue(TransactionNature.transferFee) &
                 t.deletedAt.isNull(),
           ))
         .getSingleOrNull();
@@ -508,13 +505,6 @@ class TransactionLocalDataSource {
   }) {
     final occurredAtUtc = occurredAt.toUtc();
     return _db.transaction(() async {
-      final linkedPayment = await (_db.select(_db.paylaterPayments)
-            ..where((p) => p.transferGroupId.equals(transferGroupId)))
-          .getSingleOrNull();
-      if (linkedPayment != null) {
-        throw StateError('paylater_payment_locked');
-      }
-
       final legs = await (_db.select(_db.transactions)
             ..where(
               (t) =>
@@ -522,6 +512,9 @@ class TransactionLocalDataSource {
                   t.deletedAt.isNull(),
             ))
           .get();
+      if (legs.any((t) => t.nature.isSystemLocked)) {
+        throw StateError('paylater_payment_locked');
+      }
       final outgoing =
           legs.where((t) => t.type == TransactionType.expense).firstOrNull;
       final incoming =
@@ -560,6 +553,7 @@ class TransactionLocalDataSource {
             ..where(
               (t) =>
                   t.parentTransferGroupId.equals(transferGroupId) &
+                  t.nature.equalsValue(TransactionNature.transferFee) &
                   t.deletedAt.isNull(),
             ))
           .getSingleOrNull();
@@ -588,7 +582,7 @@ class TransactionLocalDataSource {
                   cardId: fromCardId,
                   occurredAt: occurredAtUtc,
                   note: Value(adminFeeNote),
-                  tag: const Value('#biaya_admin'),
+                  nature: const Value(TransactionNature.transferFee),
                   transferGroupId: const Value(null),
                   parentTransferGroupId: Value(transferGroupId),
                 ),
@@ -608,15 +602,10 @@ class TransactionLocalDataSource {
             ..where((t) => t.id.equals(id)))
           .getSingleOrNull();
       if (existing == null) return 0;
-      final groupId = existing.transferGroupId;
-      if (groupId != null && groupId.isNotEmpty) {
-        final linkedPayment = await (_db.select(_db.paylaterPayments)
-              ..where((p) => p.transferGroupId.equals(groupId)))
-            .getSingleOrNull();
-        if (linkedPayment != null) {
-          throw StateError('paylater_payment_locked');
-        }
+      if (existing.nature.isSystemLocked) {
+        throw StateError('paylater_payment_locked');
       }
+      final groupId = existing.transferGroupId;
       final now = DateTime.now().toUtc();
       final query = _db.update(_db.transactions)
         ..where(

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../transactions/domain/entities/transaction_nature.dart';
 
 class PaylaterLocalDataSource {
   const PaylaterLocalDataSource(this._db);
@@ -349,7 +350,7 @@ class PaylaterLocalDataSource {
               cardId: sourceCardId,
               occurredAt: paidAtUtc,
               note: Value(note),
-              tag: const Value('#transfer #paylater_payment'),
+              nature: const Value(TransactionNature.paylaterPayment),
               transferGroupId: Value(transferGroupId),
             ),
           );
@@ -363,7 +364,7 @@ class PaylaterLocalDataSource {
               cardId: paylaterCardId,
               occurredAt: paidAtUtc,
               note: Value(note),
-              tag: const Value('#transfer #paylater_payment'),
+              nature: const Value(TransactionNature.paylaterPayment),
               transferGroupId: Value(transferGroupId),
             ),
           );
@@ -380,7 +381,7 @@ class PaylaterLocalDataSource {
                 cardId: sourceCardId,
                 occurredAt: paidAtUtc,
                 note: Value(note),
-                tag: const Value('#denda_paylater'),
+                nature: const Value(TransactionNature.paylaterLateFee),
               ),
             );
       }
