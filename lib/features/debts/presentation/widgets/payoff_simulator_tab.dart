@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../cards/presentation/providers/paylater_providers.dart';
 import '../../domain/entities/debt_entity.dart';
 import '../../domain/entities/payoff_simulation.dart';
 import '../../domain/usecases/calculate_installment_schedule.dart';
@@ -398,12 +399,18 @@ class _PayoffSimulatorTabState extends ConsumerState<PayoffSimulatorTab> {
 
   Widget _buildStrategyComparison(ColorScheme cs, MihuuDesignSystem ds) {
     final debts = ref.watch(debtsStreamProvider).value ?? const [];
+    final paylaterSummaries = ref.watch(paylaterAccountSummariesProvider);
+    final includePaylater = ref.watch(includePaylaterInSimulatorProvider);
     final activeDebts = debts
         .where((d) =>
             d.type == DebtType.debt && !d.isSettled && d.remainingAmount > 0)
         .toList();
+    final activePaylaterCount =
+        paylaterSummaries.where((s) => s.totalUnpaidBill > 0).length;
+    final hasAnyActive =
+        activeDebts.isNotEmpty || (includePaylater && activePaylaterCount > 0);
 
-    if (activeDebts.isEmpty) {
+    if (!hasAnyActive) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 16),
         child: Column(
@@ -458,8 +465,19 @@ class _PayoffSimulatorTabState extends ConsumerState<PayoffSimulatorTab> {
                 ),
               ),
             ),
+            if (activePaylaterCount > 0) ...[
+              const SizedBox(height: 16),
+              MihuuChip(
+                label: 'Sertakan PayLater ($activePaylaterCount)',
+                icon: LucideIcons.creditCard,
+                selected: includePaylater,
+                onTap: () => ref
+                    .read(includePaylaterInSimulatorProvider.notifier)
+                    .toggle(),
+              ),
+            ],
             if (widget.onAddDebt != null) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 12),
               MihuuButton(
                 label: 'Catat Utang Pertama',
                 icon: LucideIcons.plus,
@@ -520,6 +538,17 @@ class _PayoffSimulatorTabState extends ConsumerState<PayoffSimulatorTab> {
                 'Ditambahkan di luar total cicilan minimum setiap bulan.',
                 style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
+              if (activePaylaterCount > 0) ...[
+                const SizedBox(height: 12),
+                MihuuChip(
+                  label: 'Sertakan PayLater ($activePaylaterCount)',
+                  icon: LucideIcons.creditCard,
+                  selected: includePaylater,
+                  onTap: () => ref
+                      .read(includePaylaterInSimulatorProvider.notifier)
+                      .toggle(),
+                ),
+              ],
             ],
           ),
         ),
@@ -742,15 +771,43 @@ class _StrategyCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        step.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: cs.onSurface,
-                        ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              step.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: cs.onSurface,
+                              ),
+                            ),
+                          ),
+                          if (step.isPaylater) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainerHighest
+                                    .withValues(alpha: 0.7),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'PayLater',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     Text(

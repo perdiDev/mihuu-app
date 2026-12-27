@@ -7,12 +7,15 @@ import '../../../../core/theme/currency_formatter.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
+import '../../../cards/presentation/providers/paylater_providers.dart';
 import '../../domain/entities/debt_entity.dart';
 import '../providers/debt_providers.dart';
 import '../widgets/debt_card.dart';
 import '../widgets/debt_form_sheet.dart';
 import '../widgets/debt_guide_sheets.dart';
 import '../widgets/debt_payment_sheet.dart';
+import '../widgets/paylater_account_card.dart';
+import '../widgets/paylater_payment_sheet.dart';
 import '../widgets/payoff_simulator_tab.dart';
 
 enum _DebtsTab { debt, receivable, simulator }
@@ -87,18 +90,22 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                 Expanded(
                   child: _SummaryCard(
                     icon: LucideIcons.arrowUpFromLine,
-                    label: 'Saya Berutang',
+                    label: 'Total Utang',
                     amount: summary.totalActiveDebt,
                     count: summary.activeDebtCount,
                     accent: ds.expenseColor,
                     surface: ds.expenseSurface,
+                    breakdown: (summary.fixedDebtTotal > 0 &&
+                            summary.paylaterDebtTotal > 0)
+                        ? 'Pinjaman ${CurrencyFormatter.format(summary.fixedDebtTotal)} · PayLater ${CurrencyFormatter.format(summary.paylaterDebtTotal)}'
+                        : null,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SummaryCard(
                     icon: LucideIcons.arrowDownToLine,
-                    label: 'Uang di Orang',
+                    label: 'Total Piutang',
                     amount: summary.totalActiveReceivable,
                     count: summary.activeReceivableCount,
                     accent: ds.incomeColor,
@@ -141,35 +148,113 @@ class _DebtsScreenState extends ConsumerState<DebtsScreen> {
                           : DebtType.receivable;
                       final filtered =
                           all.where((d) => d.type == targetType).toList();
-                      if (filtered.isEmpty) {
+                      final paylaterAccounts = targetType == DebtType.debt
+                          ? ref.watch(paylaterAccountSummariesProvider)
+                          : const [];
+                      if (filtered.isEmpty && paylaterAccounts.isEmpty) {
                         return _DebtsEmptyState(
                           isDebt: targetType == DebtType.debt,
                           onAdd: _openAddSheet,
                         );
                       }
 
-                      return ListView.builder(
+                      if (targetType == DebtType.receivable) {
+                        return ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(20, 2, 20, 100),
+                          itemCount: filtered.length,
+                          itemBuilder: (context, index) {
+                            final debt = filtered[index];
+                            return DebtCard(
+                              debt: debt,
+                              onTap: () {
+                                context.push(
+                                  '/utang-piutang-detail?debtId=${debt.id}',
+                                );
+                              },
+                              onQuickPay: () {
+                                showModalBottomSheet<bool>(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (_) => DebtPaymentSheet(debt: debt),
+                                );
+                              },
+                            );
+                          },
+                        );
+                      }
+
+                      return ListView(
                         padding: const EdgeInsets.fromLTRB(20, 2, 20, 100),
-                        itemCount: filtered.length,
-                        itemBuilder: (context, index) {
-                          final debt = filtered[index];
-                          return DebtCard(
-                            debt: debt,
-                            onTap: () {
-                              context.push(
-                                '/utang-piutang-detail?debtId=${debt.id}',
-                              );
-                            },
-                            onQuickPay: () {
-                              showModalBottomSheet<bool>(
-                                context: context,
-                                isScrollControlled: true,
-                                backgroundColor: Colors.transparent,
-                                builder: (_) => DebtPaymentSheet(debt: debt),
-                              );
-                            },
-                          );
-                        },
+                        children: [
+                          if (paylaterAccounts.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'PayLater & Kartu Kredit',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                            for (final account in paylaterAccounts)
+                              PaylaterAccountCard(
+                                account: account,
+                                onTap: () {
+                                  context.push(
+                                    '/paylater-detail?cardId=${account.cardId}',
+                                  );
+                                },
+                                onQuickPay:
+                                    account.nearestUnpaidStatement != null
+                                        ? () => showPaylaterPaymentSheet(
+                                              context,
+                                              account: account,
+                                              statement: account
+                                                  .nearestUnpaidStatement!,
+                                            )
+                                        : null,
+                              ),
+                            if (filtered.isNotEmpty) const SizedBox(height: 8),
+                          ],
+                          if (filtered.isNotEmpty) ...[
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(
+                                'Pinjaman & Cicilan',
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .labelLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                              ),
+                            ),
+                            for (final debt in filtered)
+                              DebtCard(
+                                debt: debt,
+                                onTap: () {
+                                  context.push(
+                                    '/utang-piutang-detail?debtId=${debt.id}',
+                                  );
+                                },
+                                onQuickPay: () {
+                                  showModalBottomSheet<bool>(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) =>
+                                        DebtPaymentSheet(debt: debt),
+                                  );
+                                },
+                              ),
+                          ],
+                        ],
                       );
                     },
                   ),
@@ -188,6 +273,7 @@ class _SummaryCard extends StatelessWidget {
     required this.count,
     required this.accent,
     required this.surface,
+    this.breakdown,
   });
 
   final IconData icon;
@@ -196,6 +282,7 @@ class _SummaryCard extends StatelessWidget {
   final int count;
   final Color accent;
   final Color surface;
+  final String? breakdown;
 
   @override
   Widget build(BuildContext context) {
@@ -265,6 +352,20 @@ class _SummaryCard extends StatelessWidget {
               color: accent,
             ),
           ),
+          if (breakdown != null) ...[
+            const SizedBox(height: 3),
+            Text(
+              breakdown!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: cs.onSurfaceVariant,
+                height: 1.25,
+              ),
+            ),
+          ],
         ],
       ),
     );

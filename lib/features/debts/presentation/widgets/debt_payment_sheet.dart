@@ -195,6 +195,14 @@ class _DebtPaymentSheetState extends ConsumerState<DebtPaymentSheet> {
         );
       }
       if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        showMihuuToast(
+          context,
+          'Gagal menyimpan pembayaran. Pastikan saldo dompet mencukupi ya.',
+          type: MihuuToastType.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

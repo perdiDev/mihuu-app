@@ -431,6 +431,14 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
         );
       }
       if (mounted) Navigator.of(context).pop(true);
+    } catch (_) {
+      if (mounted) {
+        showMihuuToast(
+          context,
+          'Gagal menyimpan catatan. Pastikan data dan saldo dompet valid ya.',
+          type: MihuuToastType.error,
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
