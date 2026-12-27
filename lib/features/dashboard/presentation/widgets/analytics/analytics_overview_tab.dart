@@ -188,7 +188,7 @@ class _AnalyticsShortcutStrip extends StatelessWidget {
           ],
           Expanded(
             child: _ShortcutTile(
-              icon: LucideIcons.receipt,
+              icon: LucideIcons.scrollText,
               iconColor: theme.colorScheme.primary,
               label: historyLabel,
               onTap: onOpenHistory,

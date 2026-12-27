@@ -10,6 +10,8 @@ import 'mihuu_animated_mascot.dart';
 
 enum MihuuButtonVariant { primary, secondary, soft, ghost, danger }
 
+enum MihuuToastType { info, success, warning, error, expense, income }
+
 /// Tactile press wrapper with subtle scale and opacity feedback (no ripple).
 class MihuuPressable extends StatefulWidget {
   const MihuuPressable({
@@ -1031,80 +1033,541 @@ Future<bool> showMihuuConfirmDialog(
   return result ?? false;
 }
 
-/// Sleek floating minimalist toast (replaces default SnackBar appearance).
-/// Defaults to 5 seconds when an undo/action callback is provided.
+OverlayEntry? _activeMihuuToastEntry;
+
+void _clearActiveMihuuToast() {
+  final previous = _activeMihuuToastEntry;
+  _activeMihuuToastEntry = null;
+  if (previous != null && previous.mounted) {
+    previous.remove();
+  }
+}
+
+/// Immediately dismisses any currently visible top toast overlay.
+void clearActiveMihuuToast() => _clearActiveMihuuToast();
+
+/// Sleek floating gradient notification displayed at the top of the screen.
+/// Uses the root [Overlay] so it stays visible above modal sheets and keypads.
 void showMihuuToast(
   BuildContext context,
   String message, {
+  String? title,
+  MihuuToastType? type,
   String? actionLabel,
   VoidCallback? onAction,
   Duration? duration,
 }) {
   final theme = Theme.of(context);
   final ds = MihuuDesignSystem.of(context);
-  final isDark = theme.brightness == Brightness.dark;
-  final bg = isDark ? ds.cardBackground : theme.colorScheme.onSurface;
-  final fg = isDark ? theme.colorScheme.onSurface : theme.colorScheme.surface;
+  final resolvedType = type ?? _inferMihuuToastType(message);
   final hasAction = actionLabel != null && onAction != null;
   final resolvedDuration =
       duration ?? Duration(seconds: hasAction ? 5 : 3);
 
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        elevation: 0,
-        backgroundColor: Colors.transparent,
-        behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-        padding: EdgeInsets.zero,
+  final overlay = Overlay.maybeOf(context, rootOverlay: true);
+  if (overlay == null) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    messenger
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          behavior: SnackBarBehavior.floating,
+          duration: resolvedDuration,
+          content: Text(title != null ? '$title — $message' : message),
+        ),
+      );
+    return;
+  }
+
+  _clearActiveMihuuToast();
+
+  final style = _resolveMihuuToastStyle(resolvedType, theme, ds);
+
+  late final OverlayEntry entry;
+  entry = OverlayEntry(
+    builder: (overlayContext) {
+      return _MihuuTopToast(
+        message: message,
+        title: title,
+        style: style,
         duration: resolvedDuration,
-        content: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(16),
-            border: isDark
-                ? Border.all(color: ds.cardBorder.withValues(alpha: 0.8))
-                : null,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.12),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  message,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              if (actionLabel != null && onAction != null) ...[
-                const SizedBox(width: 12),
-                MihuuPressable(
-                  onTap: () {
-                    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-                    onAction();
-                  },
-                  child: Text(
-                    actionLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w700,
+        actionLabel: actionLabel,
+        onAction: onAction,
+        onDismissed: () {
+          if (_activeMihuuToastEntry == entry) {
+            entry.remove();
+            _activeMihuuToastEntry = null;
+          }
+        },
+      );
+    },
+  );
+
+  _activeMihuuToastEntry = entry;
+  overlay.insert(entry);
+}
+
+class _MihuuToastStyle {
+  const _MihuuToastStyle({
+    required this.accentColor,
+    required this.gradient,
+    required this.borderColor,
+    required this.titleColor,
+    required this.messageColor,
+    required this.icon,
+    required this.isDark,
+  });
+
+  final Color accentColor;
+  final LinearGradient gradient;
+  final Color borderColor;
+  final Color titleColor;
+  final Color messageColor;
+  final IconData icon;
+  final bool isDark;
+}
+
+MihuuToastType _inferMihuuToastType(String message) {
+  final lower = message.toLowerCase();
+  const errorKeywords = [
+    'gagal',
+    'error',
+    'tidak valid',
+    'wajib',
+    'tidak boleh',
+    'belum cocok',
+    'failed',
+    'invalid',
+    'required',
+    'cannot',
+    'couldn\'t',
+    'could not',
+  ];
+  for (final keyword in errorKeywords) {
+    if (lower.contains(keyword)) return MihuuToastType.error;
+  }
+
+  const warningKeywords = [
+    'perhatian',
+    'peringatan',
+    'belum ada',
+    'tidak ditemukan',
+    'konfirmasi',
+    'batas',
+    'duplikat',
+    'warning',
+    'missing',
+    'not found',
+    'limit',
+    'empty',
+  ];
+  for (final keyword in warningKeywords) {
+    if (lower.contains(keyword)) return MihuuToastType.warning;
+  }
+
+  const successKeywords = [
+    'tersimpan',
+    'berhasil',
+    'disimpan',
+    'diperbarui',
+    'dihapus',
+    'dipulihkan',
+    'dipindahkan',
+    'disalin',
+    'ditambahkan',
+    'diterapkan',
+    'dikembalikan',
+    'dibersihkan',
+    'disematkan',
+    'dilepas',
+    'selesai',
+    'saved',
+    'updated',
+    'deleted',
+    'restored',
+    'moved',
+    'copied',
+    'added',
+    'applied',
+    'cleared',
+    'pinned',
+    'unpinned',
+    'done',
+    'success',
+    'enabled',
+    'disabled',
+  ];
+  for (final keyword in successKeywords) {
+    if (lower.contains(keyword)) return MihuuToastType.success;
+  }
+
+  return MihuuToastType.info;
+}
+
+_MihuuToastStyle _resolveMihuuToastStyle(
+  MihuuToastType type,
+  ThemeData theme,
+  MihuuDesignSystem ds,
+) {
+  final isDark = theme.brightness == Brightness.dark;
+  final (accent, icon) = switch (type) {
+    MihuuToastType.success => (ds.incomeColor, LucideIcons.circleCheck),
+    MihuuToastType.income => (ds.incomeColor, LucideIcons.arrowDownLeft),
+    MihuuToastType.expense => (ds.expenseColor, LucideIcons.arrowUpRight),
+    MihuuToastType.warning => (Colors.amber.shade700, LucideIcons.triangleAlert),
+    MihuuToastType.error => (theme.colorScheme.error, LucideIcons.circleAlert),
+    MihuuToastType.info => (
+        theme.colorScheme.primary,
+        LucideIcons.sparkles,
+      ),
+  };
+
+  final cardBase = isDark ? ds.cardBackground : Colors.white;
+  final tintedTop = Color.alphaBlend(
+    accent.withValues(alpha: isDark ? 0.22 : 0.14),
+    cardBase,
+  );
+  final midFade = Color.alphaBlend(
+    accent.withValues(alpha: isDark ? 0.06 : 0.03),
+    cardBase,
+  );
+
+  return _MihuuToastStyle(
+    accentColor: accent,
+    gradient: LinearGradient(
+      begin: Alignment.topRight,
+      end: Alignment.bottomLeft,
+      stops: const [0.0, 0.42, 0.85],
+      colors: [tintedTop, midFade, cardBase],
+    ),
+    borderColor: accent.withValues(alpha: isDark ? 0.42 : 0.28),
+    titleColor: theme.colorScheme.onSurface,
+    messageColor: theme.colorScheme.onSurfaceVariant,
+    icon: icon,
+    isDark: isDark,
+  );
+}
+
+class _MihuuTopToast extends StatefulWidget {
+  const _MihuuTopToast({
+    required this.message,
+    required this.style,
+    required this.duration,
+    required this.onDismissed,
+    this.title,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final String message;
+  final String? title;
+  final _MihuuToastStyle style;
+  final Duration duration;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  final VoidCallback onDismissed;
+
+  @override
+  State<_MihuuTopToast> createState() => _MihuuTopToastState();
+}
+
+class _MihuuTopToastState extends State<_MihuuTopToast>
+    with TickerProviderStateMixin {
+  late final AnimationController _entryController;
+  late final AnimationController _progressController;
+  late final Animation<Offset> _slideAnimation;
+  late final Animation<double> _fadeAnimation;
+  late final Animation<double> _scaleAnimation;
+
+  double _dragOffsetY = 0;
+  bool _isDismissing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _entryController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 340),
+      reverseDuration: const Duration(milliseconds: 220),
+    );
+    final curved = CurvedAnimation(
+      parent: _entryController,
+      curve: const Cubic(0.22, 1, 0.36, 1),
+      reverseCurve: Curves.easeInCubic,
+    );
+    _slideAnimation = Tween<Offset>(
+      begin: const Offset(0, -1.2),
+      end: Offset.zero,
+    ).animate(curved);
+    _fadeAnimation = CurvedAnimation(
+      parent: _entryController,
+      curve: const Interval(0, 0.7, curve: Curves.easeOut),
+      reverseCurve: Curves.easeIn,
+    );
+    _scaleAnimation = Tween<double>(begin: 0.94, end: 1.0).animate(curved);
+
+    _progressController = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+    )..addStatusListener((status) {
+        if (status == AnimationStatus.completed) {
+          _dismiss();
+        }
+      });
+
+    _entryController.forward();
+    _progressController.forward();
+  }
+
+  @override
+  void dispose() {
+    _progressController.dispose();
+    _entryController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _dismiss() async {
+    if (_isDismissing || !mounted) return;
+    _isDismissing = true;
+    _progressController.stop();
+    await _entryController.reverse();
+    if (!mounted) return;
+    widget.onDismissed();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final theme = Theme.of(context);
+    final style = widget.style;
+    final accent = style.accentColor;
+    final isDark = style.isDark;
+    final hasAction = widget.actionLabel != null && widget.onAction != null;
+    final hasTitle = widget.title != null && widget.title!.trim().isNotEmpty;
+
+    return Positioned(
+      top: topInset + 10,
+      left: 14,
+      right: 14,
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: SlideTransition(
+            position: _slideAnimation,
+            child: FadeTransition(
+              opacity: _fadeAnimation,
+              child: ScaleTransition(
+                scale: _scaleAnimation,
+                child: Transform.translate(
+                  offset: Offset(0, _dragOffsetY),
+                  child: GestureDetector(
+                    onVerticalDragUpdate: (details) {
+                      if (details.delta.dy < 0 || _dragOffsetY < 0) {
+                        setState(() {
+                          _dragOffsetY = (_dragOffsetY + details.delta.dy)
+                              .clamp(-80.0, 0.0);
+                        });
+                      }
+                    },
+                    onVerticalDragEnd: (details) {
+                      if (_dragOffsetY < -24 ||
+                          (details.primaryVelocity ?? 0) < -240) {
+                        _dismiss();
+                      } else {
+                        setState(() => _dragOffsetY = 0);
+                      }
+                    },
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(20),
+                          gradient: style.gradient,
+                          border: Border.all(
+                            color: style.borderColor,
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: accent.withValues(
+                                alpha: isDark ? 0.18 : 0.12,
+                              ),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                            BoxShadow(
+                              color: Colors.black.withValues(
+                                alpha: isDark ? 0.28 : 0.07,
+                              ),
+                              blurRadius: 10,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(18.8),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  13,
+                                  12,
+                                  11,
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 38,
+                                      height: 38,
+                                      decoration: BoxDecoration(
+                                        color: accent.withValues(
+                                          alpha: isDark ? 0.20 : 0.11,
+                                        ),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: accent.withValues(
+                                            alpha: isDark ? 0.30 : 0.18,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Icon(
+                                        style.icon,
+                                        size: 19,
+                                        color: accent,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          if (hasTitle) ...[
+                                            Text(
+                                              widget.title!,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: theme.textTheme.labelLarge
+                                                  ?.copyWith(
+                                                color: style.titleColor,
+                                                fontWeight: FontWeight.w800,
+                                                letterSpacing: -0.2,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                          ],
+                                          Text(
+                                            widget.message,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: hasTitle
+                                                  ? style.messageColor
+                                                  : style.titleColor,
+                                              fontWeight: hasTitle
+                                                  ? FontWeight.w500
+                                                  : FontWeight.w600,
+                                              height: 1.3,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    if (hasAction) ...[
+                                      const SizedBox(width: 10),
+                                      MihuuPressable(
+                                        onTap: () {
+                                          widget.onAction?.call();
+                                          _dismiss();
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical: 7,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: accent.withValues(
+                                              alpha: isDark ? 0.20 : 0.11,
+                                            ),
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(
+                                              color: accent.withValues(
+                                                alpha: 0.25,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Text(
+                                            widget.actionLabel!,
+                                            style: theme.textTheme.labelSmall
+                                                ?.copyWith(
+                                              color: accent,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ] else ...[
+                                      const SizedBox(width: 8),
+                                      MihuuPressable(
+                                        onTap: _dismiss,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            LucideIcons.x,
+                                            size: 16,
+                                            color: style.messageColor
+                                                .withValues(alpha: 0.7),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                              AnimatedBuilder(
+                                animation: _progressController,
+                                builder: (context, _) {
+                                  final remaining =
+                                      (1.0 - _progressController.value)
+                                          .clamp(0.0, 1.0);
+                                  return SizedBox(
+                                    height: 3,
+                                    width: double.infinity,
+                                    child: ColoredBox(
+                                      color: accent.withValues(
+                                        alpha: isDark ? 0.14 : 0.08,
+                                      ),
+                                      child: FractionallySizedBox(
+                                        alignment: Alignment.centerLeft,
+                                        widthFactor: remaining,
+                                        child: ColoredBox(
+                                          color: accent.withValues(
+                                            alpha: isDark ? 0.65 : 0.50,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ],
+              ),
+            ),
           ),
         ),
       ),
     );
+  }
 }
