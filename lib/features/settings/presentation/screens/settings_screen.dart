@@ -4,6 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_strings.dart';
+import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/theme/app_theme_provider.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -64,14 +65,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
     final reminderTime =
         '${profile.reminderHour.toString().padLeft(2, '0')}:${profile.reminderMinute.toString().padLeft(2, '0')}';
+    final isSettingsInNav =
+        BottomNavConfig.normalizeIds(profile.bottomNavItemIds)
+            .contains(BottomNavTabId.pengaturan.name);
 
     return MihuuThemedScaffold(
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+        padding: EdgeInsets.fromLTRB(16, 0, 16, isSettingsInNav ? 110 : 32),
         children: [
           MihuuHeader(
             title: strings.settingsTitle,
             subtitle: strings.settingsSubtitle,
+            showBack: !isSettingsInNav,
+            onBack: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/beranda');
+              }
+            },
             padding: const EdgeInsets.fromLTRB(4, 14, 4, 12),
           ),
           Container(

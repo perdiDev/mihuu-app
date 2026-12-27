@@ -5,6 +5,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/l10n/app_language.dart';
+import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import 'dashboard_layout_tokens.dart';
@@ -23,6 +24,9 @@ class DashboardHeaderSection extends ConsumerWidget {
     final profile = ref.watch(userProfileProvider);
     final isEn = profile.language == AppLanguage.en;
     final isZen = profile.zenModeEnabled;
+    final isSettingsInNav = BottomNavConfig.normalizeIds(
+      profile.bottomNavItemIds,
+    ).contains(BottomNavTabId.pengaturan.name);
     final theme = Theme.of(context);
 
     return MihuuHeader(
@@ -50,22 +54,20 @@ class DashboardHeaderSection extends ConsumerWidget {
             color: theme.colorScheme.onSurfaceVariant,
             onPressed: () => context.push('/fitur'),
           ),
-          const SizedBox(width: 6),
-          MihuuIconButton(
-            icon: LucideIcons.feather,
-            tooltip: isZen
-                ? (isEn ? 'Turn off Calm Mode' : 'Matikan Mode Tenang')
-                : (isEn ? 'Calm Mode (Zen)' : 'Mode Tenang (Zen)'),
-            size: 38,
-            iconSize: 18,
-            color: isZen
-                ? theme.colorScheme.primary
-                : theme.colorScheme.onSurfaceVariant,
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              ref.read(userProfileProvider.notifier).setZenModeEnabled(!isZen);
-            },
-          ),
+          if (!isSettingsInNav) ...[
+            const SizedBox(width: 6),
+            MihuuIconButton(
+              icon: LucideIcons.settings,
+              tooltip: isEn ? 'Settings' : 'Pengaturan',
+              size: 38,
+              iconSize: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+              onPressed: () {
+                HapticFeedback.selectionClick();
+                context.push('/pengaturan-modal');
+              },
+            ),
+          ],
         ],
       ),
     );
