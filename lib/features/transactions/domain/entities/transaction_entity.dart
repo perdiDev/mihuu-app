@@ -46,6 +46,8 @@ extension TransactionEntityX on TransactionEntity {
 
   bool get isPaylaterPayment => nature == TransactionNature.paylaterPayment;
 
+  bool get isPaylaterInterest => nature == TransactionNature.paylaterInterest;
+
   bool get isPaylaterLateFee => nature == TransactionNature.paylaterLateFee;
 
   bool get isSystemLocked => nature.isSystemLocked;

@@ -15,6 +15,9 @@ enum TransactionNature {
   /// Outgoing or incoming leg of a PayLater bill or installment payment.
   paylaterPayment,
 
+  /// Interest or installment fee attached to a [paylaterPayment].
+  paylaterInterest,
+
   /// Late fee attached to a [paylaterPayment].
   paylaterLateFee,
 }
@@ -24,6 +27,7 @@ extension TransactionNatureX on TransactionNature {
   bool get countsAsSpending =>
       this == TransactionNature.regular ||
       this == TransactionNature.transferFee ||
+      this == TransactionNature.paylaterInterest ||
       this == TransactionNature.paylaterLateFee;
 
   /// True when an income row with this nature counts toward income analytics.
@@ -42,5 +46,6 @@ extension TransactionNatureX on TransactionNature {
   /// because another domain table owns the lifecycle.
   bool get isSystemLocked =>
       this == TransactionNature.paylaterPayment ||
+      this == TransactionNature.paylaterInterest ||
       this == TransactionNature.paylaterLateFee;
 }

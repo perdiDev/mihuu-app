@@ -50,6 +50,12 @@ void main() {
     expect(TransactionNature.paylaterPayment.isTransferMovement, isTrue);
     expect(TransactionNature.paylaterPayment.isSystemLocked, isTrue);
 
+    expect(TransactionNature.paylaterInterest.countsAsSpending, isTrue);
+    expect(TransactionNature.paylaterInterest.countsAsIncome, isFalse);
+    expect(TransactionNature.paylaterInterest.affectsBudget, isTrue);
+    expect(TransactionNature.paylaterInterest.isTransferMovement, isFalse);
+    expect(TransactionNature.paylaterInterest.isSystemLocked, isTrue);
+
     expect(TransactionNature.paylaterLateFee.countsAsSpending, isTrue);
     expect(TransactionNature.paylaterLateFee.countsAsIncome, isFalse);
     expect(TransactionNature.paylaterLateFee.affectsBudget, isTrue);
@@ -65,6 +71,7 @@ void main() {
     );
     expect(tx.isTransfer, isFalse);
     expect(tx.isPaylaterPayment, isFalse);
+    expect(tx.isPaylaterInterest, isFalse);
     expect(tx.isPaylaterLateFee, isFalse);
     expect(tx.isTransferFee, isFalse);
     expect(tx.isSystemLocked, isFalse);
