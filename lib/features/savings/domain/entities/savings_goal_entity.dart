@@ -23,13 +23,13 @@ class SavingsGoalEntity {
   final DateTime createdAt;
   final DateTime updatedAt;
 
-  /// Integer-safe percentage (0..100).
+  /// Integer-safe percentage (0..100). Never reports 100% until target is reached.
   int get progressPercent {
     if (targetAmount <= 0) return 0;
-    final pct = (currentAmount * 100 + targetAmount ~/ 2) ~/ targetAmount;
-    if (pct < 0) return 0;
-    if (pct > 100) return 100;
-    return pct;
+    if (currentAmount >= targetAmount) return 100;
+    if (currentAmount <= 0) return 0;
+    final pct = (currentAmount * 100) ~/ targetAmount;
+    return pct.clamp(0, 99);
   }
 
   int get remainingAmount {

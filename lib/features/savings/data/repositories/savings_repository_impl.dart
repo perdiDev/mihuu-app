@@ -61,13 +61,32 @@ class SavingsRepositoryImpl implements SavingsRepository {
   }
 
   @override
-  Future<void> adjustAmount({
+  Future<SavingsGoalEntity?> adjustAmount({
     required int id,
     required int deltaAmount,
+    int? cardId,
   }) async {
-    if (deltaAmount == 0) return;
+    if (deltaAmount == 0) return null;
     try {
-      await _dataSource.adjustAmount(id: id, deltaAmount: deltaAmount);
+      final updated = await _dataSource.adjustAmount(
+        id: id,
+        deltaAmount: deltaAmount,
+        cardId: cardId,
+      );
+      return _map(updated);
+    } on StateError catch (e) {
+      switch (e.message) {
+        case 'insufficient_savings_balance':
+          throw const SavingsFailure(
+            'Saldo celengan tidak cukup untuk ditarik.',
+          );
+        case 'goal_not_found':
+          throw const SavingsFailure('Celengan tidak ditemukan.');
+        case 'card_not_found':
+          throw const SavingsFailure('Dompet yang dipilih tidak ditemukan.');
+        default:
+          throw const SavingsFailure('Gagal memperbarui saldo celengan.');
+      }
     } on Exception catch (_) {
       throw const SavingsFailure('Gagal memperbarui saldo celengan.');
     }

@@ -20,9 +20,10 @@ abstract interface class SavingsRepository {
     DateTime? targetDate,
   });
 
-  Future<void> adjustAmount({
+  Future<SavingsGoalEntity?> adjustAmount({
     required int id,
     required int deltaAmount,
+    int? cardId,
   });
 
   Future<void> deleteGoal(int id);

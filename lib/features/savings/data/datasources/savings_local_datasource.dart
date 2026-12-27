@@ -63,24 +63,48 @@ class SavingsLocalDataSource {
     );
   }
 
-  Future<void> adjustAmount({
+  Future<SavingsGoal> adjustAmount({
     required int id,
     required int deltaAmount,
+    int? cardId,
   }) async {
-    await _db.transaction(() async {
+    return _db.transaction(() async {
       final row = await (_db.select(_db.savingsGoals)
             ..where((g) => g.id.equals(id)))
           .getSingleOrNull();
-      if (row == null) return;
+      if (row == null) {
+        throw StateError('goal_not_found');
+      }
       final nextAmount = row.currentAmount + deltaAmount;
-      final clamped = nextAmount < 0 ? 0 : nextAmount;
+      if (nextAmount < 0) {
+        throw StateError('insufficient_savings_balance');
+      }
+
+      if (cardId != null) {
+        final card = await (_db.select(_db.cards)
+              ..where((c) => c.id.equals(cardId)))
+            .getSingleOrNull();
+        if (card == null) {
+          throw StateError('card_not_found');
+        }
+        // Deposit (+delta) deducts from wallet; withdraw (-delta) returns to wallet.
+        // Updating initialBalance keeps internal savings transfers out of expense/income analytics.
+        await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
+          CardsCompanion(
+            initialBalance: Value(card.initialBalance - deltaAmount),
+          ),
+        );
+      }
+
       await (_db.update(_db.savingsGoals)..where((g) => g.id.equals(id))).write(
         SavingsGoalsCompanion(
-          currentAmount: Value(clamped),
-          isCompleted: Value(clamped >= row.targetAmount),
+          currentAmount: Value(nextAmount),
+          isCompleted: Value(nextAmount >= row.targetAmount),
           updatedAt: Value(DateTime.now().toUtc()),
         ),
       );
+      return (_db.select(_db.savingsGoals)..where((g) => g.id.equals(id)))
+          .getSingle();
     });
   }
 

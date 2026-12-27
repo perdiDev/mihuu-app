@@ -17,6 +17,7 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/pastel_confetti_overlay.dart';
 import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../../core/widgets/searchable_icon_picker.dart';
+import '../../../cards/presentation/providers/card_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/savings_goal_entity.dart';
 import '../../domain/repositories/savings_repository.dart';
@@ -274,14 +275,29 @@ class _SavingsScreenState extends ConsumerState<SavingsScreen> {
           : 'Target "${goal.name}" akan dihapus permanen.',
     );
     if (!ok || !context.mounted) return;
-    await ref.read(savingsRepositoryProvider).deleteGoal(goal.id);
-    if (context.mounted) {
-      showMihuuToast(
-        context,
-        isEn
-            ? 'Goal "${goal.name}" deleted.'
-            : 'Celengan "${goal.name}" dihapus.',
-      );
+    try {
+      await ref.read(savingsRepositoryProvider).deleteGoal(goal.id);
+      if (context.mounted) {
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Goal "${goal.name}" deleted.'
+              : 'Celengan "${goal.name}" dihapus.',
+        );
+      }
+    } on SavingsFailure catch (e) {
+      if (context.mounted) {
+        showMihuuToast(context, e.message);
+      }
+    } on Exception catch (_) {
+      if (context.mounted) {
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to delete savings goal.'
+              : 'Gagal menghapus celengan.',
+        );
+      }
     }
   }
 
@@ -870,6 +886,8 @@ class _AdjustSavingsSheet extends ConsumerStatefulWidget {
 
 class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
   final _amountCtrl = TextEditingController();
+  int? _selectedCardId;
+  bool _initializedCard = false;
   bool _saving = false;
   String? _error;
 
@@ -879,26 +897,74 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    final amount = int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), ''));
-    if (amount == null || amount <= 0) {
-      setState(() => _error = 'Masukkan nominal lebih dari Rp0 ya.');
+  int get _parsedAmount =>
+      int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+
+  Future<void> _submit({
+    required bool isEn,
+    required String? selectedWalletName,
+    required int? selectedWalletBalance,
+  }) async {
+    final amount = _parsedAmount;
+    if (amount <= 0) {
+      setState(
+        () => _error = isEn
+            ? 'Enter an amount greater than Rp0.'
+            : 'Masukkan nominal lebih dari Rp0 ya.',
+      );
       return;
     }
-    setState(() => _saving = true);
+    if (!widget.isAdd && amount > widget.goal.currentAmount) {
+      setState(
+        () => _error = isEn
+            ? 'Amount exceeds goal balance (${CurrencyFormatter.format(widget.goal.currentAmount)}).'
+            : 'Nominal melebihi saldo celengan (${CurrencyFormatter.format(widget.goal.currentAmount)}).',
+      );
+      return;
+    }
+    if (widget.isAdd &&
+        _selectedCardId != null &&
+        selectedWalletBalance != null &&
+        amount > selectedWalletBalance) {
+      setState(
+        () => _error = isEn
+            ? 'Insufficient balance in ${selectedWalletName ?? 'selected wallet'}.'
+            : 'Saldo ${selectedWalletName ?? 'dompet'} tidak cukup untuk nominal ini.',
+      );
+      return;
+    }
+
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     try {
       final wasCompleted = widget.goal.isCompleted;
-      await ref.read(savingsRepositoryProvider).adjustAmount(
+      final updated = await ref.read(savingsRepositoryProvider).adjustAmount(
             id: widget.goal.id,
             deltaAmount: widget.isAdd ? amount : -amount,
+            cardId: _selectedCardId,
           );
-      final nowCompleted =
-          widget.isAdd && (widget.goal.currentAmount + amount >= widget.goal.targetAmount);
+      final nowCompleted = widget.isAdd && (updated?.isCompleted ?? false);
       HapticFeedback.lightImpact();
       if (mounted) {
+        final formatted = CurrencyFormatter.format(amount);
+        final toastMsg = widget.isAdd
+            ? (selectedWalletName != null
+                ? (isEn
+                    ? 'Saved $formatted from $selectedWalletName.'
+                    : '$formatted disisihkan dari $selectedWalletName.')
+                : (isEn ? 'Saved $formatted.' : '$formatted ditambahkan.'))
+            : (selectedWalletName != null
+                ? (isEn
+                    ? 'Withdrew $formatted to $selectedWalletName.'
+                    : '$formatted ditarik ke $selectedWalletName.')
+                : (isEn ? 'Withdrew $formatted.' : '$formatted ditarik.'));
         Navigator.of(context).pop();
         if (!wasCompleted && nowCompleted) {
           widget.onCompleted?.call();
+        } else {
+          showMihuuToast(context, toastMsg);
         }
       }
     } on SavingsFailure catch (e) {
@@ -921,63 +987,185 @@ class _AdjustSavingsSheetState extends ConsumerState<_AdjustSavingsSheet> {
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     const quickAmounts = [20000, 50000, 100000, 250000];
 
+    final summaries = ref.watch(cardBalanceSummariesProvider).value ?? const [];
+    final wallets = summaries.where((s) => !s.card.isPaylater).toList();
+
+    if (!_initializedCard && wallets.isNotEmpty) {
+      _initializedCard = true;
+      _selectedCardId = wallets.first.card.id;
+    }
+
+    final selectedSummary = _selectedCardId == null
+        ? null
+        : wallets.where((w) => w.card.id == _selectedCardId).firstOrNull;
+    final parsed = _parsedAmount;
+
     return Container(
       decoration: BoxDecoration(
         color: ds.cardBackground,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            widget.isAdd
-                ? (isEn
-                    ? 'Deposit to "${widget.goal.name}"'
-                    : 'Sisihkan ke "${widget.goal.name}"')
-                : (isEn
-                    ? 'Withdraw from "${widget.goal.name}"'
-                    : 'Tarik dari "${widget.goal.name}"'),
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 12),
-          MihuuTextField(
-            controller: _amountCtrl,
-            label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
-            hint: isEn ? 'e.g. 50000' : 'Mis. 50000',
-            textCapitalization: TextCapitalization.none,
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: quickAmounts.map((val) {
-              return MihuuChip(
-                label: CurrencyFormatter.format(val),
-                selected: _amountCtrl.text == val.toString(),
-                onTap: () => setState(() => _amountCtrl.text = val.toString()),
-              );
-            }).toList(),
-          ),
-          if (_error != null) ...[
-            const SizedBox(height: 8),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.isAdd
+                        ? (isEn
+                            ? 'Deposit to "${widget.goal.name}"'
+                            : 'Sisihkan ke "${widget.goal.name}"')
+                        : (isEn
+                            ? 'Withdraw from "${widget.goal.name}"'
+                            : 'Tarik dari "${widget.goal.name}"'),
+                    style: theme.textTheme.titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                MihuuIconButton(
+                  icon: LucideIcons.x,
+                  size: 34,
+                  iconSize: 16,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
             Text(
-              _error!,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.error),
+              widget.isAdd
+                  ? (isEn
+                      ? 'Current: ${CurrencyFormatter.format(widget.goal.currentAmount)} • Remaining: ${CurrencyFormatter.format(widget.goal.remainingAmount)}'
+                      : 'Terkumpul: ${CurrencyFormatter.format(widget.goal.currentAmount)} • Kurang: ${CurrencyFormatter.format(widget.goal.remainingAmount)}')
+                  : (isEn
+                      ? 'Available in goal: ${CurrencyFormatter.format(widget.goal.currentAmount)}'
+                      : 'Tersedia di celengan: ${CurrencyFormatter.format(widget.goal.currentAmount)}'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            const SizedBox(height: 14),
+            MihuuTextField(
+              controller: _amountCtrl,
+              label: isEn ? 'Amount (Rp)' : 'Nominal (Rp)',
+              hint: isEn ? 'e.g. 50000' : 'Mis. 50000',
+              textCapitalization: TextCapitalization.none,
+              onChanged: (_) => setState(() => _error = null),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ...quickAmounts.map((val) {
+                  return MihuuChip(
+                    label: CurrencyFormatter.format(val),
+                    selected: _amountCtrl.text == val.toString(),
+                    onTap: () => setState(() {
+                      _amountCtrl.text = val.toString();
+                      _error = null;
+                    }),
+                  );
+                }),
+                if (!widget.isAdd && widget.goal.currentAmount > 0)
+                  MihuuChip(
+                    label: isEn ? 'Withdraw all' : 'Tarik semua',
+                    selected:
+                        _amountCtrl.text == widget.goal.currentAmount.toString(),
+                    onTap: () => setState(() {
+                      _amountCtrl.text = widget.goal.currentAmount.toString();
+                      _error = null;
+                    }),
+                  ),
+              ],
+            ),
+            if (wallets.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              Text(
+                widget.isAdd
+                    ? (isEn ? 'Source wallet' : 'Sumber dompet')
+                    : (isEn ? 'Destination wallet' : 'Dompet tujuan'),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  ...wallets.map((w) {
+                    final isSelected = _selectedCardId == w.card.id;
+                    return MihuuChip(
+                      label:
+                          '${w.card.name} (${CurrencyFormatter.format(w.currentBalance)})',
+                      icon: LucideIcons.wallet,
+                      selected: isSelected,
+                      onTap: () => setState(() {
+                        _selectedCardId = w.card.id;
+                        _error = null;
+                      }),
+                    );
+                  }),
+                  MihuuChip(
+                    label: isEn ? 'No wallet' : 'Tanpa dompet',
+                    selected: _selectedCardId == null,
+                    onTap: () => setState(() {
+                      _selectedCardId = null;
+                      _error = null;
+                    }),
+                  ),
+                ],
+              ),
+              if (selectedSummary != null && parsed > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  widget.isAdd
+                      ? (isEn
+                          ? 'Wallet balance after: ${CurrencyFormatter.format(selectedSummary.currentBalance - parsed)}'
+                          : 'Saldo dompet setelahnya: ${CurrencyFormatter.format(selectedSummary.currentBalance - parsed)}')
+                      : (isEn
+                          ? 'Wallet balance after: ${CurrencyFormatter.format(selectedSummary.currentBalance + parsed)}'
+                          : 'Saldo dompet setelahnya: ${CurrencyFormatter.format(selectedSummary.currentBalance + parsed)}'),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: widget.isAdd && parsed > selectedSummary.currentBalance
+                        ? theme.colorScheme.error
+                        : theme.colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ],
+            if (_error != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                _error!,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.error),
+              ),
+            ],
+            const SizedBox(height: 16),
+            MihuuButton(
+              label: widget.isAdd
+                  ? (isEn ? 'Save Deposit' : 'Simpan Tabungan')
+                  : (isEn ? 'Withdraw Funds' : 'Tarik Dana'),
+              expand: true,
+              onPressed: _saving
+                  ? null
+                  : () => _submit(
+                        isEn: isEn,
+                        selectedWalletName: selectedSummary?.card.name,
+                        selectedWalletBalance: selectedSummary?.currentBalance,
+                      ),
             ),
           ],
-          const SizedBox(height: 16),
-          MihuuButton(
-            label: widget.isAdd
-                ? (isEn ? 'Save Deposit' : 'Simpan Tabungan')
-                : (isEn ? 'Withdraw Funds' : 'Tarik Dana'),
-            expand: true,
-            onPressed: _saving ? null : _submit,
-          ),
-        ],
+        ),
       ),
     );
   }
