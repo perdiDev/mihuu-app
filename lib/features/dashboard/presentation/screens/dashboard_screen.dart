@@ -32,6 +32,7 @@ import '../../../quick_inbox/presentation/providers/quick_inbox_provider.dart';
 import '../../../receipt_scanner/domain/entities/parsed_receipt.dart';
 import '../../../receipt_scanner/presentation/providers/receipt_scanner_providers.dart';
 import '../../../recurring/presentation/providers/recurring_providers.dart';
+import '../../../security/presentation/providers/app_lock_provider.dart';
 import '../../../settings/presentation/providers/demo_mode_provider.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../templates/presentation/widgets/dashboard_templates_strip.dart';
@@ -52,6 +53,7 @@ import '../widgets/dashboard_layout_tokens.dart';
 import '../widgets/dashboard_module_renderer.dart';
 import '../widgets/dashboard_notice_strip.dart';
 import '../widgets/low_balance_encouragement_card.dart';
+import '../widgets/mascot_greeting_overlay.dart';
 import '../widgets/stacked_balance_card_deck.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -76,12 +78,24 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
   Timer? _recurringTimer;
   Timer? _maintenanceTimer;
   Timer? _deltaTimer;
+  ProviderSubscription<bool>? _appLockSub;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _scrollController.addListener(_onDashboardScroll);
+    _appLockSub = ref.listenManual<bool>(
+      appLockProvider.select((s) => s.isLocked),
+      (prev, next) {
+        if (prev == true && next == false) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            _maybeShowColdStartGreeting();
+          });
+        }
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final profile = ref.read(userProfileProvider);
@@ -90,6 +104,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
         return;
       }
       _handleWidgetLaunchAction();
+      _maybeShowColdStartGreeting();
       // Defer background DB writes and auto-backup so initial frame renders
       // without competing for SQLite or disk I/O.
       _recurringTimer = Timer(const Duration(milliseconds: 800), () {
@@ -105,6 +120,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
 
   @override
   void dispose() {
+    _appLockSub?.close();
     _recurringTimer?.cancel();
     _maintenanceTimer?.cancel();
     _deltaTimer?.cancel();
@@ -112,6 +128,23 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     _scrollController.removeListener(_onDashboardScroll);
     _scrollController.dispose();
     super.dispose();
+  }
+
+  void _maybeShowColdStartGreeting() {
+    if (!mounted) return;
+    final profile = ref.read(userProfileProvider);
+    if (!profile.onboardingCompleted) return;
+    final ds = MihuuDesignSystem.of(context);
+    final isLocked = ref.read(appLockProvider).isLocked;
+    unawaited(
+      MascotGreetingOverlay.showIfEligible(
+        context,
+        character: ds.mascotCharacter,
+        zenModeEnabled: profile.zenModeEnabled,
+        isLocked: isLocked,
+        nickname: profile.nickname,
+      ),
+    );
   }
 
   void _onDashboardScroll() {
