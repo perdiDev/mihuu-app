@@ -5,6 +5,103 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/mihuu_design_system.dart';
 
+/// Global flag tracking whether the interactive mascot modal is open.
+/// While true, the header origin icon and bottom navbar perched mascot hide
+/// so only a single mascot is visible at a time.
+final ValueNotifier<bool> mihuuMascotModalOpen = ValueNotifier<bool>(false);
+
+/// Real-time petting and reaction state passed from the interactive mascot modal.
+/// Every parameter is continuous so eye shape, ear angle, and fur height
+/// interpolate smoothly without abrupt frame swaps.
+@immutable
+class MihuuMascotPetState {
+  const MihuuMascotPetState({
+    this.isPetting = false,
+    this.petIntensity = 0.0,
+    this.eyeClosure = 0.0,
+    this.earAngle = 0.0,
+    this.earTwitchLeft = 0.0,
+    this.earTwitchRight = 0.0,
+    this.furHeight = 0.0,
+    this.pointerOffset = Offset.zero,
+    this.eyeLookOffset = Offset.zero,
+    this.isChinScratch = false,
+    this.furWave = 0.0,
+    this.kneadPhase = 0.0,
+    this.kneadIntensity = 0.0,
+    this.postPetBlink = 0.0,
+    this.headShake = 0.0,
+    this.sniffPhase = 0.0,
+    this.tongueOut = 0.0,
+    this.pupilDilation = 0.0,
+    this.blushIntensity = 0.0,
+    this.whiskerForward = 0.0,
+    this.smileIntensity = 0.0,
+  });
+
+  final bool isPetting;
+
+  /// 0 = neutral, 1 = deeply enjoying pets.
+  final double petIntensity;
+
+  /// Continuous eye shape: 0.0 = wide open, 0.5 = half-closed eyelid, 1.0 = curved `^ ^`.
+  final double eyeClosure;
+
+  /// Continuous ear angle offset in radians (negative = perked up, positive = relaxed).
+  final double earAngle;
+
+  /// Independent left ear twitch in radians.
+  final double earTwitchLeft;
+
+  /// Independent right ear twitch in radians.
+  final double earTwitchRight;
+
+  /// Continuous fur height multiplier (0.0 = flat, 1.0 = softly fluffed).
+  final double furHeight;
+
+  /// Normalized finger offset relative to mascot center (`-1..1` per axis).
+  final Offset pointerOffset;
+
+  /// Normalized pupil gaze offset (`-1..1` per axis) following the finger.
+  final Offset eyeLookOffset;
+
+  /// True when the user scratches near the lower chin area.
+  final bool isChinScratch;
+
+  /// 0..1 wave progress traveling from head to tail for pleased fur fluff.
+  final double furWave;
+
+  /// Continuous phase driving alternating front paw kneading.
+  final double kneadPhase;
+
+  /// 0..1 kneading amplitude (ramps up in deep purr stage).
+  final double kneadIntensity;
+
+  /// 0..1 slow blink executed after the finger lifts.
+  final double postPetBlink;
+
+  /// -1..1 decaying horizontal head shake during settle.
+  final double headShake;
+
+  /// Continuous phase for bear nose sniff.
+  final double sniffPhase;
+
+  /// 0..1 tongue stick-out for the honey bear while petted.
+  final double tongueOut;
+
+  /// 0..1 extra pupil dilation when touched.
+  final double pupilDilation;
+
+  /// 0..1 rosy cheek blush intensity.
+  final double blushIntensity;
+
+  /// 0..1 whisker push-forward intensity.
+  final double whiskerForward;
+
+  /// 0..1 mouth smile curve intensity.
+  final double smileIntensity;
+}
+
 /// Controls how [MihuuAnimatedMascot] sits relative to its host widget.
 enum MihuuMascotPose {
   /// Peeks playfully over the top border of a card with tiny resting paws.
@@ -29,6 +126,8 @@ class MihuuAnimatedMascot extends StatefulWidget {
     this.animate = true,
     this.interactive = true,
     this.flipHorizontal = false,
+    this.petState,
+    this.showIdleTail = false,
   });
 
   final MihuuMascotCharacter character;
@@ -37,6 +136,8 @@ class MihuuAnimatedMascot extends StatefulWidget {
   final bool animate;
   final bool interactive;
   final bool flipHorizontal;
+  final MihuuMascotPetState? petState;
+  final bool showIdleTail;
 
   @override
   State<MihuuAnimatedMascot> createState() => _MihuuAnimatedMascotState();
@@ -181,6 +282,8 @@ class _MihuuAnimatedMascotState extends State<MihuuAnimatedMascot>
               palette: palette,
               idleProgress: _idleController.value,
               tapProgress: _tapController.value,
+              petState: widget.petState,
+              showIdleTail: widget.showIdleTail,
             ),
           );
           if (!widget.flipHorizontal) return child;
@@ -338,6 +441,8 @@ class _MihuuMascotPainter extends CustomPainter {
     required this.palette,
     required this.idleProgress,
     required this.tapProgress,
+    this.petState,
+    this.showIdleTail = false,
   });
 
   final MihuuMascotCharacter character;
@@ -345,6 +450,8 @@ class _MihuuMascotPainter extends CustomPainter {
   final _MascotPalette palette;
   final double idleProgress;
   final double tapProgress;
+  final MihuuMascotPetState? petState;
+  final bool showIdleTail;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -404,11 +511,43 @@ class _MihuuMascotPainter extends CustomPainter {
         }
     }
 
-    // Character-specific tap reaction physics.
-    final isHappy = tapProgress > 0.02 && tapProgress < 0.80;
+    // Character-specific tap & petting reaction physics.
+    final pet = petState;
+    final petIntensity = pet?.petIntensity ?? 0.0;
+    final isBear = character == MihuuMascotCharacter.bear;
+    final isHappy = (tapProgress > 0.02 && tapProgress < 0.80) ||
+        petIntensity > 0.55;
+    final effectiveBlink = math
+        .max(blink, pet?.postPetBlink ?? 0.0)
+        .clamp(0.0, 1.0);
+    final petDx = (pet?.pointerOffset.dx ?? 0.0).clamp(-1.0, 1.0);
+    final petDy = (pet?.pointerOffset.dy ?? 0.0).clamp(-1.0, 1.0);
+    final chinLift = (pet?.isChinScratch ?? false) ? -h * 0.045 * petIntensity : 0.0;
+    final petLeanX = petDx * (isBear ? w * 0.055 : w * 0.036) * petIntensity;
+    final petLeanY = petDy * (isBear ? h * 0.035 : h * 0.022) * petIntensity + chinLift;
+    final petTilt = petDx * (isBear ? 0.095 : 0.075) * petIntensity;
+    final waveFluff = pet != null && pet.furWave > 0.0 && pet.furWave < 1.0
+        ? math.sin(pet.furWave * math.pi)
+        : 0.0;
+    final furHeight = (pet?.furHeight ?? waveFluff).clamp(0.0, 1.0);
+    final furFluff = furHeight * (isBear ? 0.022 : 0.068);
+    final headShakeOffset = (pet?.headShake ?? 0.0) * w * 0.045;
+    final headShakeTilt = (pet?.headShake ?? 0.0) * 0.10;
+    final bearSquint = isBear && petIntensity > 0.15 && petIntensity <= 0.65;
+    final smoothEyeClosure = (pet?.eyeClosure ?? (isHappy ? 1.0 : effectiveBlink))
+        .clamp(0.0, 1.0);
+    final earAngleOffset = pet?.earAngle ?? 0.0;
+    final earLeft = earWiggle + earAngleOffset + (pet?.earTwitchLeft ?? 0.0);
+    final earRight = earWiggle + earAngleOffset + (pet?.earTwitchRight ?? 0.0);
+    final blushAmt = pet?.blushIntensity ?? petIntensity;
+    final whiskerAmt = pet?.whiskerForward ?? petIntensity;
+    final smileAmt = pet?.smileIntensity ?? (isHappy ? 1.0 : 0.0);
+    final kneadAmt = pet?.kneadIntensity ?? petIntensity;
+    final eyeLook = pet?.eyeLookOffset ?? Offset.zero;
+
     var tapBounceY = 0.0;
-    var scaleX = 1.0;
-    var scaleY = 1.0;
+    var scaleX = 1.0 + furFluff;
+    var scaleY = 1.0 + furFluff * 0.55;
     var tapTilt = 0.0;
     if (tapProgress > 0 && tapProgress < 1) {
       switch (character) {
@@ -417,23 +556,23 @@ class _MihuuMascotPainter extends CustomPainter {
           final jump = math.sin(tapProgress * math.pi * 2).abs();
           tapBounceY = -jump * h * 0.16 * (1 - tapProgress * 0.35);
           final squish = math.sin(tapProgress * math.pi * 4) * (1 - tapProgress);
-          scaleX = 1.0 + squish * 0.13;
-          scaleY = 1.0 - squish * 0.11;
+          scaleX *= 1.0 + squish * 0.13;
+          scaleY *= 1.0 - squish * 0.11;
           tapTilt = math.sin(tapProgress * math.pi * 4) * 0.08 * (1 - tapProgress);
         case MihuuMascotCharacter.moonCat:
           // Cozy floaty purr-stretch upward.
           final floatUp = math.sin(tapProgress * math.pi);
           tapBounceY = -floatUp * h * 0.12;
-          scaleX = 1.0 - floatUp * 0.04;
-          scaleY = 1.0 + floatUp * 0.06;
+          scaleX *= 1.0 - floatUp * 0.04;
+          scaleY *= 1.0 + floatUp * 0.06;
         case MihuuMascotCharacter.pastelCat:
         case MihuuMascotCharacter.bear:
         case MihuuMascotCharacter.none:
           final jump = math.sin(tapProgress * math.pi);
           tapBounceY = -jump * h * 0.14;
           final squish = math.sin(tapProgress * math.pi * 3) * (1 - tapProgress);
-          scaleX = 1.0 + squish * 0.09;
-          scaleY = 1.0 - squish * 0.08;
+          scaleX *= 1.0 + squish * 0.09;
+          scaleY *= 1.0 - squish * 0.08;
       }
     }
 
@@ -471,9 +610,12 @@ class _MihuuMascotPainter extends CustomPainter {
 
     final fillPaint = Paint()..color = palette.furMain;
 
-    // 1. Distinct perched tails behind the head.
-    if (isPerched) {
-      final tailBoost = isHappy ? math.sin(tapProgress * 18) * 0.25 : 0.0;
+    // 1. Distinct tails behind the head.
+    if (isPerched || showIdleTail) {
+      final tailBoost = (isHappy ? math.sin(tapProgress * 18) * 0.25 : 0.0) +
+          (pet != null && pet.furWave > 0.0 && pet.furWave < 1.0
+              ? math.sin(pet.furWave * math.pi * 2) * 0.22
+              : 0.0);
       switch (character) {
         case MihuuMascotCharacter.pastelCat:
           _drawPastelCatTail(
@@ -507,8 +649,11 @@ class _MihuuMascotPainter extends CustomPainter {
 
     // 2. Main head + ears + face transform group.
     canvas.save();
-    canvas.translate(centerX, centerY + bobY + tapBounceY);
-    canvas.rotate(tilt + tapTilt);
+    canvas.translate(
+      centerX + petLeanX + headShakeOffset,
+      centerY + bobY + tapBounceY + petLeanY,
+    );
+    canvas.rotate(tilt + tapTilt + petTilt + headShakeTilt);
     canvas.scale(scaleX, scaleY);
 
     switch (character) {
@@ -517,7 +662,8 @@ class _MihuuMascotPainter extends CustomPainter {
           canvas,
           headRx: headRx,
           headRy: headRy,
-          wiggle: earWiggle,
+          wiggleLeft: earLeft,
+          wiggleRight: earRight,
           fillPaint: fillPaint,
           outlinePaint: outlinePaint,
         );
@@ -526,7 +672,8 @@ class _MihuuMascotPainter extends CustomPainter {
           canvas,
           headRx: headRx,
           headRy: headRy,
-          wiggle: earWiggle,
+          wiggleLeft: earLeft,
+          wiggleRight: earRight,
           fillPaint: fillPaint,
           outlinePaint: outlinePaint,
         );
@@ -535,7 +682,8 @@ class _MihuuMascotPainter extends CustomPainter {
           canvas,
           headRx: headRx,
           headRy: headRy,
-          wiggle: earWiggle,
+          wiggleLeft: earLeft,
+          wiggleRight: earRight,
           fillPaint: fillPaint,
           outlinePaint: outlinePaint,
         );
@@ -544,7 +692,8 @@ class _MihuuMascotPainter extends CustomPainter {
           canvas,
           headRx: headRx,
           headRy: headRy,
-          wiggle: earWiggle,
+          wiggleLeft: earLeft,
+          wiggleRight: earRight,
           fillPaint: fillPaint,
           outlinePaint: outlinePaint,
         );
@@ -634,9 +783,10 @@ class _MihuuMascotPainter extends CustomPainter {
     }
 
     // Cute rosy cheeks (moonCat gets soft dreamy lavender blush).
-    final blushAlpha = character == MihuuMascotCharacter.strawberryCat
+    final baseBlushAlpha = character == MihuuMascotCharacter.strawberryCat
         ? 0.76
         : (character == MihuuMascotCharacter.moonCat ? 0.34 : 0.62);
+    final blushAlpha = (baseBlushAlpha + blushAmt * 0.28).clamp(0.0, 0.96);
     final blushPaint = Paint()..color = palette.blush.withValues(alpha: blushAlpha);
     final cheekX = headRx * 0.56;
     final cheekY = headRy * 0.22;
@@ -693,25 +843,30 @@ class _MihuuMascotPainter extends CustomPainter {
       );
     }
 
-    // Eyes, nose, and mouth.
+    // Eyes, nose, and mouth (continuous eyelid descent -> smooth `^ ^` arc).
     _drawEyes(
       canvas,
       headRx: headRx,
       headRy: headRy,
-      blink: blink.clamp(0.0, 1.0),
-      isHappy: isHappy,
+      closure: bearSquint ? 0.55 : smoothEyeClosure,
       strokeWidth: strokeWidth,
+      pupilDilation: pet?.pupilDilation ?? 0.0,
+      lookOffset: eyeLook,
     );
     _drawNoseAndMouth(
       canvas,
       headRx: headRx,
       headRy: headRy,
-      isHappy: isHappy,
+      smile: smileAmt,
       strokeWidth: strokeWidth,
+      sniffOffset: isBear ? math.sin(pet?.sniffPhase ?? 0.0) * headRy * 0.028 * petIntensity : 0.0,
+      tongueOut: isBear ? (pet?.tongueOut ?? 0.0) : 0.0,
     );
 
-    // Distinct cat whiskers.
+    // Distinct cat whiskers (push slightly forward when petted).
     if (!isMini && character != MihuuMascotCharacter.bear) {
+      final whiskerLift = -headRy * 0.055 * whiskerAmt;
+      final whiskerReach = 1.0 + 0.09 * whiskerAmt;
       final whiskerPaint = Paint()
         ..color = character == MihuuMascotCharacter.moonCat
             ? palette.accent.withValues(alpha: 0.65)
@@ -723,35 +878,35 @@ class _MihuuMascotPainter extends CustomPainter {
           // Longer sleek upward-tilted whiskers.
           canvas.drawLine(
             Offset(side * headRx * 0.74, headRy * 0.12),
-            Offset(side * headRx * 1.18, headRy * -0.02),
+            Offset(side * headRx * 1.18 * whiskerReach, headRy * -0.02 + whiskerLift),
             whiskerPaint,
           );
           canvas.drawLine(
             Offset(side * headRx * 0.76, headRy * 0.28),
-            Offset(side * headRx * 1.14, headRy * 0.28),
+            Offset(side * headRx * 1.14 * whiskerReach, headRy * 0.28 + whiskerLift * 0.6),
             whiskerPaint,
           );
         } else if (character == MihuuMascotCharacter.pastelCat) {
           canvas.drawLine(
             Offset(side * headRx * 0.76, headRy * 0.14),
-            Offset(side * headRx * 1.10, headRy * 0.06),
+            Offset(side * headRx * 1.10 * whiskerReach, headRy * 0.06 + whiskerLift),
             whiskerPaint,
           );
           canvas.drawLine(
             Offset(side * headRx * 0.78, headRy * 0.30),
-            Offset(side * headRx * 1.08, headRy * 0.34),
+            Offset(side * headRx * 1.08 * whiskerReach, headRy * 0.34 + whiskerLift * 0.5),
             whiskerPaint,
           );
         } else {
           // Short cute kitten whiskers.
           canvas.drawLine(
             Offset(side * headRx * 0.80, headRy * 0.18),
-            Offset(side * headRx * 1.04, headRy * 0.13),
+            Offset(side * headRx * 1.04 * whiskerReach, headRy * 0.13 + whiskerLift),
             whiskerPaint,
           );
           canvas.drawLine(
             Offset(side * headRx * 0.80, headRy * 0.32),
-            Offset(side * headRx * 1.02, headRy * 0.34),
+            Offset(side * headRx * 1.02 * whiskerReach, headRy * 0.34 + whiskerLift * 0.5),
             whiskerPaint,
           );
         }
@@ -773,7 +928,7 @@ class _MihuuMascotPainter extends CustomPainter {
       );
     }
 
-    // 4. Tiny paws resting along the bottom rim.
+    // 4. Tiny paws resting along the bottom rim (alternate kneading when petted).
     if (!isMini) {
       _drawPaws(
         canvas,
@@ -782,6 +937,8 @@ class _MihuuMascotPainter extends CustomPainter {
         headRx: headRx,
         bobY: bobY * 0.25,
         strokeWidth: strokeWidth,
+        kneadPhase: pet?.kneadPhase ?? 0.0,
+        kneadIntensity: kneadAmt,
       );
     }
 
@@ -946,11 +1103,13 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required double wiggle,
+    required double wiggleLeft,
+    required double wiggleRight,
     required Paint fillPaint,
     required Paint outlinePaint,
   }) {
     for (final side in [-1.0, 1.0]) {
+      final wiggle = side < 0 ? wiggleLeft : wiggleRight;
       canvas.save();
       canvas.translate(side * headRx * 0.56, -headRy * 0.62);
       canvas.rotate(side * (0.28 + wiggle));
@@ -982,12 +1141,14 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required double wiggle,
+    required double wiggleLeft,
+    required double wiggleRight,
     required Paint fillPaint,
     required Paint outlinePaint,
   }) {
     // Tall slender pointed night-cat ears!
     for (final side in [-1.0, 1.0]) {
+      final wiggle = side < 0 ? wiggleLeft : wiggleRight;
       canvas.save();
       canvas.translate(side * headRx * 0.52, -headRy * 0.64);
       canvas.rotate(side * (0.18 + wiggle));
@@ -1016,12 +1177,14 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required double wiggle,
+    required double wiggleLeft,
+    required double wiggleRight,
     required Paint fillPaint,
     required Paint outlinePaint,
   }) {
     // Short stubby rounded kitten ears!
     for (final side in [-1.0, 1.0]) {
+      final wiggle = side < 0 ? wiggleLeft : wiggleRight;
       canvas.save();
       canvas.translate(side * headRx * 0.58, -headRy * 0.60);
       canvas.rotate(side * (0.48 + wiggle));
@@ -1058,12 +1221,14 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required double wiggle,
+    required double wiggleLeft,
+    required double wiggleRight,
     required Paint fillPaint,
     required Paint outlinePaint,
   }) {
     final earR = headRx * 0.34;
     for (final side in [-1.0, 1.0]) {
+      final wiggle = side < 0 ? wiggleLeft : wiggleRight;
       final offset = Offset(
         side * headRx * 0.68,
         -headRy * 0.66 + (side < 0 ? wiggle * 4 : -wiggle * 4),
@@ -1189,9 +1354,10 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required double blink,
-    required bool isHappy,
+    required double closure,
     required double strokeWidth,
+    double pupilDilation = 0.0,
+    Offset lookOffset = Offset.zero,
   }) {
     final eyeX = headRx * 0.36;
     final eyeY = character == MihuuMascotCharacter.moonCat
@@ -1202,98 +1368,101 @@ class _MihuuMascotPainter extends CustomPainter {
       MihuuMascotCharacter.moonCat => headRx * 0.145,
       _ => headRx * 0.145,
     };
-    final eyeR = baseR.clamp(1.8, 7.8);
+    final eyeR = (baseR * (1.0 + pupilDilation * 0.18)).clamp(1.8, 9.2);
+    final c = closure.clamp(0.0, 1.0);
 
-    if (isHappy) {
-      final happyPaint = Paint()
-        ..color = palette.eyeColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (strokeWidth * 1.15).clamp(1.5, 2.8)
-        ..strokeCap = StrokeCap.round;
-      for (final side in [-1.0, 1.0]) {
-        final cx = eyeX * side;
-        final path = Path()
-          ..moveTo(cx - eyeR * 0.95, eyeY + eyeR * 0.28)
-          ..quadraticBezierTo(
-            cx,
-            eyeY - eyeR * 0.92,
-            cx + eyeR * 0.95,
-            eyeY + eyeR * 0.28,
-          );
-        canvas.drawPath(path, happyPaint);
-      }
-      return;
-    }
+    // Phase 1 (0.0 -> 0.72): open eye with descending upper eyelid.
+    final lidT = (c / 0.72).clamp(0.0, 1.0);
+    // Phase 2 (0.58 -> 1.0): closed line smoothly curves upward into `^ ^`.
+    final happyT = ((c - 0.58) / 0.42).clamp(0.0, 1.0);
+    final eyeAlpha = (1.0 - ((c - 0.62) / 0.18).clamp(0.0, 1.0)).clamp(0.0, 1.0);
 
-    if (blink > 0.45) {
-      final blinkPaint = Paint()
-        ..color = palette.eyeColor
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = (strokeWidth * 1.05).clamp(1.3, 2.4)
-        ..strokeCap = StrokeCap.round;
-      for (final side in [-1.0, 1.0]) {
-        final cx = eyeX * side;
-        final path = Path()
-          ..moveTo(cx - eyeR * 0.9, eyeY + eyeR * 0.1)
-          ..quadraticBezierTo(
-            cx,
-            eyeY + eyeR * 0.52,
-            cx + eyeR * 0.9,
-            eyeY + eyeR * 0.1,
-          );
-        canvas.drawPath(path, blinkPaint);
-      }
-      return;
-    }
-
-    final eyePaint = Paint()..color = palette.eyeColor;
-    final shinePaint = Paint()..color = palette.eyeGlow ?? Colors.white;
-    final openScaleY = (1.0 - blink * 0.85).clamp(0.18, 1.0);
+    final gazeX = lookOffset.dx.clamp(-1.0, 1.0) * eyeR * 0.24 * (1.0 - lidT * 0.6);
+    final gazeY = lookOffset.dy.clamp(-1.0, 1.0) * eyeR * 0.18 * (1.0 - lidT * 0.6);
 
     for (final side in [-1.0, 1.0]) {
       final center = Offset(eyeX * side, eyeY);
-      canvas.drawOval(
-        Rect.fromCenter(
+      if (eyeAlpha > 0.02) {
+        final eyeRect = Rect.fromCenter(
           center: center,
           width: eyeR * 1.88,
-          height: eyeR * 2.08 * openScaleY,
-        ),
-        eyePaint,
-      );
-      if (character == MihuuMascotCharacter.moonCat && openScaleY > 0.4) {
-        // Vertical sleepy-mystic pupil slit + warm golden glow sparkle!
-        canvas.drawOval(
-          Rect.fromCenter(
-            center: center,
-            width: eyeR * 0.62,
-            height: eyeR * 1.42 * openScaleY,
-          ),
-          Paint()..color = palette.outline,
+          height: eyeR * 2.08,
         );
-        canvas.drawCircle(
-          center.translate(-eyeR * 0.28, -eyeR * 0.30),
-          eyeR * 0.34,
-          shinePaint,
-        );
-      } else if (openScaleY > 0.5) {
-        canvas.drawCircle(
-          center.translate(-eyeR * 0.28, -eyeR * 0.30),
-          eyeR * 0.38,
-          shinePaint,
-        );
-        canvas.drawCircle(
-          center.translate(eyeR * 0.28, eyeR * 0.32),
-          eyeR * 0.18,
-          shinePaint,
-        );
-        if (character == MihuuMascotCharacter.strawberryCat) {
-          // Extra anime catchlight sparkle for maximum cuteness!
+        final eyeClip = Path()..addOval(eyeRect);
+        canvas.save();
+        canvas.clipPath(eyeClip);
+
+        final eyePaint = Paint()
+          ..color = palette.eyeColor.withValues(alpha: eyeAlpha);
+        final shinePaint = Paint()
+          ..color = (palette.eyeGlow ?? Colors.white).withValues(alpha: eyeAlpha);
+        final pupilCenter = center.translate(gazeX, gazeY);
+
+        canvas.drawOval(eyeRect, eyePaint);
+        if (character == MihuuMascotCharacter.moonCat) {
+          canvas.drawOval(
+            Rect.fromCenter(
+              center: pupilCenter,
+              width: eyeR * 0.62,
+              height: eyeR * 1.42,
+            ),
+            Paint()..color = palette.outline.withValues(alpha: eyeAlpha),
+          );
           canvas.drawCircle(
-            center.translate(eyeR * 0.30, -eyeR * 0.24),
-            eyeR * 0.15,
+            pupilCenter.translate(-eyeR * 0.28, -eyeR * 0.30),
+            eyeR * 0.34,
             shinePaint,
           );
+        } else {
+          canvas.drawCircle(
+            pupilCenter.translate(-eyeR * 0.28, -eyeR * 0.30),
+            eyeR * 0.38,
+            shinePaint,
+          );
+          canvas.drawCircle(
+            pupilCenter.translate(eyeR * 0.28, eyeR * 0.32),
+            eyeR * 0.18,
+            shinePaint,
+          );
+          if (character == MihuuMascotCharacter.strawberryCat) {
+            canvas.drawCircle(
+              pupilCenter.translate(eyeR * 0.30, -eyeR * 0.24),
+              eyeR * 0.15,
+              shinePaint,
+            );
+          }
         }
+
+        // Smooth descending upper eyelid in fur color.
+        if (lidT > 0.01) {
+          final lidHeight = eyeRect.height * lidT;
+          canvas.drawRect(
+            Rect.fromLTWH(
+              eyeRect.left - 1,
+              eyeRect.top - 1,
+              eyeRect.width + 2,
+              lidHeight + 1,
+            ),
+            Paint()..color = palette.furMain.withValues(alpha: eyeAlpha),
+          );
+        }
+        canvas.restore();
+      }
+
+      // Continuous eyelid/happy-arc stroke (flat/slightly curved -> `^ ^`).
+      if (lidT > 0.12 || happyT > 0.01) {
+        final arcAlpha = ((lidT - 0.12) / 0.35).clamp(0.0, 1.0);
+        final arcY = eyeY + eyeR * 0.18 - happyT * eyeR * 0.02;
+        final ctrlY = eyeY + eyeR * (0.48 - 1.40 * happyT);
+        final arcPaint = Paint()
+          ..color = palette.eyeColor.withValues(alpha: arcAlpha)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (strokeWidth * (1.0 + 0.15 * happyT)).clamp(1.3, 2.8)
+          ..strokeCap = StrokeCap.round;
+        final path = Path()
+          ..moveTo(center.dx - eyeR * 0.92, arcY)
+          ..quadraticBezierTo(center.dx, ctrlY, center.dx + eyeR * 0.92, arcY);
+        canvas.drawPath(path, arcPaint);
       }
     }
   }
@@ -1302,11 +1471,13 @@ class _MihuuMascotPainter extends CustomPainter {
     Canvas canvas, {
     required double headRx,
     required double headRy,
-    required bool isHappy,
+    required double smile,
     required double strokeWidth,
+    double sniffOffset = 0.0,
+    double tongueOut = 0.0,
   }) {
     final isBear = character == MihuuMascotCharacter.bear;
-    final noseY = isBear ? headRy * 0.14 : headRy * 0.16;
+    final noseY = (isBear ? headRy * 0.14 : headRy * 0.16) + sniffOffset;
     final noseW = isBear ? headRx * 0.22 : headRx * 0.15;
     final noseH = headRy * 0.125;
 
@@ -1332,11 +1503,10 @@ class _MihuuMascotPainter extends CustomPainter {
         ? headRx * 0.18
         : headRx * 0.145;
     final mouthTopY = noseY + noseH * 0.46;
-    final mouthDepth = isHappy
-        ? headRy * 0.22
-        : (character == MihuuMascotCharacter.strawberryCat
-            ? headRy * 0.16
-            : headRy * 0.11);
+    final baseDepth = character == MihuuMascotCharacter.strawberryCat
+        ? headRy * 0.16
+        : headRy * 0.11;
+    final mouthDepth = baseDepth + (headRy * 0.22 - baseDepth) * smile.clamp(0.0, 1.0);
 
     final mouthPath = Path()
       ..moveTo(-mouthW, mouthTopY + mouthDepth * 0.15)
@@ -1353,6 +1523,28 @@ class _MihuuMascotPainter extends CustomPainter {
         mouthTopY + mouthDepth * 0.15,
       );
     canvas.drawPath(mouthPath, mouthPaint);
+
+    // Honey bear's cute long tongue sticks out briefly when petted.
+    if (isBear && tongueOut > 0.02) {
+      final tongueLen = headRy * 0.28 * tongueOut;
+      final tongueW = headRx * 0.11;
+      final tongueRect = RRect.fromLTRBAndCorners(
+        -tongueW * 0.5,
+        mouthTopY + mouthDepth * 0.15,
+        tongueW * 0.5,
+        mouthTopY + mouthDepth * 0.15 + tongueLen,
+        bottomLeft: Radius.circular(tongueW * 0.5),
+        bottomRight: Radius.circular(tongueW * 0.5),
+      );
+      canvas.drawRRect(tongueRect, Paint()..color = const Color(0xFFF28B9C));
+      canvas.drawRRect(
+        tongueRect,
+        Paint()
+          ..color = palette.outline
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = (strokeWidth * 0.55).clamp(0.7, 1.2),
+      );
+    }
   }
 
   void _drawPaws(
@@ -1362,6 +1554,8 @@ class _MihuuMascotPainter extends CustomPainter {
     required double headRx,
     required double bobY,
     required double strokeWidth,
+    double kneadPhase = 0.0,
+    double kneadIntensity = 0.0,
   }) {
     final pawRx = headRx * 0.22;
     final pawRy = headRx * 0.165;
@@ -1373,14 +1567,17 @@ class _MihuuMascotPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
 
     for (final side in [-1.0, 1.0]) {
+      final kneadWave = math.sin(kneadPhase + (side < 0 ? 0.0 : math.pi));
+      final kneadY = kneadWave * pawRy * 0.55 * kneadIntensity;
+      final kneadScaleY = 1.0 - kneadWave.abs() * 0.14 * kneadIntensity;
       final pawCenter = Offset(
         centerX + side * headRx * 0.48,
-        bottomY - pawRy * 0.65 + bobY,
+        bottomY - pawRy * 0.65 + bobY + kneadY,
       );
       final pawRect = Rect.fromCenter(
         center: pawCenter,
         width: pawRx * 2,
-        height: pawRy * 2,
+        height: pawRy * 2 * kneadScaleY,
       );
       canvas.drawOval(pawRect, fillPaint);
       canvas.drawOval(pawRect, outlinePaint);
@@ -1479,7 +1676,10 @@ class _MihuuMascotPainter extends CustomPainter {
         oldDelegate.pose != pose ||
         oldDelegate.idleProgress != idleProgress ||
         oldDelegate.tapProgress != tapProgress ||
+        oldDelegate.showIdleTail != showIdleTail ||
+        oldDelegate.petState != petState ||
         oldDelegate.palette.furMain != palette.furMain ||
         oldDelegate.palette.outline != palette.outline;
   }
 }
+
