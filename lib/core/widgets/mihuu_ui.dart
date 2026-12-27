@@ -331,11 +331,15 @@ class MihuuChip extends StatelessWidget {
               Icon(icon, size: 15, color: fg),
               const SizedBox(width: 6),
             ],
-            Text(
-              label,
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: fg,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
               ),
             ),
           ],
