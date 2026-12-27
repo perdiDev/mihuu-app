@@ -359,7 +359,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                 .where(
                   (tx) =>
                       tx.type == TransactionKind.expense &&
-                      (tx.tag?.contains('#paylater_payment') ?? false),
+                      tx.isPaylaterPayment,
                 )
                 .fold<int>(0, (sum, tx) => sum + tx.amount);
 

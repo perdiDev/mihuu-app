@@ -26,7 +26,7 @@ class ComputeDashboardAnalyticsUseCase {
     final incomeCategoryMeta = <int, (String, String?, int?)>{};
 
     for (final tx in transactions) {
-      if (tx.isTransfer) continue;
+      if (!tx.nature.countsAsSpending && !tx.nature.countsAsIncome) continue;
       if (tx.type == TransactionKind.income) {
         totalIncome += tx.amount;
         incomeCount++;

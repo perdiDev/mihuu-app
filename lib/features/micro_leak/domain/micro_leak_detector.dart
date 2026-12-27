@@ -75,7 +75,7 @@ class MicroLeakDetector {
     final smallExpenses = transactions
         .where(
           (tx) =>
-              !tx.isTransfer &&
+              tx.nature.countsAsSpending &&
               tx.type == TransactionKind.expense &&
               tx.amount > 0 &&
               tx.amount < maxAmount,

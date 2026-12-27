@@ -87,7 +87,9 @@ class CashflowRunwayCalculator {
     final activeDays = <DateTime>{};
 
     for (final tx in recentTransactions) {
-      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending || tx.type != TransactionKind.expense) {
+        continue;
+      }
       final local = tx.occurredAt.toLocal();
       final txDay = DateTime(local.year, local.month, local.day);
       if (txDay.isBefore(windowStart) || txDay.isAfter(todayStart)) continue;

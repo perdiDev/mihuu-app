@@ -57,7 +57,7 @@ class ComputePeriodComparisonUseCase {
     var currentIncome = 0;
     var currentExpense = 0;
     for (final tx in currentTransactions) {
-      if (tx.isTransfer) continue;
+      if (!tx.nature.countsAsSpending && !tx.nature.countsAsIncome) continue;
       if (tx.type == TransactionKind.income) {
         currentIncome += tx.amount;
       } else {
@@ -68,7 +68,7 @@ class ComputePeriodComparisonUseCase {
     var previousIncome = 0;
     var previousExpense = 0;
     for (final tx in previousTransactions) {
-      if (tx.isTransfer) continue;
+      if (!tx.nature.countsAsSpending && !tx.nature.countsAsIncome) continue;
       if (tx.type == TransactionKind.income) {
         previousIncome += tx.amount;
       } else {

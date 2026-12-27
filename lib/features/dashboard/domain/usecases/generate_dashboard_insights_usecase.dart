@@ -64,7 +64,9 @@ class GenerateDashboardInsightsUseCase {
     var weekendCount = 0;
 
     for (final tx in transactions) {
-      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending || tx.type != TransactionKind.expense) {
+        continue;
+      }
       final isWeekend = tx.occurredAt.weekday == DateTime.saturday ||
           tx.occurredAt.weekday == DateTime.sunday;
       if (isWeekend) {
@@ -93,7 +95,9 @@ class GenerateDashboardInsightsUseCase {
     final displayNames = <String, String>{};
 
     for (final tx in transactions) {
-      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending || tx.type != TransactionKind.expense) {
+        continue;
+      }
       final rawTitle = tx.title.trim();
       if (rawTitle.isEmpty) continue;
       final key = rawTitle.toLowerCase();

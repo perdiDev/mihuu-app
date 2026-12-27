@@ -75,7 +75,7 @@ class ComputeCashflowSeriesUseCase {
     final expenses = List<int>.filled(monthCount, 0);
 
     for (final tx in transactions) {
-      if (tx.isTransfer) continue;
+      if (!tx.nature.countsAsSpending && !tx.nature.countsAsIncome) continue;
       if (cardId != null && tx.cardId != cardId) continue;
       final local = tx.occurredAt.toLocal();
       final idx = indexByKey[local.year * 100 + local.month];
@@ -107,7 +107,9 @@ class ComputeCashflowSeriesUseCase {
     var grandTotal = 0;
 
     for (final tx in transactions) {
-      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending || tx.type != TransactionKind.expense) {
+        continue;
+      }
       final weekdayIdx = (tx.occurredAt.toLocal().weekday - 1).clamp(0, 6);
       totals[weekdayIdx] += tx.amount;
       counts[weekdayIdx]++;

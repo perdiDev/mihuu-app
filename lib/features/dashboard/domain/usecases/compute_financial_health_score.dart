@@ -123,7 +123,9 @@ class FinancialHealthScoreCalculator {
   static int _computeStabilityScore(List<TransactionEntity> transactions) {
     final dailyTotals = <int, int>{};
     for (final tx in transactions) {
-      if (tx.isTransfer || tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending || tx.type != TransactionKind.expense) {
+        continue;
+      }
       final dayKey = tx.occurredAt.year * 10000 +
           tx.occurredAt.month * 100 +
           tx.occurredAt.day;
