@@ -208,6 +208,7 @@ class PaylaterRepositoryImpl implements PaylaterRepository {
     required DateTime paidAt,
     required int expenseCategoryId,
     required int incomeCategoryId,
+    int? interestCategoryId,
     int? lateFeeCategoryId,
     String? note,
   }) async {
@@ -218,6 +219,9 @@ class PaylaterRepositoryImpl implements PaylaterRepository {
       throw const CardFailure(
         'Dompet sumber pembayaran tidak boleh sama dengan akun PayLater.',
       );
+    }
+    if (interestPaid < 0) {
+      throw const CardFailure('Bunga/biaya tidak boleh negatif ya.');
     }
     if (lateFee < 0) {
       throw const CardFailure('Denda tidak boleh negatif ya.');
@@ -240,6 +244,7 @@ class PaylaterRepositoryImpl implements PaylaterRepository {
         paidAt: paidAt,
         expenseCategoryId: expenseCategoryId,
         incomeCategoryId: incomeCategoryId,
+        interestCategoryId: interestCategoryId,
         lateFeeCategoryId: lateFeeCategoryId,
         note: note,
       );
@@ -296,6 +301,7 @@ class PaylaterRepositoryImpl implements PaylaterRepository {
       lateFee: p.lateFee,
       paidAt: p.paidAt,
       transferGroupId: p.transferGroupId,
+      interestTransactionId: p.interestTransactionId,
       lateFeeTransactionId: p.lateFeeTransactionId,
       note: p.note,
       createdAt: p.createdAt,

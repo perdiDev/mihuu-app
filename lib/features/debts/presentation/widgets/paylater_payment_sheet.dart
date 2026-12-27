@@ -144,6 +144,8 @@ class _PaylaterPaymentSheetState extends ConsumerState<PaylaterPaymentSheet> {
 
     final expenseCatId = _resolveCategoryId(expenseCats, ['tagihan', 'lainnya']);
     final incomeCatId = _resolveCategoryId(incomeCats, ['lainnya']);
+    final interestCatId =
+        _resolveCategoryId(expenseCats, ['bunga', 'biaya', 'tagihan', 'lainnya']);
     final lateFeeCatId =
         _resolveCategoryId(expenseCats, ['denda', 'tagihan', 'lainnya']);
 
@@ -177,6 +179,7 @@ class _PaylaterPaymentSheetState extends ConsumerState<PaylaterPaymentSheet> {
             paidAt: _paidAt,
             expenseCategoryId: expenseCatId,
             incomeCategoryId: incomeCatId,
+            interestCategoryId: split.interestPaid > 0 ? interestCatId : null,
             lateFeeCategoryId: lateFee > 0 ? lateFeeCatId : null,
             note: _noteCtrl.text.trim().isEmpty ? null : _noteCtrl.text.trim(),
           );

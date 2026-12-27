@@ -142,6 +142,7 @@ class PaylaterPaymentEntity {
     this.lateFee = 0,
     required this.paidAt,
     this.transferGroupId,
+    this.interestTransactionId,
     this.lateFeeTransactionId,
     this.note,
     required this.createdAt,
@@ -158,6 +159,7 @@ class PaylaterPaymentEntity {
   final int lateFee;
   final DateTime paidAt;
   final String? transferGroupId;
+  final int? interestTransactionId;
   final int? lateFeeTransactionId;
   final String? note;
   final DateTime createdAt;

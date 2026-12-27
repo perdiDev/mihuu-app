@@ -72,6 +72,7 @@ abstract interface class PaylaterRepository {
     required DateTime paidAt,
     required int expenseCategoryId,
     required int incomeCategoryId,
+    int? interestCategoryId,
     int? lateFeeCategoryId,
     String? note,
   });

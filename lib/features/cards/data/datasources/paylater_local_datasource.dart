@@ -66,6 +66,8 @@ class PaylaterLocalDataSource {
                   lateFee: r.read<int>('late_fee'),
                   paidAt: r.read<DateTime>('paid_at'),
                   transferGroupId: r.readNullable<String>('transfer_group_id'),
+                  interestTransactionId:
+                      r.readNullable<int>('interest_transaction_id'),
                   lateFeeTransactionId:
                       r.readNullable<int>('late_fee_transaction_id'),
                   note: r.readNullable<String>('note'),
@@ -331,43 +333,65 @@ class PaylaterLocalDataSource {
     required DateTime paidAt,
     required int expenseCategoryId,
     required int incomeCategoryId,
+    int? interestCategoryId,
     int? lateFeeCategoryId,
     String? note,
   }) {
-    final resolvedPrincipalPaid = principalPaid ?? amount;
+    final resolvedPrincipalPaid = principalPaid ?? (amount - interestPaid);
     final paidAtUtc = paidAt.toUtc();
-    final transferGroupId =
-        'pl_${DateTime.now().toUtc().microsecondsSinceEpoch}_${sourceCardId}_$paylaterCardId';
+    final transferGroupId = resolvedPrincipalPaid > 0
+        ? 'pl_${DateTime.now().toUtc().microsecondsSinceEpoch}_${sourceCardId}_$paylaterCardId'
+        : null;
     final cycleLabel = '$billingMonth/$billingYear';
 
     return _db.transaction(() async {
-      await _db.into(_db.transactions).insert(
-            TransactionsCompanion.insert(
-              title: 'Bayar $paylaterCardName $cycleLabel',
-              amount: amount,
-              type: TransactionType.expense,
-              categoryId: expenseCategoryId,
-              cardId: sourceCardId,
-              occurredAt: paidAtUtc,
-              note: Value(note),
-              nature: const Value(TransactionNature.paylaterPayment),
-              transferGroupId: Value(transferGroupId),
-            ),
-          );
+      if (resolvedPrincipalPaid > 0 && transferGroupId != null) {
+        await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                title: 'Bayar $paylaterCardName $cycleLabel',
+                amount: resolvedPrincipalPaid,
+                type: TransactionType.expense,
+                categoryId: expenseCategoryId,
+                cardId: sourceCardId,
+                occurredAt: paidAtUtc,
+                note: Value(note),
+                nature: const Value(TransactionNature.paylaterPayment),
+                transferGroupId: Value(transferGroupId),
+              ),
+            );
 
-      await _db.into(_db.transactions).insert(
-            TransactionsCompanion.insert(
-              title: 'Pelunasan dari $sourceCardName $cycleLabel',
-              amount: amount,
-              type: TransactionType.income,
-              categoryId: incomeCategoryId,
-              cardId: paylaterCardId,
-              occurredAt: paidAtUtc,
-              note: Value(note),
-              nature: const Value(TransactionNature.paylaterPayment),
-              transferGroupId: Value(transferGroupId),
-            ),
-          );
+        await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                title: 'Pelunasan dari $sourceCardName $cycleLabel',
+                amount: resolvedPrincipalPaid,
+                type: TransactionType.income,
+                categoryId: incomeCategoryId,
+                cardId: paylaterCardId,
+                occurredAt: paidAtUtc,
+                note: Value(note),
+                nature: const Value(TransactionNature.paylaterPayment),
+                transferGroupId: Value(transferGroupId),
+              ),
+            );
+      }
+
+      int? interestTxId;
+      if (interestPaid > 0) {
+        final resolvedInterestCategoryId =
+            interestCategoryId ?? expenseCategoryId;
+        interestTxId = await _db.into(_db.transactions).insert(
+              TransactionsCompanion.insert(
+                title: 'Bunga $paylaterCardName $cycleLabel',
+                amount: interestPaid,
+                type: TransactionType.expense,
+                categoryId: resolvedInterestCategoryId,
+                cardId: sourceCardId,
+                occurredAt: paidAtUtc,
+                note: Value(note),
+                nature: const Value(TransactionNature.paylaterInterest),
+              ),
+            );
+      }
 
       int? lateFeeTxId;
       if (lateFee > 0) {
@@ -398,6 +422,7 @@ class PaylaterLocalDataSource {
               lateFee: Value(lateFee),
               paidAt: paidAtUtc,
               transferGroupId: Value(transferGroupId),
+              interestTransactionId: Value(interestTxId),
               lateFeeTransactionId: Value(lateFeeTxId),
               note: Value(note),
               createdAt: Value(DateTime.now().toUtc()),
@@ -417,6 +442,13 @@ class PaylaterLocalDataSource {
       if (groupId != null && groupId.isNotEmpty) {
         await (_db.delete(_db.transactions)
               ..where((t) => t.transferGroupId.equals(groupId)))
+            .go();
+      }
+
+      final interestTxId = payment.interestTransactionId;
+      if (interestTxId != null) {
+        await (_db.delete(_db.transactions)
+              ..where((t) => t.id.equals(interestTxId)))
             .go();
       }
 
