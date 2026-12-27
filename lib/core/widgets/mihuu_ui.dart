@@ -817,19 +817,46 @@ class MihuuBottomNav extends StatelessWidget {
                 ),
               ],
       ),
-      child: Row(
-        children: [
-          for (var i = 0; i < items.length; i++)
-            Expanded(
-              child: _MihuuNavTile(
-                item: items[i],
-                selected: i == currentIndex,
-                showLabel: showLabels,
-                compact: isCompact,
-                onTap: () => onTap(i),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final activeBg = theme.colorScheme.primary.withValues(
+            alpha: isDark ? 0.22 : 0.12,
+          );
+          final tileWidth =
+              items.isEmpty ? 0.0 : constraints.maxWidth / items.length;
+          return Stack(
+            children: [
+              if (items.isNotEmpty)
+                AnimatedAlign(
+                  alignment: Alignment(alignX, 0),
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                  child: Container(
+                    width: tileWidth,
+                    height: double.infinity,
+                    decoration: BoxDecoration(
+                      color: activeBg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              Row(
+                children: [
+                  for (var i = 0; i < items.length; i++)
+                    Expanded(
+                      child: _MihuuNavTile(
+                        item: items[i],
+                        selected: i == currentIndex,
+                        showLabel: showLabels,
+                        compact: isCompact,
+                        onTap: () => onTap(i),
+                      ),
+                    ),
+                ],
               ),
-            ),
-        ],
+            ],
+          );
+        },
       ),
     );
 
@@ -883,11 +910,6 @@ class _MihuuNavTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final activeBg = theme.colorScheme.primary.withValues(
-      alpha: isDark ? 0.22 : 0.12,
-    );
     final fg = selected
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
@@ -900,21 +922,20 @@ class _MihuuNavTile extends StatelessWidget {
         onTap: onTap,
         pressedScale: 0.94,
         feedbackComponent: FeedbackComponent.navTab,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          curve: Curves.easeOutCubic,
+        child: SizedBox(
           height: double.infinity,
-          decoration: BoxDecoration(
-            color: selected ? activeBg : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                selected ? item.activeIcon : item.icon,
-                size: showLabel ? (compact ? 18 : 20) : (compact ? 20 : 22),
-                color: fg,
+              AnimatedScale(
+                scale: selected ? 1.0 : 0.92,
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutBack,
+                child: Icon(
+                  selected ? item.activeIcon : item.icon,
+                  size: showLabel ? (compact ? 18 : 20) : (compact ? 20 : 22),
+                  color: fg,
+                ),
               ),
               if (showLabel) ...[
                 const SizedBox(height: 2),
