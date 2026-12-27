@@ -904,7 +904,7 @@ class AppStrings {
 
   // Balance Summary Card
   String get dashBalanceThisMonth =>
-      _en ? 'This Month Balance' : 'Saldo Bulan Ini';
+      _en ? 'This Month Cashflow' : 'Arus Kas Bulan Ini';
   String get dashShowBalance => _en ? 'Show balance' : 'Tampilkan saldo';
   String get dashHideBalance => _en ? 'Hide balance' : 'Sembunyikan saldo';
   String get dashIncome => _en ? 'Income' : 'Pemasukan';
@@ -1142,7 +1142,7 @@ class AppStrings {
 
   // Dashboard balance deck
   String get dashboardBalanceThisMonth =>
-      _en ? 'Balance This Month' : 'Saldo Bulan Ini';
+      _en ? 'Cashflow This Month' : 'Arus Kas Bulan Ini';
 
   // Low balance encouragement messages
   String lowBalanceEncouragementMessage(int day) {
@@ -1815,9 +1815,21 @@ class AppStrings {
       ? 'Transfer could not be saved yet. Try again.'
       : 'Transfer belum berhasil disimpan. Coba lagi ya.';
   String get transferBadgeLabel => _en ? 'Transfer' : 'Transfer';
+  String get paylaterPaymentBadgeLabel =>
+      _en ? 'PayLater Payment' : 'Bayar PayLater';
+  String get txDetailSyncLabel => _en ? 'Sync' : 'Sinkron';
+  String get paylaterPaymentSyncNote =>
+      _en ? 'Via PayLater' : 'Via PayLater';
+  String get paylaterManageButton => _en ? 'Open PayLater' : 'Buka PayLater';
+  String get paylaterInstallmentEditNotice => _en
+      ? 'Changing amount, date, card, or tenure will recalculate the PayLater installment schedule.'
+      : 'Mengubah nominal, tanggal, kartu, atau tenor akan menghitung ulang jadwal cicilan di PayLater.';
+  String get paylaterPaymentEditBlocked => _en
+      ? 'PayLater bill payments cannot be edited from the regular transaction form. Open PayLater Detail to manage it.'
+      : 'Pembayaran tagihan PayLater tidak bisa diedit dari form transaksi biasa. Buka Detail PayLater untuk mengelolanya.';
   String get transferLinkedSyncNote => _en
-      ? 'Linked pair: editing amount/date or deleting syncs both wallets.'
-      : 'Pasangan terhubung: ubah nominal/tanggal atau hapus akan sinkron ke kedua dompet.';
+      ? 'Editing amount, date, or deleting syncs both wallets.'
+      : 'Ubah nominal, tanggal, atau hapus akan sinkron ke kedua dompet.';
   String transferOutgoingTitle(String toName) =>
       _en ? 'Transfer to $toName' : 'Transfer ke $toName';
   String transferIncomingTitle(String fromName) =>
