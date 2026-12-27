@@ -147,7 +147,7 @@ class ComputeBudgetSummaryUseCase {
 
     var totalSpent = 0;
     for (final tx in transactions) {
-      if (tx.type != TransactionKind.expense) continue;
+      if (tx.type != TransactionKind.expense || tx.isTransfer) continue;
       if (tx.splits.isNotEmpty) {
         for (final split in tx.splits) {
           if (_isCoveredByAny(tx, split.categoryId, windows)) {

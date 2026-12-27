@@ -195,7 +195,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
       }
     } else {
       final now = DateTime.now();
-      _rangeStart = DateTime(now.year, now.month, now.day);
+      _rangeStart = DateTime(now.year, now.month, 1);
     }
 
     _selectedIconKey = initialIconKey;
