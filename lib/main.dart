@@ -94,7 +94,8 @@ class _MihuuAppState extends ConsumerState<MihuuApp> {
   void _syncShakeListener(bool enabled) {
     if (enabled && _shakeSub == null) {
       _shakeSub = ref.read(shakeDetectorServiceProvider).onShake.listen((_) {
-        if (!ref.read(userProfileProvider).shakeToHideEnabled) return;
+        final profile = ref.read(userProfileProvider);
+        if (!profile.shakeToHideEnabled || profile.balanceHidden) return;
         HapticFeedback.mediumImpact();
         ref.read(userProfileProvider.notifier).toggleBalanceHidden();
       });
