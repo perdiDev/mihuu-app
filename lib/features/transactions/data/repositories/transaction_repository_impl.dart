@@ -321,7 +321,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
     } on StateError catch (e) {
       if (e.message == 'paylater_payment_locked') {
         throw const TransactionFailure(
-          'Pembayaran PayLater tidak bisa dihapus dari riwayat biasa. Kelola lewat detail PayLater ya.',
+          'Tautan pembayaran PayLater tidak ditemukan. Coba hapus lewat detail PayLater ya.',
         );
       }
       throw const TransactionFailure(

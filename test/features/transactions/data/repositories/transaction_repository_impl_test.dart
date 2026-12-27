@@ -272,4 +272,63 @@ void main() {
     expect(remainingTransfers, isEmpty);
     expect(remainingLateFee, isNull);
   });
+
+  test(
+      'deleteTransaction on paylaterInterest rolls back interest-only payment atomically',
+      () async {
+    final expenseCategories =
+        await repository.watchCategoriesByType(TransactionKind.expense).first;
+    final incomeCategories =
+        await repository.watchCategoriesByType(TransactionKind.income).first;
+    final cards = await db.select(db.cards).get();
+    final sourceCardId = cards.first.id;
+    final paylaterCardId = await db.into(db.cards).insert(
+          CardsCompanion.insert(
+            name: 'PayLater Interest Test',
+            kind: CardKind.paylater,
+            iconKey: 'credit_card',
+            colorHex: 0xFFEE4D2D,
+          ),
+        );
+
+    final paylaterDs = PaylaterLocalDataSource(db);
+    await paylaterDs.recordBillPayment(
+      paylaterCardId: paylaterCardId,
+      paylaterCardName: 'PayLater Interest Test',
+      sourceCardId: sourceCardId,
+      sourceCardName: cards.first.name,
+      billingYear: 2026,
+      billingMonth: 12,
+      amount: 25166,
+      principalPaid: 0,
+      interestPaid: 25166,
+      lateFee: 5000,
+      paidAt: DateTime(2026, 12, 20),
+      expenseCategoryId: expenseCategories.first.id,
+      incomeCategoryId: incomeCategories.first.id,
+      interestCategoryId: expenseCategories.first.id,
+      lateFeeCategoryId: expenseCategories.first.id,
+    );
+
+    final payment = (await db.select(db.paylaterPayments).get()).first;
+    expect(payment.transferGroupId, isNull);
+    final interestTxId = payment.interestTransactionId!;
+    final lateFeeTxId = payment.lateFeeTransactionId!;
+
+    await repository.deleteTransaction(interestTxId);
+
+    expect(await db.select(db.paylaterPayments).get(), isEmpty);
+    expect(
+      await (db.select(db.transactions)
+            ..where((t) => t.id.equals(interestTxId)))
+          .getSingleOrNull(),
+      isNull,
+    );
+    expect(
+      await (db.select(db.transactions)
+            ..where((t) => t.id.equals(lateFeeTxId)))
+          .getSingleOrNull(),
+      isNull,
+    );
+  });
 }

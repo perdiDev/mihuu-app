@@ -596,16 +596,92 @@ class TransactionLocalDataSource {
     });
   }
 
+  Future<List<PaylaterPayment>> _findLinkedPaylaterPayments({
+    required int transactionId,
+    String? transferGroupId,
+  }) {
+    final predicates = <Expression<bool>>[
+      _db.paylaterPayments.interestTransactionId.equals(transactionId),
+      _db.paylaterPayments.lateFeeTransactionId.equals(transactionId),
+    ];
+    if (transferGroupId != null && transferGroupId.isNotEmpty) {
+      predicates.add(_db.paylaterPayments.transferGroupId.equals(transferGroupId));
+    }
+    return (_db.select(_db.paylaterPayments)
+          ..where((p) => predicates.reduce((a, b) => a | b)))
+        .get();
+  }
+
+  Future<int> _deletePaylaterPaymentsAndLinkedTransactions(
+    List<PaylaterPayment> payments,
+  ) async {
+    if (payments.isEmpty) return 0;
+    final paymentIds = <int>{};
+    final groupIds = <String>{};
+    final txIds = <int>{};
+
+    for (final payment in payments) {
+      paymentIds.add(payment.id);
+      final groupId = payment.transferGroupId;
+      if (groupId != null && groupId.isNotEmpty) {
+        groupIds.add(groupId);
+      }
+      if (payment.interestTransactionId != null) {
+        txIds.add(payment.interestTransactionId!);
+      }
+      if (payment.lateFeeTransactionId != null) {
+        txIds.add(payment.lateFeeTransactionId!);
+      }
+    }
+
+    await (_db.delete(_db.paylaterPayments)
+          ..where((p) => p.id.isIn(paymentIds)))
+        .go();
+
+    var deletedCount = 0;
+    if (txIds.isNotEmpty) {
+      deletedCount += await (_db.delete(_db.transactions)
+            ..where((t) => t.id.isIn(txIds)))
+          .go();
+    }
+    if (groupIds.isNotEmpty) {
+      deletedCount += await (_db.delete(_db.transactions)
+            ..where(
+              (t) =>
+                  t.transferGroupId.isIn(groupIds) |
+                  t.parentTransferGroupId.isIn(groupIds),
+            ))
+          .go();
+    }
+    return deletedCount;
+  }
+
   Future<int> deleteTransaction(int id) {
     return _db.transaction(() async {
       final existing = await (_db.select(_db.transactions)
             ..where((t) => t.id.equals(id)))
           .getSingleOrNull();
       if (existing == null) return 0;
-      if (existing.nature.isSystemLocked) {
-        throw StateError('paylater_payment_locked');
-      }
       final groupId = existing.transferGroupId;
+      if (existing.nature.isSystemLocked) {
+        final linkedPayments = await _findLinkedPaylaterPayments(
+          transactionId: existing.id,
+          transferGroupId: groupId,
+        );
+        if (linkedPayments.isNotEmpty) {
+          return _deletePaylaterPaymentsAndLinkedTransactions(linkedPayments);
+        }
+        if (groupId == null || groupId.isEmpty) {
+          throw StateError('paylater_payment_locked');
+        }
+        final query = _db.delete(_db.transactions)
+          ..where(
+            (t) =>
+                t.transferGroupId.equals(groupId) |
+                t.parentTransferGroupId.equals(groupId),
+          );
+        return query.go();
+      }
       final now = DateTime.now().toUtc();
       final query = _db.update(_db.transactions)
         ..where(
@@ -643,23 +719,12 @@ class TransactionLocalDataSource {
           .getSingleOrNull();
       if (existing == null) return 0;
       final groupId = existing.transferGroupId;
-      if (groupId != null && groupId.isNotEmpty) {
-        final linkedPayments = await (_db.select(_db.paylaterPayments)
-              ..where((p) => p.transferGroupId.equals(groupId)))
-            .get();
-        for (final payment in linkedPayments) {
-          final lateFeeTxId = payment.lateFeeTransactionId;
-          if (lateFeeTxId != null) {
-            await (_db.delete(_db.transactions)
-                  ..where((t) => t.id.equals(lateFeeTxId)))
-                .go();
-          }
-        }
-        if (linkedPayments.isNotEmpty) {
-          await (_db.delete(_db.paylaterPayments)
-                ..where((p) => p.transferGroupId.equals(groupId)))
-              .go();
-        }
+      final linkedPayments = await _findLinkedPaylaterPayments(
+        transactionId: existing.id,
+        transferGroupId: groupId,
+      );
+      if (linkedPayments.isNotEmpty) {
+        return _deletePaylaterPaymentsAndLinkedTransactions(linkedPayments);
       }
       final query = _db.delete(_db.transactions)
         ..where(
@@ -685,29 +750,23 @@ class TransactionLocalDataSource {
           .get();
       if (expired.isEmpty) return 0;
 
+      final expiredIds = expired.map((t) => t.id).toSet();
       final groupIds = expired
           .map((t) => t.transferGroupId)
           .whereType<String>()
           .where((g) => g.isNotEmpty)
           .toSet();
-      for (final groupId in groupIds) {
-        final linkedPayments = await (_db.select(_db.paylaterPayments)
-              ..where((p) => p.transferGroupId.equals(groupId)))
-            .get();
-        for (final payment in linkedPayments) {
-          final lateFeeTxId = payment.lateFeeTransactionId;
-          if (lateFeeTxId != null) {
-            await (_db.delete(_db.transactions)
-                  ..where((t) => t.id.equals(lateFeeTxId)))
-                .go();
-          }
-        }
-        if (linkedPayments.isNotEmpty) {
-          await (_db.delete(_db.paylaterPayments)
-                ..where((p) => p.transferGroupId.equals(groupId)))
-              .go();
-        }
+      final paymentPredicates = <Expression<bool>>[
+        _db.paylaterPayments.interestTransactionId.isIn(expiredIds),
+        _db.paylaterPayments.lateFeeTransactionId.isIn(expiredIds),
+      ];
+      if (groupIds.isNotEmpty) {
+        paymentPredicates.add(_db.paylaterPayments.transferGroupId.isIn(groupIds));
       }
+      final linkedPayments = await (_db.select(_db.paylaterPayments)
+            ..where((p) => paymentPredicates.reduce((a, b) => a | b)))
+          .get();
+      await _deletePaylaterPaymentsAndLinkedTransactions(linkedPayments);
 
       if (groupIds.isNotEmpty) {
         await (_db.delete(_db.transactions)
