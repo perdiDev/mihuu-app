@@ -43,4 +43,22 @@ extension TransactionEntityX on TransactionEntity {
     if (rawTag == null || rawTag.isEmpty) return false;
     return rawTag.toLowerCase().split(RegExp(r'\s+')).contains('#transfer');
   }
+
+  bool get isPaylaterPayment {
+    final rawTag = tag;
+    if (rawTag == null || rawTag.isEmpty) return false;
+    return rawTag
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .contains('#paylater_payment');
+  }
+
+  bool get isPaylaterLateFee {
+    final rawTag = tag;
+    if (rawTag == null || rawTag.isEmpty) return false;
+    return rawTag
+        .toLowerCase()
+        .split(RegExp(r'\s+'))
+        .contains('#denda_paylater');
+  }
 }

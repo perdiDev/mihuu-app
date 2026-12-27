@@ -41,6 +41,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
     String? mood,
     bool isWorthIt = false,
     List<TransactionSplitEntity> splits = const [],
+    List<PaylaterEntryDraft>? paylaterEntries,
   }) async {
     try {
       return await _dataSource.insertTransaction(
@@ -58,6 +59,7 @@ class TransactionRepositoryImpl implements TransactionRepository {
         splits: splits
             .map((s) => (categoryId: s.categoryId, amount: s.amount, note: s.note))
             .toList(),
+        paylaterEntries: paylaterEntries,
       );
     } on Exception catch (_) {
       throw const TransactionFailure(
@@ -81,6 +83,8 @@ class TransactionRepositoryImpl implements TransactionRepository {
     String? mood,
     bool? isWorthIt,
     List<TransactionSplitEntity> splits = const [],
+    List<PaylaterEntryDraft>? paylaterEntries,
+    bool clearPaylaterEntries = false,
   }) async {
     try {
       final updatedCount = await _dataSource.updateTransaction(
@@ -99,12 +103,23 @@ class TransactionRepositoryImpl implements TransactionRepository {
         splits: splits
             .map((s) => (categoryId: s.categoryId, amount: s.amount, note: s.note))
             .toList(),
+        paylaterEntries: paylaterEntries,
+        clearPaylaterEntries: clearPaylaterEntries,
       );
       if (updatedCount == 0) {
         throw const TransactionFailure('Transaksi tidak ditemukan.');
       }
     } on TransactionFailure {
       rethrow;
+    } on StateError catch (e) {
+      if (e.message == 'paylater_payment_locked') {
+        throw const TransactionFailure(
+          'Pembayaran PayLater tidak bisa diedit dari form transaksi biasa. Kelola lewat detail PayLater ya.',
+        );
+      }
+      throw const TransactionFailure(
+        'Gagal memperbarui transaksi. Coba lagi sebentar ya.',
+      );
     } on Exception catch (_) {
       throw const TransactionFailure(
         'Gagal memperbarui transaksi. Coba lagi sebentar ya.',
@@ -213,6 +228,88 @@ class TransactionRepositoryImpl implements TransactionRepository {
   }
 
   @override
+  Future<WalletTransferRecord?> getWalletTransferByGroupId(
+    String transferGroupId,
+  ) async {
+    try {
+      final result =
+          await _dataSource.getWalletTransferByGroupId(transferGroupId);
+      if (result == null) return null;
+      return WalletTransferRecord(
+        transferGroupId: transferGroupId,
+        outgoingTxId: result.outgoing.id,
+        incomingTxId: result.incoming.id,
+        adminFeeTxId: result.adminFee?.id,
+        fromCardId: result.outgoing.cardId,
+        toCardId: result.incoming.cardId,
+        amount: result.outgoing.amount,
+        adminFee: result.adminFee?.amount ?? 0,
+        occurredAt: result.outgoing.occurredAt.toLocal(),
+        note: result.outgoing.note,
+      );
+    } on Exception catch (_) {
+      throw const TransactionFailure(
+        'Gagal memuat data transfer. Coba lagi sebentar ya.',
+      );
+    }
+  }
+
+  @override
+  Future<void> updateWalletTransfer({
+    required String transferGroupId,
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  }) async {
+    try {
+      await _dataSource.updateWalletTransfer(
+        transferGroupId: transferGroupId,
+        fromCardId: fromCardId,
+        toCardId: toCardId,
+        amount: amount,
+        expenseCategoryId: expenseCategoryId,
+        incomeCategoryId: incomeCategoryId,
+        occurredAt: occurredAt,
+        outgoingTitle: outgoingTitle,
+        incomingTitle: incomingTitle,
+        outgoingNote: outgoingNote,
+        incomingNote: incomingNote,
+        adminFee: adminFee,
+        adminFeeCategoryId: adminFeeCategoryId,
+        adminFeeTitle: adminFeeTitle,
+        adminFeeNote: adminFeeNote,
+      );
+    } on StateError catch (e) {
+      if (e.message == 'paylater_payment_locked') {
+        throw const TransactionFailure(
+          'Pembayaran PayLater tidak bisa diubah dari sini. Kelola lewat detail PayLater ya.',
+        );
+      }
+      if (e.message == 'transfer_not_found') {
+        throw const TransactionFailure('Data transfer tidak ditemukan.');
+      }
+      throw const TransactionFailure(
+        'Gagal memperbarui transfer. Coba lagi sebentar ya.',
+      );
+    } on Exception catch (_) {
+      throw const TransactionFailure(
+        'Gagal memperbarui transfer. Coba lagi sebentar ya.',
+      );
+    }
+  }
+
+  @override
   Future<void> deleteTransaction(int id) async {
     try {
       final deletedCount = await _dataSource.deleteTransaction(id);
@@ -221,6 +318,15 @@ class TransactionRepositoryImpl implements TransactionRepository {
       }
     } on TransactionFailure {
       rethrow;
+    } on StateError catch (e) {
+      if (e.message == 'paylater_payment_locked') {
+        throw const TransactionFailure(
+          'Pembayaran PayLater tidak bisa dihapus dari riwayat biasa. Kelola lewat detail PayLater ya.',
+        );
+      }
+      throw const TransactionFailure(
+        'Gagal menghapus transaksi. Coba lagi sebentar ya.',
+      );
     } on Exception catch (_) {
       throw const TransactionFailure(
         'Gagal menghapus transaksi. Coba lagi sebentar ya.',

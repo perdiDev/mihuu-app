@@ -2,6 +2,17 @@ import '../entities/category_entity.dart';
 import '../entities/transaction_entity.dart';
 import '../entities/transaction_split_entity.dart';
 
+typedef PaylaterEntryDraft = ({
+  int billingYear,
+  int billingMonth,
+  int amount,
+  int principalAmount,
+  int interestFeeAmount,
+  String entryType,
+  int? installmentIndex,
+  int? installmentTotal,
+});
+
 class TransactionFailure implements Exception {
   const TransactionFailure(this.message);
 
@@ -9,6 +20,32 @@ class TransactionFailure implements Exception {
 
   @override
   String toString() => message;
+}
+
+class WalletTransferRecord {
+  const WalletTransferRecord({
+    required this.transferGroupId,
+    required this.outgoingTxId,
+    required this.incomingTxId,
+    this.adminFeeTxId,
+    required this.fromCardId,
+    required this.toCardId,
+    required this.amount,
+    required this.adminFee,
+    required this.occurredAt,
+    this.note,
+  });
+
+  final String transferGroupId;
+  final int outgoingTxId;
+  final int incomingTxId;
+  final int? adminFeeTxId;
+  final int fromCardId;
+  final int toCardId;
+  final int amount;
+  final int adminFee;
+  final DateTime occurredAt;
+  final String? note;
 }
 
 abstract interface class TransactionRepository {
@@ -32,6 +69,7 @@ abstract interface class TransactionRepository {
     String? mood,
     bool isWorthIt = false,
     List<TransactionSplitEntity> splits = const [],
+    List<PaylaterEntryDraft>? paylaterEntries,
   });
 
   Future<void> updateTransaction({
@@ -48,6 +86,8 @@ abstract interface class TransactionRepository {
     String? mood,
     bool? isWorthIt,
     List<TransactionSplitEntity> splits = const [],
+    List<PaylaterEntryDraft>? paylaterEntries,
+    bool clearPaylaterEntries = false,
   });
 
   Future<void> setWorthIt(int id, {required bool isWorthIt});
@@ -57,6 +97,28 @@ abstract interface class TransactionRepository {
   Future<void> setPostPurchaseRating(int id, {required String rating});
 
   Future<String> saveWalletTransfer({
+    required int fromCardId,
+    required int toCardId,
+    required int amount,
+    required int expenseCategoryId,
+    required int incomeCategoryId,
+    required DateTime occurredAt,
+    required String outgoingTitle,
+    required String incomingTitle,
+    String? outgoingNote,
+    String? incomingNote,
+    int adminFee = 0,
+    int? adminFeeCategoryId,
+    String? adminFeeTitle,
+    String? adminFeeNote,
+  });
+
+  Future<WalletTransferRecord?> getWalletTransferByGroupId(
+    String transferGroupId,
+  );
+
+  Future<void> updateWalletTransfer({
+    required String transferGroupId,
     required int fromCardId,
     required int toCardId,
     required int amount,

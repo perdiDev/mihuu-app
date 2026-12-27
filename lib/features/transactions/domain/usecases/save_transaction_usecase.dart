@@ -20,6 +20,8 @@ class SaveTransactionUseCase {
     String? imagePath,
     String? mood,
     List<TransactionSplitEntity> splits = const [],
+    List<PaylaterEntryDraft>? paylaterEntries,
+    bool clearPaylaterEntries = false,
     bool isEn = false,
   }) async {
     final trimmedTitle = title.trim();
@@ -105,6 +107,8 @@ class SaveTransactionUseCase {
         imagePath: imagePathValue,
         mood: moodValue,
         splits: splits,
+        paylaterEntries: paylaterEntries,
+        clearPaylaterEntries: clearPaylaterEntries,
       );
       return id;
     }
@@ -121,6 +125,7 @@ class SaveTransactionUseCase {
       imagePath: imagePathValue,
       mood: moodValue,
       splits: splits,
+      paylaterEntries: paylaterEntries,
     );
   }
 }
