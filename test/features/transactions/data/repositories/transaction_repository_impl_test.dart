@@ -1,9 +1,11 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mihuu/core/database/app_database.dart';
+import 'package:mihuu/features/cards/data/datasources/paylater_local_datasource.dart';
 import 'package:mihuu/features/transactions/data/datasources/transaction_local_datasource.dart';
 import 'package:mihuu/features/transactions/data/repositories/transaction_repository_impl.dart';
 import 'package:mihuu/features/transactions/domain/entities/category_entity.dart';
+import 'package:mihuu/features/transactions/domain/repositories/transaction_repository.dart';
 
 void main() {
   late AppDatabase db;
@@ -93,5 +95,181 @@ void main() {
         .watchTransactionsByMonth(year: 2026, month: 12)
         .first;
     expect(afterDelete, isEmpty);
+  });
+
+  test('regular wallet transfer edit syncs both sides', () async {
+    final expenseCategories =
+        await repository.watchCategoriesByType(TransactionKind.expense).first;
+    final incomeCategories =
+        await repository.watchCategoriesByType(TransactionKind.income).first;
+    final cards = await db.select(db.cards).get();
+    final fromCardId = cards.first.id;
+    final toCardId = await db.into(db.cards).insert(
+          CardsCompanion.insert(
+            name: 'GoPay Test',
+            kind: CardKind.ewallet,
+            iconKey: 'wallet',
+            colorHex: 0xFF00AA5B,
+          ),
+        );
+
+    final groupId = await repository.saveWalletTransfer(
+      fromCardId: fromCardId,
+      toCardId: toCardId,
+      amount: 100000,
+      expenseCategoryId: expenseCategories.first.id,
+      incomeCategoryId: incomeCategories.first.id,
+      occurredAt: DateTime(2026, 12, 12, 10, 0),
+      outgoingTitle: 'Transfer ke GoPay Test',
+      incomingTitle: 'Transfer dari Dompet',
+    );
+
+    final txs = await (db.select(db.transactions)
+          ..where((t) => t.transferGroupId.equals(groupId)))
+        .get();
+    expect(txs.length, 2);
+
+    final outgoing = txs.firstWhere((t) => t.type == TransactionType.expense);
+    final newDate = DateTime.utc(2026, 12, 15, 9, 30);
+
+    await repository.updateTransaction(
+      id: outgoing.id,
+      title: outgoing.title,
+      amount: 150000,
+      type: TransactionKind.expense,
+      categoryId: outgoing.categoryId,
+      cardId: outgoing.cardId,
+      occurredAt: newDate,
+      tag: outgoing.tag,
+    );
+
+    final updated = await (db.select(db.transactions)
+          ..where((t) => t.transferGroupId.equals(groupId)))
+        .get();
+    expect(updated.every((t) => t.amount == 150000), isTrue);
+    expect(updated.every((t) => t.occurredAt.toUtc() == newDate), isTrue);
+  });
+
+  test('paylater payment transfer cannot be edited directly', () async {
+    final expenseCategories =
+        await repository.watchCategoriesByType(TransactionKind.expense).first;
+    final incomeCategories =
+        await repository.watchCategoriesByType(TransactionKind.income).first;
+    final cards = await db.select(db.cards).get();
+    final sourceCardId = cards.first.id;
+    final paylaterCardId = await db.into(db.cards).insert(
+          CardsCompanion.insert(
+            name: 'PayLater Test',
+            kind: CardKind.paylater,
+            iconKey: 'credit_card',
+            colorHex: 0xFFEE4D2D,
+          ),
+        );
+
+    final paylaterDs = PaylaterLocalDataSource(db);
+    await paylaterDs.recordBillPayment(
+      paylaterCardId: paylaterCardId,
+      paylaterCardName: 'PayLater Test',
+      sourceCardId: sourceCardId,
+      sourceCardName: cards.first.name,
+      billingYear: 2026,
+      billingMonth: 12,
+      amount: 200000,
+      principalPaid: 180000,
+      interestPaid: 20000,
+      lateFee: 10000,
+      paidAt: DateTime(2026, 12, 20),
+      expenseCategoryId: expenseCategories.first.id,
+      incomeCategoryId: incomeCategories.first.id,
+      lateFeeCategoryId: expenseCategories.first.id,
+    );
+
+    final payments = await db.select(db.paylaterPayments).get();
+    expect(payments.length, 1);
+    final groupId = payments.first.transferGroupId!;
+
+    final linkedTxs = await (db.select(db.transactions)
+          ..where((t) => t.transferGroupId.equals(groupId)))
+        .get();
+    expect(linkedTxs.length, 2);
+
+    final outgoing =
+        linkedTxs.firstWhere((t) => t.type == TransactionType.expense);
+
+    await expectLater(
+      repository.updateTransaction(
+        id: outgoing.id,
+        title: 'Edited',
+        amount: 250000,
+        type: TransactionKind.expense,
+        categoryId: outgoing.categoryId,
+        cardId: outgoing.cardId,
+        occurredAt: DateTime(2026, 12, 21),
+        tag: outgoing.tag,
+      ),
+      throwsA(isA<TransactionFailure>()),
+    );
+  });
+
+  test(
+      'permanentlyDeleteTransaction removes paylater payment, late fee, and transfer pair',
+      () async {
+    final expenseCategories =
+        await repository.watchCategoriesByType(TransactionKind.expense).first;
+    final incomeCategories =
+        await repository.watchCategoriesByType(TransactionKind.income).first;
+    final cards = await db.select(db.cards).get();
+    final sourceCardId = cards.first.id;
+    final paylaterCardId = await db.into(db.cards).insert(
+          CardsCompanion.insert(
+            name: 'PayLater Test',
+            kind: CardKind.paylater,
+            iconKey: 'credit_card',
+            colorHex: 0xFFEE4D2D,
+          ),
+        );
+
+    final paylaterDs = PaylaterLocalDataSource(db);
+    await paylaterDs.recordBillPayment(
+      paylaterCardId: paylaterCardId,
+      paylaterCardName: 'PayLater Test',
+      sourceCardId: sourceCardId,
+      sourceCardName: cards.first.name,
+      billingYear: 2026,
+      billingMonth: 12,
+      amount: 200000,
+      principalPaid: 200000,
+      interestPaid: 0,
+      lateFee: 15000,
+      paidAt: DateTime(2026, 12, 20),
+      expenseCategoryId: expenseCategories.first.id,
+      incomeCategoryId: incomeCategories.first.id,
+      lateFeeCategoryId: expenseCategories.first.id,
+    );
+
+    final payments = await db.select(db.paylaterPayments).get();
+    final payment = payments.first;
+    final groupId = payment.transferGroupId!;
+    final lateFeeTxId = payment.lateFeeTransactionId!;
+
+    final linkedTxs = await (db.select(db.transactions)
+          ..where((t) => t.transferGroupId.equals(groupId)))
+        .get();
+    final outgoing =
+        linkedTxs.firstWhere((t) => t.type == TransactionType.expense);
+
+    await repository.permanentlyDeleteTransaction(outgoing.id);
+
+    final remainingPayments = await db.select(db.paylaterPayments).get();
+    final remainingTransfers = await (db.select(db.transactions)
+          ..where((t) => t.transferGroupId.equals(groupId)))
+        .get();
+    final remainingLateFee = await (db.select(db.transactions)
+          ..where((t) => t.id.equals(lateFeeTxId)))
+        .getSingleOrNull();
+
+    expect(remainingPayments, isEmpty);
+    expect(remainingTransfers, isEmpty);
+    expect(remainingLateFee, isNull);
   });
 }
