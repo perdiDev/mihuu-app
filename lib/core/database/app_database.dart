@@ -13,6 +13,8 @@ import 'tables/budgets_table.dart';
 import 'tables/cards_table.dart';
 import 'tables/categories_table.dart';
 import 'tables/cooling_off_items_table.dart';
+import 'tables/debt_payments_table.dart';
+import 'tables/debts_table.dart';
 import 'tables/favorite_accounts_table.dart';
 import 'tables/price_book_entries_table.dart';
 import 'tables/recurring_transactions_table.dart';
@@ -32,6 +34,8 @@ export 'tables/budgets_table.dart';
 export 'tables/cards_table.dart';
 export 'tables/categories_table.dart';
 export 'tables/cooling_off_items_table.dart';
+export 'tables/debt_payments_table.dart';
+export 'tables/debts_table.dart';
 export 'tables/favorite_accounts_table.dart';
 export 'tables/price_book_entries_table.dart';
 export 'tables/recurring_transactions_table.dart';
@@ -67,6 +71,8 @@ part 'app_database.g.dart';
     TransactionSplits,
     ArisanGroups,
     FavoriteAccounts,
+    Debts,
+    DebtPayments,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -76,7 +82,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 20;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -167,6 +173,30 @@ class AppDatabase extends _$AppDatabase {
           );
           await _createIndexIfMissing(m, idxTransactionsTransferGroupId);
         }
+      }
+      if (from < 17) {
+        await _createTableIfMissing(m, debts);
+        await _createTableIfMissing(m, debtPayments);
+      }
+      if (from < 18) {
+        await _addColumnIfMissing(m, debts, debts.tenureMonths);
+        await _addColumnIfMissing(m, debts, debts.upfrontFee);
+        await _addColumnIfMissing(m, debts, debts.installmentFee);
+        await _addColumnIfMissing(m, debts, debts.lateFee);
+        await _addColumnIfMissing(m, debts, debts.referenceId);
+        await _addColumnIfMissing(m, debtPayments, debtPayments.lateFee);
+      }
+      if (from < 19) {
+        await _addColumnIfMissing(m, debts, debts.startDate);
+        await _addColumnIfMissing(m, debts, debts.interestMode);
+        await _addColumnIfMissing(m, debts, debts.paymentFrequency);
+        await _addColumnIfMissing(m, debts, debts.reminderEnabled);
+        await _addColumnIfMissing(m, debts, debts.reminderDaysBefore);
+        await _addColumnIfMissing(m, debts, debts.cardId);
+      }
+      if (from < 20) {
+        await _addColumnIfMissing(m, debts, debts.upfrontFeeMode);
+        await _addColumnIfMissing(m, debtPayments, debtPayments.installmentIndex);
       }
     },
     beforeOpen: (details) async {
