@@ -205,6 +205,7 @@ class _CashflowBarChartCardState extends ConsumerState<CashflowBarChartCard> {
               height: 152,
               width: double.infinity,
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   if (!widget.hideAmount && maxValue > 0)
                     Padding(
@@ -268,6 +269,10 @@ class _CashflowBarChartCardState extends ConsumerState<CashflowBarChartCard> {
                             chartWidth,
                           ),
                           child: CustomPaint(
+                            size: Size(
+                              constraints.maxWidth,
+                              constraints.maxHeight,
+                            ),
                             painter: _CashflowGroupedBarPainter(
                               points: series,
                               maxValue: maxValue,

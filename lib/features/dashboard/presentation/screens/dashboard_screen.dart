@@ -273,15 +273,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       }
     });
 
+    ref.listen<bool>(demoModeProvider, (previous, next) {
+      if (previous != next) {
+        ref.read(selectedDashboardCardProvider.notifier).select(null);
+      }
+    });
+
     final now = DateTime.now();
-    final demoMode = ref.watch(demoModeProvider);
-    final realSummaryAsync = ref.watch(currentMonthDashboardSummaryProvider);
+    final summaryAsync = ref.watch(currentMonthDashboardSummaryProvider);
     final monthlyTxAsync = ref.watch(
       monthlyTransactionsProvider(year: now.year, month: now.month),
     );
-    final cardSummaries = demoMode
-        ? const []
-        : (ref.watch(cardBalanceSummariesProvider).value ?? const []);
+    final cardSummaries =
+        ref.watch(cardBalanceSummariesProvider).value ?? const [];
     final selectedCardId = ref.watch(selectedDashboardCardProvider);
     final computeSummary = ref.watch(computeDashboardSummaryUseCaseProvider);
     final profile = ref.watch(userProfileProvider);
@@ -290,9 +294,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
     final quickDraftsCount = ref.watch(
       quickInboxProvider.select((list) => list.length),
     );
-    final summaryAsync = demoMode
-        ? AsyncValue.data(DemoSampleData.buildSummary(now))
-        : realSummaryAsync;
     final monthLabel = '${s.monthName(now.month)} ${now.year}';
     final theme = Theme.of(context);
     final isZen = profile.zenModeEnabled;
@@ -352,9 +353,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
             },
           ),
           data: (summary) {
-            final allMonthlyTransactions = demoMode
-                ? summary.recentTransactions
-                : (monthlyTxAsync.value ?? const <TransactionEntity>[]);
+            final allMonthlyTransactions =
+                monthlyTxAsync.value ?? const <TransactionEntity>[];
 
             final deckItems = <BalanceDeckItem>[
               BalanceDeckItem(
@@ -523,6 +523,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                   ),
                 DashboardModules.cardPinnedActions => PinnedQuickActionsBar(
                     actionIds: profile.pinnedQuickActions,
+                    showLabel: profile.pinnedActionsShowLabel,
+                    columns: profile.pinnedActionsColumns,
                     isEn: isEn,
                     onCustomize: () => context.push('/pengaturan/beranda'),
                   ),
@@ -613,7 +615,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           DashboardNoticeStrip(
                             now: now,
                             isZen: isZen,
-                            demoMode: demoMode,
                           ),
                           for (final moduleId in orderedIds)
                             if (moduleId != DashboardModules.cardBalance)
@@ -622,7 +623,6 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
                           DashboardNoticeStrip(
                             now: now,
                             isZen: isZen,
-                            demoMode: demoMode,
                           ),
                           for (final moduleId in orderedIds)
                             ?moduleFor(moduleId),

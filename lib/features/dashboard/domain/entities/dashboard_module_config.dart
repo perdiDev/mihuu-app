@@ -73,8 +73,8 @@ abstract final class DashboardModules {
       id: cardPinnedActions,
       label: 'Pintasan Sematan',
       labelEn: 'Pinned Shortcuts',
-      description: 'Baris 4–6 fitur favorit pilihanmu',
-      descriptionEn: 'Row of 4–6 favorite features',
+      description: 'Kumpulan fitur favorit pilihanmu di Beranda',
+      descriptionEn: 'Favorite features on Home',
       isZenEssential: false,
     ),
     DashboardCardMeta(
@@ -149,12 +149,12 @@ abstract final class DashboardModules {
     cardQuickInbox,
     cardTemplates,
     cardRecentTx,
-    cardLowBalance,
     cardPostPurchase,
-    cardRunway,
     cardStreakBar,
     cardDailyQuest,
     cardCardsStrip,
+    cardLowBalance,
+    cardRunway,
   ];
 
   static const List<QuickActionMeta> allQuickActions = [

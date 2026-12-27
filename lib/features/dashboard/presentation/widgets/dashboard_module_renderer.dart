@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../gamification/presentation/providers/gamification_providers.dart';
@@ -172,35 +173,153 @@ class StreakStatusBar extends ConsumerWidget {
   }
 }
 
+IconData quickActionIconFor(String id) => switch (id) {
+      'top_merchant' => LucideIcons.store,
+      'tips' => LucideIcons.lightbulb,
+      'weekly_report' => LucideIcons.award,
+      'promo' => LucideIcons.calculator,
+      'cash_counter' => LucideIcons.banknote,
+      'date_jar' => LucideIcons.heart,
+      'shopping' => LucideIcons.shoppingCart,
+      'vault' => LucideIcons.vault,
+      'capsule' => LucideIcons.lock,
+      'quick_inbox' => LucideIcons.inbox,
+      'arisan' => LucideIcons.users,
+      'savings' => LucideIcons.coins,
+      'reconcile' => LucideIcons.scale,
+      'price_book' => LucideIcons.tag,
+      _ => LucideIcons.zap,
+    };
+
 class PinnedQuickActionsBar extends StatelessWidget {
   const PinnedQuickActionsBar({
     super.key,
     required this.actionIds,
     required this.isEn,
     required this.onCustomize,
+    this.showLabel = true,
+    this.columns = 1,
   });
 
   final List<String> actionIds;
   final bool isEn;
   final VoidCallback onCustomize;
+  final bool showLabel;
+  final int columns;
 
-  IconData _iconFor(String id) => switch (id) {
-        'top_merchant' => LucideIcons.store,
-        'tips' => LucideIcons.lightbulb,
-        'weekly_report' => LucideIcons.award,
-        'promo' => LucideIcons.calculator,
-        'cash_counter' => LucideIcons.banknote,
-        'date_jar' => LucideIcons.heart,
-        'shopping' => LucideIcons.shoppingCart,
-        'vault' => LucideIcons.vault,
-        'capsule' => LucideIcons.lock,
-        'quick_inbox' => LucideIcons.inbox,
-        'arisan' => LucideIcons.users,
-        'savings' => LucideIcons.coins,
-        'reconcile' => LucideIcons.scale,
-        'price_book' => LucideIcons.tag,
-        _ => LucideIcons.zap,
-      };
+  Widget _buildActionItem(
+    BuildContext context,
+    QuickActionMeta action, {
+    bool iconTile = false,
+  }) {
+    final label = action.localizedLabel(isEn: isEn);
+    if (!showLabel) {
+      if (iconTile) {
+        return Tooltip(
+          message: label,
+          child: MihuuPressable(
+            onTap: () => context.push(action.route),
+            pressedScale: 0.94,
+            child: Container(
+              width: 56,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: MihuuDesignSystem.of(context)
+                    .cardBackground
+                    .withValues(alpha: 0.88),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: MihuuDesignSystem.of(context)
+                      .cardBorder
+                      .withValues(alpha: 0.6),
+                  width: 1,
+                ),
+              ),
+              child: Icon(
+                quickActionIconFor(action.id),
+                size: 20,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ),
+        );
+      }
+      return MihuuIconButton(
+        icon: quickActionIconFor(action.id),
+        tooltip: label,
+        size: 42,
+        iconSize: 19,
+        onPressed: () => context.push(action.route),
+      );
+    }
+    return MihuuButton(
+      label: label,
+      icon: quickActionIconFor(action.id),
+      variant: MihuuButtonVariant.secondary,
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 13),
+      onPressed: () => context.push(action.route),
+    );
+  }
+
+  Widget _buildCustomizeButton(
+    BuildContext context, {
+    bool iconTile = false,
+  }) {
+    final theme = Theme.of(context);
+    final tooltip = isEn ? 'Customize shortcuts' : 'Atur pintasan';
+    final bg = theme.colorScheme.primary.withValues(alpha: 0.1);
+    final fg = theme.colorScheme.primary;
+    if (iconTile) {
+      return Tooltip(
+        message: tooltip,
+        child: MihuuPressable(
+          onTap: onCustomize,
+          pressedScale: 0.94,
+          child: Container(
+            width: 56,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: theme.colorScheme.primary.withValues(alpha: 0.24),
+                width: 1,
+              ),
+            ),
+            child: Icon(
+              LucideIcons.slidersHorizontal,
+              size: 18,
+              color: fg,
+            ),
+          ),
+        ),
+      );
+    }
+    return MihuuIconButton(
+      icon: LucideIcons.slidersHorizontal,
+      tooltip: tooltip,
+      size: showLabel ? 40 : 42,
+      iconSize: 16,
+      backgroundColor: bg,
+      color: fg,
+      onPressed: onCustomize,
+    );
+  }
+
+  Widget _buildRow(List<Widget> items, {bool expanded = false}) {
+    return Row(
+      mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
+      children: [
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          if (expanded) Expanded(child: items[i]) else items[i],
+        ],
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -210,39 +329,139 @@ class PinnedQuickActionsBar extends StatelessWidget {
         .toList(growable: false);
     if (actions.isEmpty) return const SizedBox.shrink();
 
+    if (columns >= 2 && actions.length > 1) {
+      final useIconTile = !showLabel;
+      final customizeButton = _buildCustomizeButton(
+        context,
+        iconTile: useIconTile,
+      );
+      final firstRow = <Widget>[];
+      final secondRow = <Widget>[];
+      for (var i = 0; i < actions.length; i++) {
+        final item = _buildActionItem(
+          context,
+          actions[i],
+          iconTile: useIconTile,
+        );
+        if (i.isEven) {
+          firstRow.add(item);
+        } else {
+          secondRow.add(item);
+        }
+      }
+      if (firstRow.length <= secondRow.length) {
+        firstRow.add(customizeButton);
+      } else {
+        secondRow.add(customizeButton);
+      }
+
+      return Padding(
+        padding: const EdgeInsets.only(bottom: DashboardLayoutTokens.sectionGap),
+        child: _HorizontalScrollFade(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: DashboardLayoutTokens.horizontalPadding,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _buildRow(firstRow),
+                const SizedBox(height: 8),
+                _buildRow(secondRow),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final customizeButton = _buildCustomizeButton(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: DashboardLayoutTokens.sectionGap),
       child: SizedBox(
-        height: 42,
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(
-            horizontal: DashboardLayoutTokens.horizontalPadding,
+        height: showLabel ? 42 : 44,
+        child: _HorizontalScrollFade(
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(
+              horizontal: DashboardLayoutTokens.horizontalPadding,
+            ),
+            itemCount: actions.length + 1,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, index) {
+              if (index == actions.length) {
+                return customizeButton;
+              }
+              return _buildActionItem(context, actions[index]);
+            },
           ),
-          itemCount: actions.length + 1,
-          separatorBuilder: (_, _) => const SizedBox(width: 8),
-          itemBuilder: (context, index) {
-            if (index == actions.length) {
-              return MihuuIconButton(
-                icon: LucideIcons.slidersHorizontal,
-                tooltip: isEn ? 'Customize shortcuts' : 'Atur pintasan',
-                size: 40,
-                iconSize: 16,
-                onPressed: onCustomize,
-              );
-            }
-            final action = actions[index];
-            return MihuuButton(
-              label: action.localizedLabel(isEn: isEn),
-              icon: _iconFor(action.id),
-              variant: MihuuButtonVariant.secondary,
-              height: 40,
-              padding: const EdgeInsets.symmetric(horizontal: 13),
-              onPressed: () => context.push(action.route),
-            );
-          },
         ),
       ),
+    );
+  }
+}
+
+class _HorizontalScrollFade extends StatefulWidget {
+  const _HorizontalScrollFade({required this.child});
+
+  final Widget child;
+
+  @override
+  State<_HorizontalScrollFade> createState() => _HorizontalScrollFadeState();
+}
+
+class _HorizontalScrollFadeState extends State<_HorizontalScrollFade> {
+  bool _showLeftFade = false;
+  bool _showRightFade = false;
+
+  void _updateFromMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.horizontal) return;
+    final showLeft = metrics.pixels > 2;
+    final showRight = metrics.pixels < (metrics.maxScrollExtent - 2);
+    if (showLeft != _showLeftFade || showRight != _showRightFade) {
+      setState(() {
+        _showLeftFade = showLeft;
+        _showRightFade = showRight;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final child = NotificationListener<ScrollNotification>(
+      onNotification: (notification) {
+        _updateFromMetrics(notification.metrics);
+        return false;
+      },
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: (notification) {
+          _updateFromMetrics(notification.metrics);
+          return false;
+        },
+        child: widget.child,
+      ),
+    );
+
+    if (!_showLeftFade && !_showRightFade) {
+      return child;
+    }
+
+    return ShaderMask(
+      blendMode: BlendMode.dstIn,
+      shaderCallback: (bounds) => LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [
+          _showLeftFade ? Colors.transparent : Colors.black,
+          Colors.black,
+          Colors.black,
+          _showRightFade ? Colors.transparent : Colors.black,
+        ],
+        stops: const [0.0, 0.14, 0.86, 1.0],
+      ).createShader(bounds),
+      child: child,
     );
   }
 }

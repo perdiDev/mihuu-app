@@ -7,7 +7,6 @@ import '../../../../core/l10n/app_language.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/widgets/gentle_coach_mark.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
-import '../../../settings/presentation/providers/demo_mode_provider.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../settings/presentation/widgets/whats_new_card.dart';
 import '../../../special_dates/presentation/widgets/special_date_banner.dart';
@@ -24,12 +23,10 @@ class DashboardNoticeStrip extends ConsumerWidget {
     super.key,
     required this.now,
     required this.isZen,
-    required this.demoMode,
   });
 
   final DateTime now;
   final bool isZen;
-  final bool demoMode;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -46,7 +43,6 @@ class DashboardNoticeStrip extends ConsumerWidget {
             ?.value
             .length ??
         0;
-    final theme = Theme.of(context);
 
     Widget? priorityBanner;
     if (!isZen) {
@@ -90,57 +86,6 @@ class DashboardNoticeStrip extends ConsumerWidget {
               'Tip: Goyang HP untuk sensor saldo, tarik ke bawah atau ketuk ikon cari untuk Command Palette, dan elus kucing Mihuu!',
         ),
         const WhatsNewCard(),
-        if (demoMode)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              DashboardLayoutTokens.horizontalPadding,
-              0,
-              DashboardLayoutTokens.horizontalPadding,
-              DashboardLayoutTokens.tightGap,
-            ),
-            child: MihuuPressable(
-              onTap: () {
-                ref.read(demoModeProvider.notifier).setEnabled(false);
-                showMihuuToast(
-                  context,
-                  isEn
-                      ? 'Returned to your real records.'
-                      : 'Kembali ke data catatan aslimu.',
-                );
-              },
-              child: MihuuSurfaceCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      LucideIcons.flaskConical,
-                      size: 16,
-                      color: theme.colorScheme.primary,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        isEn
-                            ? 'Demo Mode active — showing sample data. Tap to exit.'
-                            : 'Mode Pamer aktif — menampilkan data contoh. Ketuk untuk kembali.',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                    Icon(
-                      LucideIcons.x,
-                      size: 15,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         if (!isZen) const SpecialDateBanner(),
         ?priorityBanner,
       ],

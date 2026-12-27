@@ -9,6 +9,7 @@ import '../../../../core/theme/widgets/mihuu_surface_card.dart';
 import '../../../../core/theme/widgets/mihuu_themed_scaffold.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../dashboard/domain/entities/dashboard_module_config.dart';
+import '../../../dashboard/presentation/widgets/dashboard_module_renderer.dart';
 import '../providers/user_profile_provider.dart';
 
 class DashboardCustomizerScreen extends ConsumerWidget {
@@ -21,6 +22,8 @@ class DashboardCustomizerScreen extends ConsumerWidget {
     final order = profile.dashboardCardOrder;
     final hidden = profile.hiddenDashboardCards;
     final pinned = profile.pinnedQuickActions;
+    final showLabel = profile.pinnedActionsShowLabel;
+    final columns = profile.pinnedActionsColumns;
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
 
@@ -43,54 +46,368 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        isEn
-                            ? 'Pinned Shortcuts (Max. 6)'
-                            : 'Pintasan Sematan (Maks. 6)',
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
+                      Row(
+                        children: [
+                          Text(
+                            isEn ? 'Pinned Shortcuts' : 'Pintasan Sematan',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const Spacer(),
+                          MihuuPressable(
+                            onTap: () async {
+                              await ref
+                                  .read(userProfileProvider.notifier)
+                                  .resetPinnedQuickActions();
+                              if (context.mounted) {
+                                showMihuuToast(
+                                  context,
+                                  isEn
+                                      ? 'Pinned shortcuts reset to default.'
+                                      : 'Pintasan sematan dikembalikan ke bawaan.',
+                                );
+                              }
+                            },
+                            child: Text(
+                              'Reset',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: theme.colorScheme.primary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
                         isEn
-                            ? 'Pick favorite features to display in the Home quick row.'
-                            : 'Pilih fitur favorit untuk ditampilkan di baris cepat Beranda.',
+                            ? 'Pick favorite features to show on Home with no limit.'
+                            : 'Pilih fitur favorit untuk ditampilkan di Beranda tanpa batas jumlah.',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
                       const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final action in DashboardModules.allQuickActions)
-                            MihuuChip(
+                      Builder(
+                        builder: (context) {
+                          final activeActions = pinned
+                              .map(DashboardModules.findAction)
+                              .whereType<QuickActionMeta>()
+                              .toList(growable: false);
+                          final inactiveActions = DashboardModules
+                              .allQuickActions
+                              .where((a) => !pinned.contains(a.id))
+                              .toList(growable: false);
+
+                          Widget buildChip(QuickActionMeta action, bool isActive) {
+                            return MihuuChip(
+                              key: ValueKey('shortcut_${action.id}_$isActive'),
                               label: action.localizedLabel(isEn: isEn),
-                              selected: pinned.contains(action.id),
+                              icon: quickActionIconFor(action.id),
+                              selected: isActive,
                               onTap: () {
                                 HapticFeedback.selectionClick();
                                 final next = List<String>.from(pinned);
-                                if (next.contains(action.id)) {
+                                if (isActive) {
                                   next.remove(action.id);
                                 } else {
-                                  if (next.length >= 6) {
-                                    showMihuuToast(
-                                      context,
-                                      isEn
-                                          ? 'Maximum 6 pinned shortcuts.'
-                                          : 'Maksimal 6 pintasan sematan ya.',
-                                    );
-                                    return;
-                                  }
                                   next.add(action.id);
                                 }
                                 ref
                                     .read(userProfileProvider.notifier)
                                     .setPinnedQuickActions(next);
                               },
-                            ),
+                            );
+                          }
+
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                isEn ? 'Active' : 'Aktif',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                isEn
+                                    ? 'Hold & drag the grip icon to reorder.'
+                                    : 'Tahan & geser ikon garis untuk mengubah urutan.',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topLeft,
+                                child: activeActions.isEmpty
+                                    ? Padding(
+                                        key: const ValueKey('active_empty'),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 6,
+                                        ),
+                                        child: Text(
+                                          isEn
+                                              ? 'No active shortcuts yet'
+                                              : 'Belum ada pintasan aktif',
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                            color: theme
+                                                .colorScheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      )
+                                    : ReorderableListView.builder(
+                                        shrinkWrap: true,
+                                        physics:
+                                            const NeverScrollableScrollPhysics(),
+                                        buildDefaultDragHandles: false,
+                                        proxyDecorator:
+                                            (child, index, animation) {
+                                          return Material(
+                                            type: MaterialType.transparency,
+                                            child: child,
+                                          );
+                                        },
+                                        itemCount: activeActions.length,
+                                        onReorderItem: (oldIndex, newIndex) {
+                                          final next = activeActions
+                                              .map((a) => a.id)
+                                              .toList();
+                                          final item = next.removeAt(oldIndex);
+                                          next.insert(newIndex, item);
+                                          HapticFeedback.selectionClick();
+                                          ref
+                                              .read(userProfileProvider.notifier)
+                                              .setPinnedQuickActions(next);
+                                        },
+                                        itemBuilder: (context, index) {
+                                          final action = activeActions[index];
+                                          return Container(
+                                            key: ValueKey(
+                                              'active_row_${action.id}',
+                                            ),
+                                            margin: const EdgeInsets.only(
+                                              bottom: 6,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 6,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: theme.colorScheme
+                                                  .surfaceContainerHighest
+                                                  .withValues(alpha: 0.45),
+                                              borderRadius:
+                                                  BorderRadius.circular(12),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                ReorderableDragStartListener(
+                                                  index: index,
+                                                  child: Padding(
+                                                    padding:
+                                                        const EdgeInsets.all(6),
+                                                    child: Icon(
+                                                      LucideIcons.gripVertical,
+                                                      size: 16,
+                                                      color: theme.colorScheme
+                                                          .onSurfaceVariant,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 4),
+                                                Icon(
+                                                  quickActionIconFor(action.id),
+                                                  size: 16,
+                                                  color:
+                                                      theme.colorScheme.primary,
+                                                ),
+                                                const SizedBox(width: 8),
+                                                Expanded(
+                                                  child: Text(
+                                                    action.localizedLabel(
+                                                      isEn: isEn,
+                                                    ),
+                                                    style: theme
+                                                        .textTheme.bodyMedium
+                                                        ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                ),
+                                                MihuuIconButton(
+                                                  icon: LucideIcons.x,
+                                                  tooltip: isEn
+                                                      ? 'Remove shortcut'
+                                                      : 'Hapus pintasan',
+                                                  size: 32,
+                                                  iconSize: 15,
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant,
+                                                  onPressed: () {
+                                                    HapticFeedback
+                                                        .selectionClick();
+                                                    final next =
+                                                        List<String>.from(
+                                                      pinned,
+                                                    )..remove(action.id);
+                                                    ref
+                                                        .read(
+                                                          userProfileProvider
+                                                              .notifier,
+                                                        )
+                                                        .setPinnedQuickActions(
+                                                          next,
+                                                        );
+                                                  },
+                                                ),
+                                              ],
+                                            ),
+                                          );
+                                        },
+                                      ),
+                              ),
+                              const SizedBox(height: 12),
+                              Divider(
+                                height: 1,
+                                color: ds.cardBorder.withValues(alpha: 0.45),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                isEn ? 'Inactive' : 'Tidak aktif',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              AnimatedSize(
+                                duration: const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topLeft,
+                                child: AnimatedSwitcher(
+                                  duration: const Duration(milliseconds: 200),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, anim) =>
+                                      FadeTransition(
+                                    opacity: anim,
+                                    child: child,
+                                  ),
+                                  child: inactiveActions.isEmpty
+                                      ? Padding(
+                                          key: const ValueKey('inactive_empty'),
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: 6,
+                                          ),
+                                          child: Text(
+                                            isEn
+                                                ? 'All shortcuts are active'
+                                                : 'Semua pintasan sudah aktif',
+                                            style: theme.textTheme.bodySmall
+                                                ?.copyWith(
+                                              color: theme
+                                                  .colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        )
+                                      : Wrap(
+                                          key: ValueKey(
+                                            'inactive_${inactiveActions.map((a) => a.id).join(',')}',
+                                          ),
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            for (final action
+                                                in inactiveActions)
+                                              buildChip(action, false),
+                                          ],
+                                        ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      Text(
+                        isEn ? 'Content style' : 'Tampilan isi',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          MihuuChip(
+                            label: isEn ? 'Icon and label' : 'Ikon dan label',
+                            icon: LucideIcons.layoutList,
+                            selected: showLabel,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(userProfileProvider.notifier)
+                                  .setPinnedActionsShowLabel(true);
+                            },
+                          ),
+                          MihuuChip(
+                            label: isEn ? 'Icon only' : 'Ikon saja',
+                            icon: LucideIcons.layoutGrid,
+                            selected: !showLabel,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(userProfileProvider.notifier)
+                                  .setPinnedActionsShowLabel(false);
+                            },
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        isEn ? 'Column layout' : 'Susunan kolom',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          MihuuChip(
+                            label: isEn ? '1 column' : '1 kolom',
+                            icon: LucideIcons.rectangleHorizontal,
+                            selected: columns == 1,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(userProfileProvider.notifier)
+                                  .setPinnedActionsColumns(1);
+                            },
+                          ),
+                          MihuuChip(
+                            label: isEn ? '2 columns' : '2 kolom',
+                            icon: LucideIcons.columns2,
+                            selected: columns == 2,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              ref
+                                  .read(userProfileProvider.notifier)
+                                  .setPinnedActionsColumns(2);
+                            },
+                          ),
                         ],
                       ),
                     ],
@@ -150,6 +467,12 @@ class DashboardCustomizerScreen extends ConsumerWidget {
                   shrinkWrap: true,
                   physics: const NeverScrollableScrollPhysics(),
                   buildDefaultDragHandles: false,
+                  proxyDecorator: (child, index, animation) {
+                    return Material(
+                      type: MaterialType.transparency,
+                      child: child,
+                    );
+                  },
                   itemCount: order.length,
                   onReorderItem: (oldIndex, newIndex) {
                     final next = List<String>.from(order);
