@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -180,8 +181,83 @@ class AppLockNotifier extends Notifier<AppLockState> {
   Future<void> recordFailedPinAttempt() =>
       _recordEvent(PrivacyAuditEvent.failedPin);
 
-  static String hashPin(String pin) {
+  static const String _pbkdf2Prefix = 'pbkdf2_sha256';
+  static const int _pbkdf2Iterations = 10000;
+  static const int _saltLengthBytes = 16;
+
+  static String _bytesToHex(List<int> bytes) {
+    final buffer = StringBuffer();
+    for (final b in bytes) {
+      buffer.write(b.toRadixString(16).padLeft(2, '0'));
+    }
+    return buffer.toString();
+  }
+
+  static List<int> _hexToBytes(String hex) {
+    final result = <int>[];
+    for (var i = 0; i + 1 < hex.length; i += 2) {
+      result.add(int.parse(hex.substring(i, i + 2), radix: 16));
+    }
+    return result;
+  }
+
+  static List<int> _pbkdf2Sha256Block(
+    List<int> password,
+    List<int> salt,
+    int iterations,
+  ) {
+    final hmac = Hmac(sha256, password);
+    final saltWithIndex = <int>[...salt, 0, 0, 0, 1];
+    var u = hmac.convert(saltWithIndex).bytes;
+    final out = List<int>.from(u);
+    for (var i = 1; i < iterations; i++) {
+      u = hmac.convert(u).bytes;
+      for (var j = 0; j < out.length; j++) {
+        out[j] ^= u[j];
+      }
+    }
+    return out;
+  }
+
+  static bool _constantTimeEquals(String a, String b) {
+    if (a.length != b.length) return false;
+    var diff = 0;
+    for (var i = 0; i < a.length; i++) {
+      diff |= a.codeUnitAt(i) ^ b.codeUnitAt(i);
+    }
+    return diff == 0;
+  }
+
+  static String _legacyHashPin(String pin) {
     return sha256.convert(utf8.encode('mihuu_pin_salt_$pin')).toString();
+  }
+
+  static String hashPin(
+    String pin, {
+    String? saltHex,
+    int iterations = _pbkdf2Iterations,
+  }) {
+    final List<int> salt;
+    if (saltHex != null) {
+      salt = _hexToBytes(saltHex);
+    } else {
+      final rng = Random.secure();
+      salt = List<int>.generate(_saltLengthBytes, (_) => rng.nextInt(256));
+    }
+    final derived = _pbkdf2Sha256Block(utf8.encode(pin), salt, iterations);
+    return '$_pbkdf2Prefix\$$iterations\$${_bytesToHex(salt)}\$${_bytesToHex(derived)}';
+  }
+
+  static bool verifyPinHash(String pin, String storedHash) {
+    if (storedHash.startsWith('$_pbkdf2Prefix\$')) {
+      final parts = storedHash.split('\$');
+      if (parts.length != 4) return false;
+      final iterations = int.tryParse(parts[1]);
+      if (iterations == null || iterations <= 0) return false;
+      final candidate = hashPin(pin, saltHex: parts[2], iterations: iterations);
+      return _constantTimeEquals(candidate, storedHash);
+    }
+    return _constantTimeEquals(_legacyHashPin(pin), storedHash);
   }
 
   Future<void> setPin(String pin) async {
@@ -225,8 +301,13 @@ class AppLockNotifier extends Notifier<AppLockState> {
       state = state.copyWith(isLocked: false);
       return true;
     }
-    if (hashPin(pin) == state.pinHash) {
+    final currentHash = state.pinHash;
+    if (currentHash != null && verifyPinHash(pin, currentHash)) {
       state = state.copyWith(isLocked: false);
+      if (!currentHash.startsWith('$_pbkdf2Prefix\$')) {
+        // Transparently upgrade legacy static-salt SHA-256 hash to PBKDF2.
+        setPin(pin);
+      }
       _recordEvent(PrivacyAuditEvent.unlockedPin);
       return true;
     }
