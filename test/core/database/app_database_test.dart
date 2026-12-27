@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mihuu/core/database/app_database.dart';
 import 'package:mihuu/core/theme/currency_formatter.dart';
 import 'package:mihuu/features/transactions/data/datasources/transaction_local_datasource.dart';
+import 'package:mihuu/features/transactions/domain/entities/transaction_nature.dart';
 
 void main() {
   late AppDatabase db;
@@ -360,7 +361,7 @@ void main() {
   test(
     'inserts atomic wallet transfer with admin fee and syncs delete/restore/update',
     () async {
-      expect(db.schemaVersion, 23);
+      expect(db.schemaVersion, 24);
       final dataSource = TransactionLocalDataSource(db);
       final cards = await db.select(db.cards).get();
       final expenseCats = await (db.select(db.categories)
@@ -394,9 +395,16 @@ void main() {
           allRows.where((r) => r.transferGroupId == null).toList();
 
       expect(transferRows.length, 2);
+      expect(
+        transferRows
+            .every((r) => r.nature == TransactionNature.walletTransfer),
+        isTrue,
+      );
+      expect(transferRows.every((r) => r.tag == null), isTrue);
       expect(feeRows.length, 1);
       expect(feeRows.single.amount, 2500);
-      expect(feeRows.single.tag, '#biaya_admin');
+      expect(feeRows.single.nature, TransactionNature.transferFee);
+      expect(feeRows.single.tag, isNull);
       expect(feeRows.single.cardId, cards[0].id);
 
       // Update amount & date on one leg syncs to sibling leg

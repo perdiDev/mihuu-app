@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mihuu/core/database/app_database.dart';
 import 'package:mihuu/features/cards/data/datasources/card_local_datasource.dart';
 import 'package:mihuu/features/cards/data/datasources/paylater_local_datasource.dart';
+import 'package:mihuu/features/transactions/domain/entities/transaction_nature.dart';
 
 void main() {
   late AppDatabase db;
@@ -110,9 +111,17 @@ void main() {
         txRows.where((t) => t.transferGroupId != null).toList();
     expect(transferRows.length, 2);
     expect(
-      txRows.where((t) => t.tag == '#denda_paylater').single.amount,
-      15000,
+      transferRows
+          .every((t) => t.nature == TransactionNature.paylaterPayment),
+      isTrue,
     );
+    expect(transferRows.every((t) => t.tag == null), isTrue);
+    final lateFeeRows = txRows
+        .where((t) => t.nature == TransactionNature.paylaterLateFee)
+        .toList();
+    expect(lateFeeRows.length, 1);
+    expect(lateFeeRows.single.amount, 15000);
+    expect(lateFeeRows.single.tag, isNull);
 
     await paylaterDs.deleteBillPayment(paymentId);
 

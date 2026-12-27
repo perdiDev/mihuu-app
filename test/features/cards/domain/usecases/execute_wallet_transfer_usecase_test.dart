@@ -53,6 +53,7 @@ TransactionEntity _makeTx({
   required int id,
   required int amount,
   required TransactionKind type,
+  TransactionNature nature = TransactionNature.regular,
   required int categoryId,
   required int cardId,
   String? tag,
@@ -65,6 +66,7 @@ TransactionEntity _makeTx({
     title: 'Tx $id',
     amount: amount,
     type: type,
+    nature: nature,
     categoryId: categoryId,
     cardId: cardId,
     occurredAt: now,
@@ -224,25 +226,26 @@ void main() {
           id: 3,
           amount: 1000000,
           type: TransactionKind.expense,
+          nature: TransactionNature.walletTransfer,
           categoryId: 10,
           cardId: 1,
-          tag: '#transfer',
           transferGroupId: 'tr_123',
         ),
         _makeTx(
           id: 4,
           amount: 1000000,
           type: TransactionKind.income,
+          nature: TransactionNature.walletTransfer,
           categoryId: 20,
           cardId: 2,
-          tag: '#transfer',
           transferGroupId: 'tr_123',
         ),
-        // Legacy tag-only transfer (should also be excluded)
+        // Regular transaction whose user tag happens to be '#transfer' (MUST be counted)
         _makeTx(
           id: 5,
           amount: 250000,
           type: TransactionKind.expense,
+          nature: TransactionNature.regular,
           categoryId: 10,
           cardId: 1,
           tag: '#transfer',
@@ -252,22 +255,22 @@ void main() {
           id: 6,
           amount: 2500,
           type: TransactionKind.expense,
+          nature: TransactionNature.transferFee,
           categoryId: 10,
           cardId: 1,
-          tag: '#biaya_admin',
         ),
       ];
 
       final summary = const ComputeDashboardSummaryUseCase()(transactions);
       expect(summary.totalIncome, 5000000);
-      expect(summary.totalExpense, 102500);
-      expect(summary.balance, 4897500);
+      expect(summary.totalExpense, 352500);
+      expect(summary.balance, 4647500);
       expect(summary.recentTransactions.length, 5);
 
       final analytics = const ComputeDashboardAnalyticsUseCase()(transactions);
       expect(analytics.totalIncome, 5000000);
-      expect(analytics.totalExpense, 102500);
-      expect(analytics.expenseCount, 2);
+      expect(analytics.totalExpense, 352500);
+      expect(analytics.expenseCount, 3);
       expect(analytics.incomeCount, 1);
 
       final budget = BudgetEntity(
@@ -295,7 +298,7 @@ void main() {
         transactions: transactions,
         referenceDate: DateTime(2026, 12, 15),
       );
-      expect(progress.spentAmount, 102500);
+      expect(progress.spentAmount, 352500);
 
       // Card balances still reflect transfers AND admin fee
       final cards = [
