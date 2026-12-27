@@ -93,35 +93,54 @@ class _MascotGreetingRoutePage extends ConsumerStatefulWidget {
       _MascotGreetingRoutePageState();
 }
 
+enum _GreetingMood { morning, daytime, night }
+
 class _MascotGreetingRoutePageState
     extends ConsumerState<_MascotGreetingRoutePage>
     with TickerProviderStateMixin {
-  static const MihuuMascotPetState _greetingExpression = MihuuMascotPetState(
-    eyeClosure: 0.0,
-    pupilDilation: 1.0,
-    smileIntensity: 1.0,
-    blushIntensity: 0.95,
-    tongueOut: 0.40,
-    earAngle: -0.20,
-    whiskerForward: 0.30,
-    furWave: 0.30,
-  );
-
+  late final _GreetingMood _mood;
   late final AnimationController _bubbleController;
   late final AnimationController _surpriseController;
   late final AnimationController _burstController;
   late final AnimationController _ambientController;
+  late final AnimationController _afterglowController;
+  late final AnimationController _hopController;
   late final Animation<double> _bubbleScale;
   late final Animation<double> _bubbleOpacity;
+
+  final math.Random _random = math.Random();
+  int _idleEvent = 0;
+  double _lastAmbientValue = 0.0;
 
   Timer? _purrHapticTimer;
   bool _isPetting = false;
   bool _isClosing = false;
+  bool _burstFired = false;
   MihuuMascotPetState _petState = const MihuuMascotPetState();
+
+  double get _baseEyeClosure => switch (_mood) {
+        _GreetingMood.morning => 0.0,
+        _GreetingMood.daytime => 0.0,
+        _GreetingMood.night => 0.12,
+      };
+
+  double get _baseSmile => switch (_mood) {
+        _GreetingMood.morning => 0.92,
+        _GreetingMood.daytime => 0.95,
+        _GreetingMood.night => 0.86,
+      };
 
   @override
   void initState() {
     super.initState();
+    final hour = DateTime.now().hour;
+    _mood = (hour >= 5 && hour <= 10)
+        ? _GreetingMood.morning
+        : (hour >= 11 && hour <= 17)
+            ? _GreetingMood.daytime
+            : _GreetingMood.night;
+    _idleEvent = _random.nextInt(4);
+
     _bubbleController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 360),
@@ -129,7 +148,7 @@ class _MascotGreetingRoutePageState
     );
     _surpriseController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 700),
+      duration: const Duration(milliseconds: 1250),
     )..addListener(_onSurpriseTick);
     _burstController = AnimationController(
       vsync: this,
@@ -137,8 +156,18 @@ class _MascotGreetingRoutePageState
     );
     _ambientController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 6000),
+      duration: const Duration(milliseconds: 4200),
     )..addListener(_onAmbientExpressionTick);
+    _afterglowController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 620),
+    )..addListener(_onAfterglowTick);
+    _hopController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2300),
+    )
+      ..addListener(_onHopTick)
+      ..addStatusListener(_onHopStatus);
     _bubbleScale = CurvedAnimation(
       parent: _bubbleController,
       curve: Curves.easeOutBack,
@@ -157,30 +186,90 @@ class _MascotGreetingRoutePageState
     }
   }
 
+  void _pickNextIdleEvent() {
+    var next = _random.nextInt(4);
+    if (next == _idleEvent) {
+      next = (next + 1 + _random.nextInt(3)) % 4;
+    }
+    _idleEvent = next;
+  }
+
+  double _bell(double value, double start, double end) {
+    if (value <= start || value >= end) return 0.0;
+    final norm = (value - start) / (end - start);
+    return math.sin(norm * math.pi);
+  }
+
   void _onAmbientExpressionTick() {
     if (!mounted ||
         _isClosing ||
         _isPetting ||
-        _surpriseController.isAnimating) {
+        _surpriseController.isAnimating ||
+        _afterglowController.isAnimating) {
       return;
     }
-    final t = _ambientController.value * math.pi * 2.0;
-    final lookX = math.sin(t) * 0.28;
-    final lookY = -0.10 + math.sin(t * 2.0) * 0.12;
-    final twitchPulse = math.max(0.0, math.sin(t * 2.0 - 1.2));
-    final earTwitch = twitchPulse * twitchPulse * 0.11;
+    final v = _ambientController.value;
+    if (v < _lastAmbientValue) {
+      _pickNextIdleEvent();
+    }
+    _lastAmbientValue = v;
+
+    final t = v * math.pi * 2.0;
+    var eyeClosure = _baseEyeClosure;
+    var pupil = 0.88 + math.sin(t) * 0.06;
+    var earAngle = -0.14;
+    var earTwitchLeft = 0.0;
+    var earTwitchRight = 0.0;
+    var lookX = 0.0;
+    var lookY = -0.05;
+    var smile = _baseSmile;
+    var blush = 0.80;
+    var whisker = 0.20;
+    var sniff = 0.0;
+
+    switch (_idleEvent) {
+      case 0:
+        // Slow trusting blink (deeper at night).
+        final blinkPeak = _mood == _GreetingMood.night ? 0.98 : 0.92;
+        final blink = _bell(v, 0.25, 0.62);
+        eyeClosure = (_baseEyeClosure + blink * (blinkPeak - _baseEyeClosure))
+            .clamp(0.0, 1.0);
+        smile = _baseSmile + blink * 0.08;
+      case 1:
+        // Alternating ear twitches.
+        earTwitchLeft = _bell(v, 0.18, 0.36) * 0.18;
+        earTwitchRight = _bell(v, 0.56, 0.74) * 0.18;
+        earAngle = -0.18;
+        pupil = 0.94;
+      case 2:
+        // Gentle glance left and right.
+        lookX = math.sin(t) * 0.34;
+        lookY = -0.08 + math.sin(t * 2.0) * 0.06;
+        whisker = 0.24 + math.sin(t).abs() * 0.08;
+      default:
+        // Warm grin + subtle sniff for bear.
+        final wave = _bell(v, 0.15, 0.85);
+        smile = (_baseSmile + wave * 0.14).clamp(0.0, 1.0);
+        blush = 0.80 + wave * 0.16;
+        whisker = 0.22 + wave * 0.12;
+        if (widget.character == MihuuMascotCharacter.bear) {
+          sniff = wave * 0.8;
+        }
+    }
+
     setState(() {
       _petState = MihuuMascotPetState(
-        eyeClosure: 0.0,
-        pupilDilation: 0.92 + math.sin(t * 2.0) * 0.08,
-        smileIntensity: 0.94 + math.sin(t) * 0.06,
-        blushIntensity: 0.92 + math.sin(t * 2.0) * 0.08,
-        tongueOut: 0.38,
-        earAngle: -0.20,
-        earTwitchRight: earTwitch,
+        eyeClosure: eyeClosure,
+        pupilDilation: pupil,
+        smileIntensity: smile,
+        blushIntensity: blush,
+        earAngle: earAngle,
+        earTwitchLeft: earTwitchLeft,
+        earTwitchRight: earTwitchRight,
         eyeLookOffset: Offset(lookX, lookY),
-        whiskerForward: 0.28 + math.sin(t * 2.0) * 0.06,
-        furWave: 0.28,
+        whiskerForward: whisker,
+        sniffPhase: sniff,
+        furWave: 0.24,
       );
     });
   }
@@ -188,18 +277,95 @@ class _MascotGreetingRoutePageState
   void _onSurpriseTick() {
     if (!mounted || _isClosing || _isPetting) return;
     final p = _surpriseController.value;
-    final ease = Curves.easeOutCubic.transform(p);
-    // Smoothly open into a delighted wide-eyed surprised smile.
+
+    double eyeClosure;
+    double pupil;
+    double earAngle;
+    double lookY;
+    double blush;
+    double smile;
+    double tongue;
+    double whisker;
+
+    if (p < 0.22) {
+      // Beat 1: Surprised awakening / realization.
+      final e = Curves.easeOutCubic.transform(p / 0.22);
+      final startEye = switch (_mood) {
+        _GreetingMood.morning => 0.45,
+        _GreetingMood.daytime => 0.0,
+        _GreetingMood.night => 0.28,
+      };
+      eyeClosure = startEye + (_baseEyeClosure - startEye) * e;
+      pupil = 0.55 + 0.45 * e;
+      earAngle = -0.25 * e;
+      lookY = 0.0;
+      blush = 0.30 * e;
+      smile = 0.25 * e;
+      tongue = 0.0;
+      whisker = 0.10 * e;
+    } else if (p < 0.54) {
+      // Beat 2: Quick gentle blink + glance up toward greeting bubble.
+      final bp = (p - 0.22) / 0.32;
+      final blink = _bell(bp, 0.20, 0.58);
+      eyeClosure = (_baseEyeClosure + blink * (0.95 - _baseEyeClosure))
+          .clamp(0.0, 1.0);
+      pupil = 0.96;
+      earAngle = -0.22 + 0.06 * bp;
+      lookY = -0.35 * _bell(bp, 0.0, 1.0);
+      blush = 0.30 + 0.35 * bp;
+      smile = 0.25 + 0.45 * bp;
+      tongue = 0.0;
+      whisker = 0.10 + 0.15 * bp;
+    } else {
+      // Beat 3: Warm smile, blush swell, brief tongue peek then tuck in.
+      final sp = Curves.easeOutCubic.transform((p - 0.54) / 0.46);
+      eyeClosure = _baseEyeClosure;
+      pupil = 0.96 - 0.08 * sp;
+      earAngle = -0.16 + 0.02 * sp;
+      lookY = -0.05 * sp;
+      blush = 0.65 + 0.20 * sp;
+      smile = 0.70 + (_baseSmile - 0.70) * sp;
+      tongue = _bell((p - 0.54) / 0.46, 0.08, 0.72) * 0.36;
+      whisker = 0.25 - 0.03 * sp;
+    }
+
     setState(() {
       _petState = MihuuMascotPetState(
-        eyeClosure: 0.0,
-        pupilDilation: 0.90 * ease,
-        earAngle: -0.16 * ease,
-        blushIntensity: 0.85 * ease,
-        smileIntensity: 0.85 * ease,
-        tongueOut: 0.35 * ease,
-        whiskerForward: 0.2 * ease,
-        furWave: 0.25 * ease,
+        eyeClosure: eyeClosure,
+        pupilDilation: pupil,
+        earAngle: earAngle,
+        eyeLookOffset: Offset(0.0, lookY),
+        blushIntensity: blush,
+        smileIntensity: smile,
+        tongueOut: tongue,
+        whiskerForward: whisker,
+        furWave: 0.26,
+      );
+    });
+  }
+
+  void _onAfterglowTick() {
+    if (!mounted || _isClosing || _isPetting) return;
+    final p = _afterglowController.value;
+    final ease = Curves.easeOutCubic.transform(p);
+
+    // Gradually open eyes from closed, add one soft slow blink, then settle.
+    final openEye = p < 0.45
+        ? 1.0 - Curves.easeOutCubic.transform(p / 0.45) * (1.0 - _baseEyeClosure)
+        : _baseEyeClosure;
+    final slowBlink = p >= 0.45 ? _bell(p, 0.45, 0.85) * 0.85 : 0.0;
+    final eyeClosure = math.max(openEye, slowBlink).clamp(0.0, 1.0);
+
+    setState(() {
+      _petState = MihuuMascotPetState(
+        eyeClosure: eyeClosure,
+        pupilDilation: 0.88,
+        blushIntensity: 0.95 - 0.15 * ease,
+        smileIntensity: 0.88 + (_baseSmile - 0.88) * ease,
+        kneadIntensity: 0.75 * (1.0 - ease),
+        earAngle: -0.14 * ease,
+        whiskerForward: 0.22 * ease,
+        furWave: 0.50 - 0.26 * ease,
       );
     });
   }
@@ -211,12 +377,57 @@ class _MascotGreetingRoutePageState
     }
   }
 
+  void _onHopTick() {
+    if (!mounted || _isClosing || _isPetting) return;
+    final p = _hopController.value;
+    // Trigger burst particles & landing dust right as the mascot lands (Opsi C).
+    if (!_burstFired && p >= 0.76) {
+      _burstFired = true;
+      _burstController.forward(from: 0.0);
+    }
+    // Peak joyful ^ ^ expression while airborne, settling back on landing.
+    if (p >= 0.14 && p < 0.78) {
+      final airProgress = (p - 0.14) / (0.78 - 0.14);
+      final joy = math.sin(airProgress * math.pi);
+      setState(() {
+        _petState = MihuuMascotPetState(
+          eyeClosure: (joy * 1.1).clamp(0.0, 1.0),
+          pupilDilation: 1.0,
+          blushIntensity: 0.78 + 0.22 * joy,
+          smileIntensity: 0.92 + 0.08 * joy,
+          earAngle: -0.26 * joy,
+          whiskerForward: 0.32 * joy,
+          furWave: 0.34,
+        );
+      });
+    }
+  }
+
+  void _onHopStatus(AnimationStatus status) {
+    if (status == AnimationStatus.completed && mounted && !_isClosing) {
+      _bubbleController.forward();
+      _surpriseController.forward(from: 0.0);
+    }
+  }
+
   void _onRouteEntered() {
     if (!mounted || _isClosing) return;
-    _bubbleController.forward();
-    _surpriseController.forward(from: 0.0);
-    _burstController.forward(from: 0.0);
     _ambientController.repeat();
+    final reduceMotion = ref.read(userProfileProvider).reduceMotion;
+    if (reduceMotion) {
+      _burstFired = true;
+      _bubbleController.forward();
+      _burstController.forward(from: 0.0);
+      _surpriseController.forward(from: 0.0);
+    } else {
+      _burstFired = false;
+      // Wait one frame after route completion so Hero has fully landed before
+      // transforming the mascot widget.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _isClosing || _isPetting) return;
+        _hopController.forward(from: 0.0);
+      });
+    }
   }
 
   void _close() {
@@ -227,15 +438,19 @@ class _MascotGreetingRoutePageState
       _petState = const MihuuMascotPetState();
     });
     _stopPurrHaptic();
+    _hopController.stop();
     _surpriseController.stop();
     _burstController.stop();
     _ambientController.stop();
+    _afterglowController.stop();
     _bubbleController.reverse();
     Navigator.of(context, rootNavigator: true).pop();
   }
 
   void _onPetStart(Offset localPosition) {
     if (_isClosing) return;
+    _afterglowController.stop();
+    _hopController.stop();
     final dx = ((localPosition.dx - 90) / 90.0).clamp(-1.0, 1.0);
     final dy = ((localPosition.dy - 90) / 90.0).clamp(-1.0, 1.0);
     setState(() {
@@ -277,9 +492,14 @@ class _MascotGreetingRoutePageState
     _stopPurrHaptic();
     setState(() {
       _isPetting = false;
-      _petState =
-          _isClosing ? const MihuuMascotPetState() : _greetingExpression;
     });
+    if (!_isClosing) {
+      _afterglowController.forward(from: 0.0);
+    } else {
+      setState(() {
+        _petState = const MihuuMascotPetState();
+      });
+    }
   }
 
   void _startPurrHaptic() {
@@ -311,6 +531,13 @@ class _MascotGreetingRoutePageState
     _burstController.dispose();
     _ambientController
       ..removeListener(_onAmbientExpressionTick)
+      ..dispose();
+    _afterglowController
+      ..removeListener(_onAfterglowTick)
+      ..dispose();
+    _hopController
+      ..removeListener(_onHopTick)
+      ..removeStatusListener(_onHopStatus)
       ..dispose();
     _bubbleController.dispose();
     super.dispose();
@@ -414,32 +641,155 @@ class _MascotGreetingRoutePageState
                       animation: Listenable.merge([
                         _burstController,
                         _ambientController,
+                        _hopController,
                       ]),
                       builder: (context, child) {
                         final ambient = _ambientController.value;
                         final burst = _burstController.value;
+                        final hp = _hopController.value;
 
-                        return Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            // Full soft ambient radial glow + subtle sparkles (no sun rays).
-                            Positioned(
-                              width: 480,
-                              height: 480,
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _SurpriseLightingPainter(
-                                    ambientPhase: ambient,
-                                    burstProgress: burst,
-                                    glowColor: ds.decorationPrimary,
-                                    accentColor: theme.colorScheme.primary,
+                        double translateY = 0.0;
+                        double scaleX = 1.0;
+                        double scaleY = 1.0;
+                        double angle = 0.0;
+                        double camY = 0.0;
+                        double camScale = 1.0;
+
+                        if (hp > 0.0 && hp < 1.0) {
+                          if (hp < 0.14) {
+                            // Cute anticipation crouch.
+                            final e = Curves.easeOutCubic.transform(hp / 0.14);
+                            translateY = 14.0 * e;
+                            scaleX = 1.0 + 0.12 * e;
+                            scaleY = 1.0 - 0.12 * e;
+                            camScale = 1.0 + 0.02 * e;
+                          } else if (hp < 0.36) {
+                            // Fast joyful launch upward with stretch (narrow & tall).
+                            final t = Curves.easeOutCubic
+                                .transform((hp - 0.14) / 0.22);
+                            final stretch = math.sin(t * math.pi);
+                            translateY = 14.0 - 214.0 * t;
+                            scaleX = 1.0 - 0.16 * stretch + 0.08 * t;
+                            scaleY = 1.0 + 0.18 * stretch + 0.08 * t;
+                            angle = t * math.pi * 0.85;
+                            camY = 44.0 * t;
+                            camScale = 1.02 - 0.08 * t;
+                          } else if (hp < 0.58) {
+                            // Weightless floaty hang-time at peak: normal round shape.
+                            final t = (hp - 0.36) / 0.22;
+                            final floatBob = math.sin(t * math.pi) * 14.0;
+                            translateY = -200.0 - floatBob;
+                            scaleX = 1.08;
+                            scaleY = 1.08;
+                            angle = math.pi * (0.85 + 0.35 * t);
+                            camY = 44.0 + math.sin(t * math.pi) * 8.0;
+                            camScale = 0.94;
+                          } else if (hp < 0.76) {
+                            // Smooth gliding drop with downward stretch, returning to normal at impact.
+                            final t = Curves.easeInCubic
+                                .transform((hp - 0.58) / 0.18);
+                            final stretch = math.sin(t * math.pi);
+                            translateY = -200.0 + 200.0 * t;
+                            scaleX = 1.08 - 0.08 * t - 0.14 * stretch;
+                            scaleY = 1.08 - 0.08 * t + 0.16 * stretch;
+                            angle = math.pi * (1.20 + 0.80 * t);
+                            camY = 44.0 * (1.0 - t);
+                            camScale = 0.94 + 0.06 * t;
+                          } else if (hp < 0.90) {
+                            // Soft wide landing squash + playful camera bump.
+                            final t = (hp - 0.76) / 0.14;
+                            final squash = math.sin(t * math.pi);
+                            translateY = 6.0 * squash;
+                            scaleX = 1.0 + 0.18 * squash;
+                            scaleY = 1.0 - 0.16 * squash;
+                            camY = -6.0 * math.sin(t * math.pi * 2.0) * (1.0 - t);
+                            camScale = 1.0 + 0.025 * squash;
+                          }
+                        }
+
+                        final airborneFactor =
+                            (-translateY / 200.0).clamp(0.0, 1.0);
+                        final shadowScale = 1.0 - 0.50 * airborneFactor;
+                        final shadowAlpha = (0.20 - 0.12 * airborneFactor)
+                            .clamp(0.04, 0.22);
+
+                        return Transform.translate(
+                          offset: Offset(0, camY),
+                          child: Transform.scale(
+                            scale: camScale,
+                            child: Stack(
+                              clipBehavior: Clip.none,
+                              alignment: Alignment.center,
+                              children: [
+                                // Full soft ambient radial glow + subtle sparkles (no sun rays).
+                                Positioned(
+                                  width: 480,
+                                  height: 480,
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _SurpriseLightingPainter(
+                                        ambientPhase: ambient,
+                                        burstProgress: burst,
+                                        glowColor: ds.decorationPrimary,
+                                        accentColor: theme.colorScheme.primary,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                // Soft ground shadow reacting to jump height.
+                                Positioned(
+                                  bottom: 12,
+                                  child: IgnorePointer(
+                                    child: Transform.scale(
+                                      scaleX: shadowScale,
+                                      scaleY: shadowScale,
+                                      child: Container(
+                                        width: 112,
+                                        height: 18,
+                                        decoration: BoxDecoration(
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                          color: Colors.black
+                                              .withValues(alpha: shadowAlpha),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // Landing dust puffs synced to burstController.
+                                Positioned(
+                                  bottom: 0,
+                                  width: 280,
+                                  height: 90,
+                                  child: IgnorePointer(
+                                    child: CustomPaint(
+                                      painter: _LandingDustPainter(
+                                        progress: burst,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Transform.translate(
+                                  offset: Offset(0, translateY),
+                                  child: Transform(
+                                    alignment: Alignment.center,
+                                    transform: Matrix4.identity()
+                                      ..setEntry(3, 2, 0.0018)
+                                      ..rotateY(angle),
+                                    child: Transform(
+                                      alignment: Alignment.bottomCenter,
+                                      transform: Matrix4.diagonal3Values(
+                                        scaleX,
+                                        scaleY,
+                                        1.0,
+                                      ),
+                                      child: child,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            child!,
-                          ],
+                          ),
                         );
                       },
                       child: Center(
@@ -625,5 +975,47 @@ class _SurpriseLightingPainter extends CustomPainter {
         oldDelegate.burstProgress != burstProgress ||
         oldDelegate.glowColor != glowColor ||
         oldDelegate.accentColor != accentColor;
+  }
+}
+
+class _LandingDustPainter extends CustomPainter {
+  const _LandingDustPainter({required this.progress});
+
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0.0 || progress >= 1.0) return;
+
+    final eased = Curves.easeOutCubic.transform(progress);
+    final fade = (1.0 - progress).clamp(0.0, 1.0);
+    final baseY = size.height - 20.0;
+    final centerX = size.width / 2.0;
+
+    // Symmetrical left & right soft dust puffs expanding outward.
+    const puffs = [
+      (-1.0, 26.0, 76.0, 13.0, 22.0, -14.0),
+      (1.0, 26.0, 76.0, 13.0, 22.0, -14.0),
+      (-1.0, 14.0, 52.0, 10.0, 17.0, -24.0),
+      (1.0, 14.0, 52.0, 10.0, 17.0, -24.0),
+      (-1.0, 40.0, 96.0, 8.0, 14.0, -8.0),
+      (1.0, 40.0, 96.0, 8.0, 14.0, -8.0),
+    ];
+
+    for (final (dir, startDx, endDx, startR, endR, liftY) in puffs) {
+      final dx = centerX + dir * (startDx + (endDx - startDx) * eased);
+      final dy = baseY + liftY * eased;
+      final r = startR + (endR - startR) * eased;
+      final alpha = 0.42 * fade * fade;
+      final paint = Paint()
+        ..color = Colors.white.withValues(alpha: alpha)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4.0);
+      canvas.drawCircle(Offset(dx, dy), r, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _LandingDustPainter oldDelegate) {
+    return oldDelegate.progress != progress;
   }
 }
