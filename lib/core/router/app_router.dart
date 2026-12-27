@@ -311,6 +311,34 @@ final appRouter = GoRouter(
         );
       },
     ),
+    GoRoute(
+      path: '/pengaturan-modal',
+      parentNavigatorKey: rootNavigatorKey,
+      pageBuilder: (context, state) => CustomTransitionPage<void>(
+        key: state.pageKey,
+        transitionDuration: const Duration(milliseconds: 260),
+        reverseTransitionDuration: const Duration(milliseconds: 200),
+        child: const SettingsScreen(),
+        transitionsBuilder: (context, animation, secondaryAnimation, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          );
+          final offset = Tween<Offset>(
+            begin: const Offset(0.08, 0),
+            end: Offset.zero,
+          ).animate(curved);
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: offset,
+              child: child,
+            ),
+          );
+        },
+      ),
+    ),
     StatefulShellRoute.indexedStack(
       builder: (context, state, navigationShell) {
         return _MihuuShellScaffold(navigationShell: navigationShell);
@@ -505,13 +533,72 @@ final appRouter = GoRouter(
   ],
 );
 
-class _MihuuShellScaffold extends ConsumerWidget {
+class _MihuuShellScaffold extends ConsumerStatefulWidget {
   const _MihuuShellScaffold({required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_MihuuShellScaffold> createState() =>
+      _MihuuShellScaffoldState();
+}
+
+class _MihuuShellScaffoldState extends ConsumerState<_MihuuShellScaffold>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _tabController;
+  late final Animation<double> _fadeAnimation;
+  late Animation<Offset> _slideAnimation;
+  int? _lastBranchIndex;
+  int _lastVisualIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+      value: 1.0,
+    );
+    _fadeAnimation = CurvedAnimation(
+      parent: _tabController,
+      curve: Curves.easeOutCubic,
+    );
+    _slideAnimation = const AlwaysStoppedAnimation<Offset>(Offset.zero);
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  void _triggerTabTransition(int newBranchIndex, int newVisualIndex) {
+    if (_lastBranchIndex == null) {
+      _lastBranchIndex = newBranchIndex;
+      _lastVisualIndex = newVisualIndex;
+      return;
+    }
+    if (_lastBranchIndex == newBranchIndex) return;
+
+    final direction = newVisualIndex >= _lastVisualIndex ? 1.0 : -1.0;
+    _lastBranchIndex = newBranchIndex;
+    _lastVisualIndex = newVisualIndex;
+
+    _slideAnimation = Tween<Offset>(
+      begin: Offset(0.03 * direction, 0),
+      end: Offset.zero,
+    ).animate(
+      CurvedAnimation(
+        parent: _tabController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _tabController.forward(from: 0.0);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navigationShell = widget.navigationShell;
     final showNavLabels = ref.watch(
       appThemeProvider.select((state) => state.showNavLabels),
     );
@@ -544,22 +631,40 @@ class _MihuuShellScaffold extends ConsumerWidget {
         ? BottomNavConfig.canonicalOrder[currentBranchIndex]
         : BottomNavTabId.beranda;
     final visualIndex = activeTabs.indexOf(currentTabId);
+    final effectiveVisualIndex = visualIndex < 0 ? 0 : visualIndex;
+    _triggerTabTransition(currentBranchIndex, effectiveVisualIndex);
+
+    final isOnSettingsWithoutNav = currentTabId == BottomNavTabId.pengaturan &&
+        !activeTabs.contains(BottomNavTabId.pengaturan);
+    final effectiveNavVisible = navVisible && !isOnSettingsWithoutNav;
 
     return Scaffold(
       extendBody: true,
-      body: navigationShell,
+      body: AnimatedBuilder(
+        animation: _tabController,
+        child: navigationShell,
+        builder: (context, child) {
+          return FadeTransition(
+            opacity: _fadeAnimation,
+            child: SlideTransition(
+              position: _slideAnimation,
+              child: child,
+            ),
+          );
+        },
+      ),
       bottomNavigationBar: AnimatedSlide(
-        offset: navVisible ? Offset.zero : const Offset(0, 1.35),
+        offset: effectiveNavVisible ? Offset.zero : const Offset(0, 1.35),
         duration: MihuuDynamicFabPosition.animationDuration,
         curve: MihuuDynamicFabPosition.animationCurve,
         child: AnimatedOpacity(
-          opacity: navVisible ? 1.0 : 0.0,
+          opacity: effectiveNavVisible ? 1.0 : 0.0,
           duration: const Duration(milliseconds: 200),
           curve: Curves.easeOut,
           child: IgnorePointer(
-            ignoring: !navVisible,
+            ignoring: !effectiveNavVisible,
             child: MihuuBottomNav(
-              currentIndex: visualIndex < 0 ? 0 : visualIndex,
+              currentIndex: effectiveVisualIndex,
               items: navItems,
               showLabels: showNavLabels,
               onTap: (index) {
