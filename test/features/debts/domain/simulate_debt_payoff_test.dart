@@ -125,4 +125,27 @@ void main() {
     expect(result.isCompleted, isFalse);
     expect(result.monthsToPayoff, SimulateDebtPayoff.maxMonths);
   });
+
+  test('PayLater accounts are included without double-counting interest', () {
+    final result = simulator.compare(
+      debts: const [],
+      extraMonthlyPayment: 0,
+      paylaterDebts: const [
+        PayoffDebtInput(
+          id: -1,
+          name: 'SPayLater',
+          balance: 694936,
+          minimumPayment: 234166,
+          interestRateBps: 0,
+          isPaylater: true,
+        ),
+      ],
+    );
+
+    expect(result.snowball.isCompleted, isTrue);
+    expect(result.snowball.monthsToPayoff, 3);
+    expect(result.snowball.totalInterestPaid, 0);
+    expect(result.snowball.steps.single.isPaylater, isTrue);
+    expect(result.snowball.steps.single.name, 'SPayLater');
+  });
 }
