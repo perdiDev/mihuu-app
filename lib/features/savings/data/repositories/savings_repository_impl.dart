@@ -1,4 +1,5 @@
 import '../../../../core/database/app_database.dart';
+import '../../domain/entities/savings_entry_entity.dart';
 import '../../domain/entities/savings_goal_entity.dart';
 import '../../domain/repositories/savings_repository.dart';
 import '../datasources/savings_local_datasource.dart';
@@ -9,7 +10,14 @@ class SavingsRepositoryImpl implements SavingsRepository {
 
   @override
   Stream<List<SavingsGoalEntity>> watchGoals() {
-    return _dataSource.watchGoals().map((rows) => rows.map(_map).toList());
+    return _dataSource.watchGoals().map((rows) => rows.map(_mapGoal).toList());
+  }
+
+  @override
+  Stream<List<SavingsEntryEntity>> watchEntries(int goalId) {
+    return _dataSource
+        .watchEntries(goalId)
+        .map((rows) => rows.map(_mapEntry).toList());
   }
 
   @override
@@ -20,6 +28,7 @@ class SavingsRepositoryImpl implements SavingsRepository {
     required int currentAmount,
     required String iconKey,
     required int colorHex,
+    int? defaultCardId,
     DateTime? targetDate,
   }) async {
     final trimmed = name.trim();
@@ -41,6 +50,7 @@ class SavingsRepositoryImpl implements SavingsRepository {
           currentAmount: currentAmount,
           iconKey: iconKey,
           colorHex: colorHex,
+          defaultCardId: defaultCardId,
           targetDate: targetDate,
         );
         return id;
@@ -51,6 +61,7 @@ class SavingsRepositoryImpl implements SavingsRepository {
         currentAmount: currentAmount,
         iconKey: iconKey,
         colorHex: colorHex,
+        defaultCardId: defaultCardId,
         targetDate: targetDate,
       );
     } on SavingsFailure {
@@ -65,6 +76,7 @@ class SavingsRepositoryImpl implements SavingsRepository {
     required int id,
     required int deltaAmount,
     int? cardId,
+    String? note,
   }) async {
     if (deltaAmount == 0) return null;
     try {
@@ -72,13 +84,22 @@ class SavingsRepositoryImpl implements SavingsRepository {
         id: id,
         deltaAmount: deltaAmount,
         cardId: cardId,
+        note: note,
       );
-      return _map(updated);
+      return _mapGoal(updated);
     } on StateError catch (e) {
       switch (e.message) {
         case 'insufficient_savings_balance':
           throw const SavingsFailure(
             'Saldo celengan tidak cukup untuk ditarik.',
+          );
+        case 'insufficient_wallet_balance':
+          throw const SavingsFailure(
+            'Saldo dompet tidak cukup untuk nominal ini.',
+          );
+        case 'paylater_wallet_not_allowed':
+          throw const SavingsFailure(
+            'Dompet PayLater tidak bisa dipakai untuk tabungan.',
           );
         case 'goal_not_found':
           throw const SavingsFailure('Celengan tidak ditemukan.');
@@ -101,7 +122,7 @@ class SavingsRepositoryImpl implements SavingsRepository {
     }
   }
 
-  SavingsGoalEntity _map(SavingsGoal g) {
+  SavingsGoalEntity _mapGoal(SavingsGoal g) {
     return SavingsGoalEntity(
       id: g.id,
       name: g.name,
@@ -109,10 +130,25 @@ class SavingsRepositoryImpl implements SavingsRepository {
       currentAmount: g.currentAmount,
       iconKey: g.iconKey,
       colorHex: g.colorHex,
+      defaultCardId: g.defaultCardId,
       targetDate: g.targetDate,
       isCompleted: g.isCompleted,
       createdAt: g.createdAt,
       updatedAt: g.updatedAt,
+    );
+  }
+
+  SavingsEntryEntity _mapEntry(SavingsEntry e) {
+    return SavingsEntryEntity(
+      id: e.id,
+      goalId: e.goalId,
+      amount: e.amount,
+      type: e.type,
+      cardId: e.cardId,
+      transactionId: e.transactionId,
+      occurredAt: e.occurredAt,
+      note: e.note,
+      createdAt: e.createdAt,
     );
   }
 }
