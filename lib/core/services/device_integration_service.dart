@@ -9,6 +9,7 @@ class DeviceIntegrationService {
 
   static const _shareChannel = MethodChannel('com.perdi.mihuu/share');
   static const _tiltChannel = EventChannel('com.perdi.mihuu/tilt');
+  static Stream<Offset>? _sharedTiltStream;
 
   /// Returns and clears the cached local image path received from Android's
   /// share sheet (`ACTION_SEND` with `image/*`).
@@ -38,9 +39,14 @@ class DeviceIntegrationService {
   }
 
   /// Emits normalized `(nx, ny)` tilt offsets in `[-1.0, 1.0]`.
+  ///
+  /// Shared as a single broadcast stream so multiple [MihuuBalanceFrame]
+  /// instances never race on the underlying Android `EventChannel`.
   Stream<Offset> get tiltStream {
+    final existing = _sharedTiltStream;
+    if (existing != null) return existing;
     try {
-      return _tiltChannel.receiveBroadcastStream().map((event) {
+      final stream = _tiltChannel.receiveBroadcastStream().map((event) {
         if (event is List && event.length >= 2) {
           final x = (event[0] as num).toDouble().clamp(-1.0, 1.0);
           final y = (event[1] as num).toDouble().clamp(-1.0, 1.0);
@@ -48,6 +54,8 @@ class DeviceIntegrationService {
         }
         return Offset.zero;
       }).handleError((_) {});
+      _sharedTiltStream = stream;
+      return stream;
     } on MissingPluginException {
       return const Stream<Offset>.empty();
     }

@@ -35,6 +35,7 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
   StreamSubscription<Offset>? _tiltSub;
   Offset _tilt = Offset.zero;
   bool _powerSave = false;
+  int _syncGeneration = 0;
 
   @override
   void initState() {
@@ -52,8 +53,10 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
   }
 
   Future<void> _syncTiltSubscription() async {
+    final generation = ++_syncGeneration;
     await _tiltSub?.cancel();
     _tiltSub = null;
+    if (generation != _syncGeneration) return;
     if (!widget.enableTiltSheen || widget.reduceMotion) {
       if (mounted && _tilt != Offset.zero) {
         setState(() => _tilt = Offset.zero);
@@ -61,7 +64,7 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
       return;
     }
     final isPowerSave = await _deviceService.isPowerSaveMode();
-    if (!mounted) return;
+    if (!mounted || generation != _syncGeneration) return;
     _powerSave = isPowerSave;
     if (isPowerSave) {
       if (_tilt != Offset.zero) setState(() => _tilt = Offset.zero);
@@ -75,6 +78,7 @@ class _MihuuBalanceFrameState extends ConsumerState<MihuuBalanceFrame> {
 
   @override
   void dispose() {
+    _syncGeneration++;
     _tiltSub?.cancel();
     super.dispose();
   }
