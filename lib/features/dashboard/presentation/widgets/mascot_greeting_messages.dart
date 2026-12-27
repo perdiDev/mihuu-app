@@ -2,10 +2,11 @@ import 'dart:math';
 
 import '../../../../core/theme/mihuu_design_system.dart';
 
-/// Stores warm, non-guilt-tripping greeting lines shown on cold start.
+/// Stores warm, personal, non-guilt-tripping greeting lines shown on cold start.
 ///
-/// Contains 40+ Indonesian phrases across time-of-day buckets and a general
-/// pool, with optional nickname interpolation and no immediate repeats.
+/// Contains 80+ Indonesian phrases across time-of-day buckets and a general
+/// pool, strongly preferring personalized `{nama}` lines when a nickname is set
+/// and avoiding immediate repeats.
 class MascotGreetingMessages {
   MascotGreetingMessages._();
 
@@ -13,61 +14,105 @@ class MascotGreetingMessages {
   static String? _lastMessage;
 
   static const List<String> _morningWithName = [
-    'Selamat pagi, {nama}! Semoga harimu ringan.',
-    'Pagi, {nama}! Sudah siap menyambut hari dengan tenang?',
-    'Halo pagi, {nama}! Pelan-pelan saja hari ini, ya.',
-    'Selamat pagi, {nama}! Semoga banyak hal kecil yang bikin senyum.',
-    'Pagi ceria, {nama}! Jangan lupa sarapan dan minum air.',
+    'Pagi, {nama}! Semoga hari ini terasa enteng ya.',
+    'Selamat pagi, {nama}! Jangan lupa sarapan biar fokus.',
+    'Bangun juga akhirnya, {nama}~ Semoga harimu manis!',
+    'Halo pagi, {nama}! Kita jalani hari ini pelan-pelan aja.',
+    'Pagi cerah buat kamu, {nama}! Ada rencana seru hari ini?',
+    'Selamat pagi, {nama}! Minum air putih dulu sebelum mulai, ya.',
+    'Pagi, {nama}! Aku siap nemenin catatanmu hari ini.',
+    'Hai {nama}, semoga banyak kejutan kecil yang bikin senyum pagi ini.',
   ];
 
   static const List<String> _morning = [
-    'Selamat pagi! Semoga harimu ringan.',
-    'Pagi! Sudah siap menyambut hari dengan tenang?',
-    'Halo pagi! Semoga hari ini ramah sama kamu.',
-    'Pagi yang hangat! Jangan lupa minum air putih, ya.',
-    'Selamat pagi! Satu langkah kecil hari ini sudah cukup banget.',
+    'Pagi! Semoga hari ini terasa enteng buat kamu.',
+    'Selamat pagi! Jangan lupa sarapan biar bertenaga.',
+    'Halo pagi! Kita jalani hari ini pelan-pelan aja, ya.',
+    'Pagi yang hangat! Minum air putih dulu sebelum mulai.',
+    'Selamat pagi! Satu langkah kecil hari ini sudah keren banget.',
+    'Pagi! Semoga hari ini ramah dan lancar buat kamu.',
+    'Hai pagi! Semoga ada banyak hal kecil yang bikin senyum.',
   ];
 
   static const List<String> _afternoonWithName = [
-    'Selamat siang, {nama}! Jangan lupa istirahat sebentar.',
-    'Siang, {nama}! Tarik napas dulu, sudah makan siang?',
-    'Halo siang, {nama}! Semoga siangmu tetap adem dan lancar.',
-    'Selamat siang, {nama}! Kamu sudah bekerja keras pagi ini.',
+    'Siang, {nama}! Jangan kelewatan makan siang, ya.',
+    'Halo {nama}, tarik napas sebentar di tengah sibuknya hari.',
+    'Selamat siang, {nama}! Kerja kerasmu pagi ini keren banget.',
+    'Siang gini enak minum yang segar ya, {nama}.',
+    'Hai {nama}! Kalau sudah capek, rehat 5 menit tidak apa-apa kok.',
+    'Selamat siang, {nama}! Semoga sisa harimu tetap adem dan lancar.',
+    'Siang, {nama}! Masih semangat? Aku di sini nemenin.',
   ];
 
   static const List<String> _afternoon = [
-    'Selamat siang! Jangan lupa istirahat sebentar.',
-    'Siang! Tarik napas dulu, sudah makan siang?',
-    'Halo siang! Semoga energimu tetap terjaga.',
-    'Siang yang cerah! Jangan lupa minum air, ya.',
+    'Siang! Jangan kelewatan makan siang, ya.',
+    'Halo siang! Tarik napas sebentar di tengah sibuknya hari.',
+    'Selamat siang! Kerja kerasmu pagi ini keren banget.',
+    'Siang gini enak minum yang segar dan istirahat sebentar.',
+    'Hai! Kalau sudah capek, rehat 5 menit tidak apa-apa kok.',
+    'Selamat siang! Semoga energimu tetap terjaga sampai sore.',
   ];
 
   static const List<String> _eveningWithName = [
-    'Selamat sore, {nama}! Waktunya pelan-pelan rileks.',
-    'Sore, {nama}! Terima kasih sudah melewati hari ini.',
-    'Halo sore, {nama}! Gimana rasanya hari ini?',
-    'Selamat sore, {nama}! Kamu sudah melakukan yang terbaik.',
+    'Sore, {nama}! Gimana rasanya hari ini?',
+    'Selamat sore, {nama}! Waktunya mulai rileks pelan-pelan.',
+    'Hai {nama}, terima kasih sudah melewati hari ini dengan baik.',
+    'Sore yang hangat, {nama}! Semoga perjalanan pulangmu lancar.',
+    'Selamat sore, {nama}! Duduk sebentar, tarik napas lega, ya.',
+    'Halo sore, {nama}! Bangga banget sama usahamu hari ini.',
+    'Sore, {nama}! Jangan lupa kasih jeda buat diri sendiri.',
   ];
 
   static const List<String> _evening = [
-    'Selamat sore! Waktunya pelan-pelan rileks.',
-    'Sore! Terima kasih sudah bertahan sejauh ini hari ini.',
+    'Sore! Waktunya mulai rileks pelan-pelan.',
+    'Selamat sore! Terima kasih sudah bertahan sejauh ini hari ini.',
     'Halo sore! Duduk sebentar dan tarik napas lega, ya.',
-    'Sore yang hangat! Semoga pulangmu nanti lancar.',
+    'Sore yang hangat! Semoga perjalanan pulangmu lancar.',
+    'Hai sore! Bangga banget sama usahamu hari ini.',
+    'Selamat sore! Jangan lupa kasih jeda buat diri sendiri.',
   ];
 
   static const List<String> _nightWithName = [
-    'Selamat malam, {nama}! Waktunya beristirahat dengan tenang.',
-    'Malam, {nama}! Terima kasih sudah berjuang hari ini.',
-    'Halo malam, {nama}! Jangan lupa tidur cukup, ya.',
-    'Selamat malam, {nama}! Lepaskan penatmu pelan-pelan.',
+    'Malam, {nama}! Waktunya lepas penat pelan-pelan.',
+    'Selamat malam, {nama}! Terima kasih sudah berjuang hari ini.',
+    'Hai {nama}, belum tidur? Jangan begadang terlalu larut, ya.',
+    'Malam tenang buat kamu, {nama}. Besok kita lanjut lagi.',
+    'Selamat malam, {nama}! Kamu sudah cukup hebat hari ini.',
+    'Halo malam, {nama}! Semoga tidurmu nyenyak nanti.',
+    'Malam, {nama}! Taruh dulu bebannya, sekarang waktunya istirahat.',
+    'Hai {nama}, sebelum tidur jangan lupa minum air hangat dikit ya.',
   ];
 
   static const List<String> _night = [
-    'Selamat malam! Waktunya beristirahat dengan tenang.',
-    'Malam! Terima kasih sudah berjuang hari ini.',
-    'Halo malam! Jangan lupa tidur cukup, ya.',
+    'Malam! Waktunya lepas penat pelan-pelan.',
+    'Selamat malam! Terima kasih sudah berjuang hari ini.',
+    'Belum tidur? Jangan begadang terlalu larut, ya.',
     'Malam yang tenang! Kamu boleh istirahat sekarang.',
+    'Selamat malam! Kamu sudah cukup hebat hari ini.',
+    'Halo malam! Semoga tidurmu nyenyak nanti.',
+  ];
+
+  static const List<String> _generalWithName = [
+    'Hei {nama}, kangen deh! Senang lihat kamu mampir lagi.',
+    '{nama}, pelan-pelan menabung juga tetap maju kok.',
+    'Kamu sudah berusaha keras, {nama}. Aku bangga!',
+    'Jangan lupa minum air ya, {nama}.',
+    'Tidak apa-apa kalau hari ini terasa pelan, {nama}.',
+    'Aku selalu senang kalau {nama} buka aku.',
+    'Tarik napas dulu, {nama}. Semuanya baik-baik saja.',
+    'Semoga dompet dan hati {nama} sama-sama tenang hari ini.',
+    'Ada aku di sini nemenin {nama}, kapan pun butuh.',
+    'Kalau lelah istirahat dulu ya, {nama}. Besok kita lanjut.',
+    'Hal-hal baik sedang pelan-pelan mendekat ke {nama}.',
+    'Terima kasih sudah merawat dirimu dengan sabar, {nama}.',
+    'Satu hal dulu saja, {nama}. Tidak usah buru-buru.',
+    'Jangan lupa senyum sedikit hari ini ya, {nama}!',
+    '{nama}, kamu berhak merasa bangga pada dirimu sendiri.',
+    'Pelan tapi pasti itu tetap kemajuan, {nama}.',
+    'Semoga hari ini bawa kabar baik buat {nama}.',
+    'Istirahat itu juga bagian dari menjaga diri, {nama}.',
+    'Aku siap catat apa pun bareng {nama} hari ini!',
+    'Hei {nama}, kamu sudah melakukan lebih baik dari yang kamu kira.',
   ];
 
   static const List<String> _general = [
@@ -110,12 +155,14 @@ class MascotGreetingMessages {
       _ => hasName ? _nightWithName : _night,
     };
 
+    final generalPool = hasName ? _generalWithName : _general;
+
     final candidates = <String>[
-      ...timePool.map(
-        (line) => hasName ? line.replaceAll('{nama}', trimmedName) : line,
-      ),
-      ..._general,
-    ];
+      ...timePool,
+      ...generalPool,
+    ]
+        .map((line) => hasName ? line.replaceAll('{nama}', trimmedName) : line)
+        .toList();
 
     final filtered = candidates.length > 1
         ? candidates.where((m) => m != _lastMessage).toList()
