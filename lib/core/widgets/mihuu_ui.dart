@@ -877,10 +877,23 @@ class MihuuBottomNav extends StatelessWidget {
                       alignment: Alignment(alignX, 1.0),
                       duration: const Duration(milliseconds: 340),
                       curve: Curves.easeOutBack,
-                      child: MihuuAnimatedMascot(
-                        character: ds.mascotCharacter,
-                        pose: MihuuMascotPose.perched,
-                        size: 31,
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: mihuuMascotModalOpen,
+                        builder: (context, modalOpen, child) {
+                          return AnimatedOpacity(
+                            opacity: modalOpen ? 0.0 : 1.0,
+                            duration: const Duration(milliseconds: 120),
+                            child: IgnorePointer(
+                              ignoring: modalOpen,
+                              child: child,
+                            ),
+                          );
+                        },
+                        child: MihuuAnimatedMascot(
+                          character: ds.mascotCharacter,
+                          pose: MihuuMascotPose.perched,
+                          size: 31,
+                        ),
                       ),
                     ),
                   ),

@@ -14,6 +14,7 @@ import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/widgets/mihuu_animated_mascot.dart';
 import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
+import 'mihuu_mascot_modal.dart';
 
 class MihuuCatMascotButton extends ConsumerStatefulWidget {
   const MihuuCatMascotButton({super.key});
@@ -67,6 +68,10 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
   void dispose() {
     _heartController.dispose();
     super.dispose();
+  }
+
+  void _openMascotModal() {
+    showMihuuMascotModal(context);
   }
 
   Future<void> _triggerPurr({bool showQuote = true}) async {
@@ -155,7 +160,7 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
         : Color(selectedIcon!.backgroundHex);
 
     return GestureDetector(
-      onTap: () => _triggerPurr(showQuote: true),
+      onTap: _openMascotModal,
       onHorizontalDragUpdate: _onStrokeUpdate,
       onHorizontalDragEnd: (_) => _triggerPurr(showQuote: true),
       onVerticalDragUpdate: _onStrokeUpdate,
@@ -182,11 +187,27 @@ class _MihuuCatMascotButtonState extends ConsumerState<MihuuCatMascotButton>
                 borderRadius: BorderRadius.circular(12),
                 child: hasMascot
                     ? Center(
-                        child: MihuuAnimatedMascot(
-                          character: ds.mascotCharacter,
-                          pose: MihuuMascotPose.miniBadge,
-                          size: 30,
-                          interactive: false,
+                        child: Hero(
+                          tag: 'maskot',
+                          createRectTween: mihuuMascotRectTween,
+                          flightShuttleBuilder: (
+                            flightContext,
+                            animation,
+                            flightDirection,
+                            fromHeroContext,
+                            toHeroContext,
+                          ) =>
+                              buildMihuuMascotFlightShuttle(
+                            character: ds.mascotCharacter,
+                            animation: animation,
+                            flightDirection: flightDirection,
+                          ),
+                          child: MihuuAnimatedMascot(
+                            character: ds.mascotCharacter,
+                            pose: MihuuMascotPose.miniBadge,
+                            size: 30,
+                            interactive: false,
+                          ),
                         ),
                       )
                     : Image.asset(
