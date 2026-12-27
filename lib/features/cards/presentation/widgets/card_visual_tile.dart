@@ -8,6 +8,7 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../domain/entities/card_entity.dart';
+import '../providers/paylater_providers.dart';
 import 'card_icon_helper.dart';
 import 'wallet_card_surface.dart';
 
@@ -40,8 +41,15 @@ class CardVisualTile extends ConsumerWidget {
     );
     final card = summary.card;
     final accent = Color(card.colorHex);
-    final balance = summary.currentBalance;
-    final share = balanceShare;
+    final paylaterSummary = card.isPaylater
+        ? ref.watch(paylaterAccountByCardIdProvider(card.id))
+        : null;
+    final balance = card.isPaylater
+        ? (paylaterSummary?.availableLimit ?? card.creditLimit)
+        : summary.currentBalance;
+    final share = card.isPaylater
+        ? paylaterSummary?.utilizationRatio
+        : balanceShare;
     final sharePercent = share != null ? (share * 100).round() : null;
 
     return MihuuPressable(
@@ -133,7 +141,9 @@ class CardVisualTile extends ConsumerWidget {
                       Row(
                         children: [
                           Text(
-                            isEn ? 'Current balance' : 'Saldo saat ini',
+                            card.isPaylater
+                                ? (isEn ? 'Available limit' : 'Limit tersedia')
+                                : (isEn ? 'Current balance' : 'Saldo saat ini'),
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: Colors.white.withValues(alpha: 0.74),
                             ),
@@ -150,7 +160,9 @@ class CardVisualTile extends ConsumerWidget {
                                 borderRadius: BorderRadius.circular(999),
                               ),
                               child: Text(
-                                '$sharePercent%',
+                                card.isPaylater
+                                    ? 'Terpakai $sharePercent%'
+                                    : '$sharePercent%',
                                 style: theme.textTheme.labelSmall?.copyWith(
                                   color: Colors.white,
                                   fontSize: 10.5,
@@ -224,31 +236,59 @@ class CardVisualTile extends ConsumerWidget {
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          Expanded(
-                            child: _CashflowItem(
-                              icon: LucideIcons.arrowDownLeft,
-                              iconColor: _incomeTint,
-                              label: isEn ? 'Income' : 'Masuk',
-                              value: balanceHidden
-                                  ? _maskedAmount
-                                  : CurrencyFormatter.format(
-                                      summary.totalIncome,
-                                    ),
+                          if (card.isPaylater) ...[
+                            Expanded(
+                              child: _CashflowItem(
+                                icon: LucideIcons.creditCard,
+                                iconColor: _expenseTint,
+                                label: isEn ? 'Used' : 'Terpakai',
+                                value: balanceHidden
+                                    ? _maskedAmount
+                                    : CurrencyFormatter.format(
+                                        paylaterSummary?.usedLimit ?? 0,
+                                      ),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _CashflowItem(
-                              icon: LucideIcons.arrowUpRight,
-                              iconColor: _expenseTint,
-                              label: isEn ? 'Expense' : 'Keluar',
-                              value: balanceHidden
-                                  ? _maskedAmount
-                                  : CurrencyFormatter.format(
-                                      summary.totalExpense,
-                                    ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _CashflowItem(
+                                icon: LucideIcons.shieldCheck,
+                                iconColor: _incomeTint,
+                                label: 'Limit',
+                                value: balanceHidden
+                                    ? _maskedAmount
+                                    : CurrencyFormatter.format(
+                                        card.creditLimit,
+                                      ),
+                              ),
                             ),
-                          ),
+                          ] else ...[
+                            Expanded(
+                              child: _CashflowItem(
+                                icon: LucideIcons.arrowDownLeft,
+                                iconColor: _incomeTint,
+                                label: isEn ? 'Income' : 'Masuk',
+                                value: balanceHidden
+                                    ? _maskedAmount
+                                    : CurrencyFormatter.format(
+                                        summary.totalIncome,
+                                      ),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _CashflowItem(
+                                icon: LucideIcons.arrowUpRight,
+                                iconColor: _expenseTint,
+                                label: isEn ? 'Expense' : 'Keluar',
+                                value: balanceHidden
+                                    ? _maskedAmount
+                                    : CurrencyFormatter.format(
+                                        summary.totalExpense,
+                                      ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],

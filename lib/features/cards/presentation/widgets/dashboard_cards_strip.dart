@@ -10,6 +10,7 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../../core/widgets/safe_currency_text.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../providers/card_providers.dart';
+import '../providers/paylater_providers.dart';
 import 'card_icon_helper.dart';
 import 'wallet_card_surface.dart';
 
@@ -22,6 +23,10 @@ class DashboardCardsStrip extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cardsAsync = ref.watch(cardBalanceSummariesProvider);
+    final paylaterSummaries = ref.watch(paylaterAccountSummariesProvider);
+    final paylaterBillByCardId = {
+      for (final item in paylaterSummaries) item.cardId: item.totalUnpaidBill,
+    };
     final isEn = ref.watch(
       userProfileProvider.select((p) => p.language == AppLanguage.en),
     );
@@ -132,11 +137,24 @@ class DashboardCardsStrip extends ConsumerWidget {
 
                   final summary = summaries[index];
                   final card = summary.card;
+                  final isPaylater = card.isPaylater;
                   final accent = Color(card.colorHex);
-                  final balance = summary.currentBalance;
+                  final amount = isPaylater
+                      ? -(paylaterBillByCardId[card.id] ?? 0)
+                      : summary.currentBalance;
+                  final badgeLabel = isPaylater
+                      ? (amount < 0 ? (isEn ? 'Bill' : 'Tagihan') : 'PayLater')
+                      : card.kind.label;
+                  final amountColor = !balanceHidden && amount < 0
+                      ? _negativeBalanceTint
+                      : Colors.white;
 
                   return MihuuPressable(
-                    onTap: () => context.push('/kartu'),
+                    onTap: () => context.push(
+                      isPaylater
+                          ? '/paylater-detail?cardId=${card.id}'
+                          : '/kartu',
+                    ),
                     pressedScale: 0.97,
                     child: SizedBox(
                       width: 176,
@@ -171,7 +189,7 @@ class DashboardCardsStrip extends ConsumerWidget {
                                 ),
                                 const Spacer(),
                                 Text(
-                                  card.kind.label,
+                                  badgeLabel,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     color: Colors.white.withValues(alpha: 0.72),
                                     fontWeight: FontWeight.w600,
@@ -203,13 +221,11 @@ class DashboardCardsStrip extends ConsumerWidget {
                                 SafeCurrencyText(
                                   balanceHidden
                                       ? _maskedAmount
-                                      : CurrencyFormatter.format(balance),
+                                      : CurrencyFormatter.format(amount),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: -0.4,
-                                    color: balance < 0 && !balanceHidden
-                                        ? _negativeBalanceTint
-                                        : Colors.white,
+                                    color: amountColor,
                                     fontFeatures: const [
                                       FontFeature.tabularFigures(),
                                     ],

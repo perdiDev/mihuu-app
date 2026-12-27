@@ -13,6 +13,7 @@ import '../../../transactions/presentation/providers/transaction_providers.dart'
 import '../../domain/entities/card_entity.dart';
 import '../../domain/repositories/card_repository.dart';
 import '../providers/card_providers.dart';
+import '../providers/paylater_providers.dart';
 import 'card_form_sheet.dart';
 import 'card_icon_helper.dart';
 import 'wallet_transfer_sheet.dart';
@@ -65,7 +66,12 @@ class _CardActionSheet extends ConsumerWidget {
     );
     final card = summary.card;
     final accent = Color(card.colorHex);
-    final balance = summary.currentBalance;
+    final paylaterSummary = card.isPaylater
+        ? ref.watch(paylaterAccountByCardIdProvider(card.id))
+        : null;
+    final balance = card.isPaylater
+        ? (paylaterSummary?.availableLimit ?? card.creditLimit)
+        : summary.currentBalance;
     final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return Container(
@@ -189,7 +195,9 @@ class _CardActionSheet extends ConsumerWidget {
                 Row(
                   children: [
                     Text(
-                      isEn ? 'Current balance' : 'Saldo saat ini',
+                      card.isPaylater
+                          ? (isEn ? 'Available limit' : 'Limit tersedia')
+                          : (isEn ? 'Current balance' : 'Saldo saat ini'),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -237,41 +245,89 @@ class _CardActionSheet extends ConsumerWidget {
                 const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(
-                      child: _SummaryMetric(
-                        label: isEn ? 'Initial' : 'Saldo awal',
-                        value: balanceHidden
-                            ? _maskedAmount
-                            : CurrencyFormatter.format(card.initialBalance),
-                        color: theme.colorScheme.onSurface,
+                    if (card.isPaylater) ...[
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: isEn ? 'Used' : 'Terpakai',
+                          value: balanceHidden
+                              ? _maskedAmount
+                              : CurrencyFormatter.format(
+                                  paylaterSummary?.usedLimit ?? 0,
+                                ),
+                          color: ds.expenseColor,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _SummaryMetric(
-                        label: isEn ? 'Income' : 'Masuk',
-                        value: balanceHidden
-                            ? _maskedAmount
-                            : CurrencyFormatter.format(summary.totalIncome),
-                        color: ds.incomeColor,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: 'Limit',
+                          value: balanceHidden
+                              ? _maskedAmount
+                              : CurrencyFormatter.format(card.creditLimit),
+                          color: theme.colorScheme.onSurface,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _SummaryMetric(
-                        label: isEn ? 'Expense' : 'Keluar',
-                        value: balanceHidden
-                            ? _maskedAmount
-                            : CurrencyFormatter.format(summary.totalExpense),
-                        color: ds.expenseColor,
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: isEn ? 'Cutoff / Due' : 'Cetak / Tempo',
+                          value:
+                              '${card.billingDay ?? '-'} / ${card.dueDay ?? '-'}',
+                          color: theme.colorScheme.primary,
+                        ),
                       ),
-                    ),
+                    ] else ...[
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: isEn ? 'Initial' : 'Saldo awal',
+                          value: balanceHidden
+                              ? _maskedAmount
+                              : CurrencyFormatter.format(card.initialBalance),
+                          color: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: isEn ? 'Income' : 'Masuk',
+                          value: balanceHidden
+                              ? _maskedAmount
+                              : CurrencyFormatter.format(summary.totalIncome),
+                          color: ds.incomeColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _SummaryMetric(
+                          label: isEn ? 'Expense' : 'Keluar',
+                          value: balanceHidden
+                              ? _maskedAmount
+                              : CurrencyFormatter.format(summary.totalExpense),
+                          color: ds.expenseColor,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
+          if (card.isPaylater) ...[
+            _ManagementRow(
+              icon: LucideIcons.receiptText,
+              label: isEn
+                  ? 'View PayLater Statements'
+                  : 'Lihat Tagihan PayLater',
+              color: theme.colorScheme.primary,
+              onTap: () {
+                Navigator.of(context).pop();
+                if (!parentContext.mounted) return;
+                parentContext.push('/paylater-detail?cardId=${card.id}');
+              },
+            ),
+            const SizedBox(height: 10),
+          ],
           Row(
             children: [
               Expanded(
@@ -588,12 +644,12 @@ class _ManagementRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: backgroundColor ??
-              theme.colorScheme.onSurface.withValues(alpha: 0.035),
+              theme.colorScheme.onSurface.withValues(alpha: 0.045),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
             color: backgroundColor != null
                 ? color.withValues(alpha: 0.18)
-                : ds.cardBorder.withValues(alpha: 0.45),
+                : ds.cardBorder.withValues(alpha: 0.55),
           ),
         ),
         child: Row(

@@ -29,6 +29,7 @@ import 'card_icon_helper.dart';
 Future<void> showWalletTransferSheet(
   BuildContext context, {
   int? initialFromCardId,
+  String? editTransferGroupId,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -37,14 +38,19 @@ Future<void> showWalletTransferSheet(
     backgroundColor: Colors.transparent,
     builder: (_) => _WalletTransferSheet(
       initialFromCardId: initialFromCardId,
+      editTransferGroupId: editTransferGroupId,
     ),
   );
 }
 
 class _WalletTransferSheet extends ConsumerStatefulWidget {
-  const _WalletTransferSheet({this.initialFromCardId});
+  const _WalletTransferSheet({
+    this.initialFromCardId,
+    this.editTransferGroupId,
+  });
 
   final int? initialFromCardId;
+  final String? editTransferGroupId;
 
   @override
   ConsumerState<_WalletTransferSheet> createState() =>
@@ -67,13 +73,95 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
   double _swapTurns = 0;
   bool _saving = false;
   bool _scanning = false;
+  bool _loadingEdit = false;
   String? _error;
+
+  int? _origFromCardId;
+  int? _origToCardId;
+  int _origAmount = 0;
+  int _origAdminFee = 0;
+
+  bool get _isEditMode => widget.editTransferGroupId != null;
 
   @override
   void initState() {
     super.initState();
     _selectedDateTime = DateTime.now();
     _fromCardId = widget.initialFromCardId;
+    if (_isEditMode) {
+      _loadingEdit = true;
+      Future.microtask(_loadExistingTransfer);
+    }
+  }
+
+  Future<void> _loadExistingTransfer() async {
+    final groupId = widget.editTransferGroupId;
+    if (groupId == null) return;
+    try {
+      final useCase = ref.read(executeWalletTransferUseCaseProvider);
+      final record = await useCase.loadByGroupId(groupId);
+      if (!mounted) return;
+      if (record == null) {
+        setState(() {
+          _loadingEdit = false;
+          _error = 'Data transfer tidak ditemukan.';
+        });
+        return;
+      }
+      setState(() {
+        _fromCardId = record.fromCardId;
+        _toCardId = record.toCardId;
+        _origFromCardId = record.fromCardId;
+        _origToCardId = record.toCardId;
+        _origAmount = record.amount;
+        _origAdminFee = record.adminFee;
+        _setFormattedAmount(record.amount);
+        if (_adminFeePresets.contains(record.adminFee)) {
+          _selectedFeePreset = record.adminFee;
+          _customFeeActive = false;
+          _feeCtrl.clear();
+        } else {
+          _customFeeActive = true;
+          final formattedFee =
+              RupiahInputFormatter.formatDigits(record.adminFee.toString());
+          _feeCtrl.value = TextEditingValue(
+            text: formattedFee,
+            selection: TextSelection.collapsed(offset: formattedFee.length),
+          );
+        }
+        _selectedDateTime = record.occurredAt;
+        _noteCtrl.text = record.note ?? '';
+        _loadingEdit = false;
+      });
+    } on Exception {
+      if (!mounted) return;
+      setState(() {
+        _loadingEdit = false;
+        _error = 'Gagal memuat data transfer.';
+      });
+    }
+  }
+
+  int _effectiveFromBalance(CardBalanceSummary fromSummary) {
+    var balance = fromSummary.currentBalance;
+    if (_isEditMode && _origFromCardId == fromSummary.card.id) {
+      balance += _origAmount + _origAdminFee;
+    }
+    if (_isEditMode && _origToCardId == fromSummary.card.id) {
+      balance -= _origAmount;
+    }
+    return balance;
+  }
+
+  int _effectiveToBalance(CardBalanceSummary toSummary) {
+    var balance = toSummary.currentBalance;
+    if (_isEditMode && _origToCardId == toSummary.card.id) {
+      balance -= _origAmount;
+    }
+    if (_isEditMode && _origFromCardId == toSummary.card.id) {
+      balance += _origAmount + _origAdminFee;
+    }
+    return balance;
   }
 
   @override
@@ -273,6 +361,16 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
       setState(() => _error = s.transferErrorInvalidAmount);
       return;
     }
+    final preview = ExecuteWalletTransferUseCase.computePreview(
+      fromBalance: _effectiveFromBalance(fromSummary),
+      toBalance: _effectiveToBalance(toSummary),
+      amount: amount,
+      adminFee: adminFee,
+    );
+    if (preview.isInsufficientBalance) {
+      setState(() => _error = s.transferInsufficientBalanceWarning);
+      return;
+    }
 
     setState(() {
       _saving = true;
@@ -317,32 +415,62 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
 
       final customNote = _noteCtrl.text.trim();
       final useCase = ref.read(executeWalletTransferUseCaseProvider);
-      await useCase(
-        fromCardId: fromCard.id,
-        toCardId: toCard.id,
-        amount: amount,
-        expenseCategoryId: transferExpenseCat.id,
-        incomeCategoryId: transferIncomeCat.id,
-        occurredAt: _selectedDateTime,
-        outgoingTitle: isWithdrawal
-            ? s.transferCashWithdrawalOutgoingTitle(toCard.name)
-            : s.transferOutgoingTitle(toCard.name),
-        incomingTitle: isWithdrawal
-            ? s.transferCashWithdrawalIncomingTitle(fromCard.name)
-            : s.transferIncomingTitle(fromCard.name),
-        outgoingNote: customNote.isEmpty
-            ? s.transferDefaultOutgoingNote(fromCard.name, toCard.name)
-            : customNote,
-        incomingNote: customNote.isEmpty
-            ? s.transferDefaultIncomingNote(fromCard.name)
-            : customNote,
-        adminFee: adminFee,
-        adminFeeCategoryId: adminFee > 0 ? adminFeeCat.id : null,
-        adminFeeTitle: adminFee > 0
-            ? s.transferAdminFeeTxTitle(fromCard.name, toCard.name)
-            : null,
-        adminFeeNote: adminFee > 0 ? s.transferAdminFeeNoteHint : null,
-      );
+      if (_isEditMode) {
+        await useCase.update(
+          transferGroupId: widget.editTransferGroupId!,
+          fromCardId: fromCard.id,
+          toCardId: toCard.id,
+          amount: amount,
+          expenseCategoryId: transferExpenseCat.id,
+          incomeCategoryId: transferIncomeCat.id,
+          occurredAt: _selectedDateTime,
+          outgoingTitle: isWithdrawal
+              ? s.transferCashWithdrawalOutgoingTitle(toCard.name)
+              : s.transferOutgoingTitle(toCard.name),
+          incomingTitle: isWithdrawal
+              ? s.transferCashWithdrawalIncomingTitle(fromCard.name)
+              : s.transferIncomingTitle(fromCard.name),
+          outgoingNote: customNote.isEmpty
+              ? s.transferDefaultOutgoingNote(fromCard.name, toCard.name)
+              : customNote,
+          incomingNote: customNote.isEmpty
+              ? s.transferDefaultIncomingNote(fromCard.name)
+              : customNote,
+          adminFee: adminFee,
+          adminFeeCategoryId: adminFee > 0 ? adminFeeCat.id : null,
+          adminFeeTitle: adminFee > 0
+              ? s.transferAdminFeeTxTitle(fromCard.name, toCard.name)
+              : null,
+          adminFeeNote: adminFee > 0 ? s.transferAdminFeeNoteHint : null,
+        );
+      } else {
+        await useCase(
+          fromCardId: fromCard.id,
+          toCardId: toCard.id,
+          amount: amount,
+          expenseCategoryId: transferExpenseCat.id,
+          incomeCategoryId: transferIncomeCat.id,
+          occurredAt: _selectedDateTime,
+          outgoingTitle: isWithdrawal
+              ? s.transferCashWithdrawalOutgoingTitle(toCard.name)
+              : s.transferOutgoingTitle(toCard.name),
+          incomingTitle: isWithdrawal
+              ? s.transferCashWithdrawalIncomingTitle(fromCard.name)
+              : s.transferIncomingTitle(fromCard.name),
+          outgoingNote: customNote.isEmpty
+              ? s.transferDefaultOutgoingNote(fromCard.name, toCard.name)
+              : customNote,
+          incomingNote: customNote.isEmpty
+              ? s.transferDefaultIncomingNote(fromCard.name)
+              : customNote,
+          adminFee: adminFee,
+          adminFeeCategoryId: adminFee > 0 ? adminFeeCat.id : null,
+          adminFeeTitle: adminFee > 0
+              ? s.transferAdminFeeTxTitle(fromCard.name, toCard.name)
+              : null,
+          adminFeeNote: adminFee > 0 ? s.transferAdminFeeNoteHint : null,
+        );
+      }
 
       HapticFeedback.mediumImpact();
       if (!mounted) return;
@@ -350,12 +478,16 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
       final formattedAmount = CurrencyFormatter.format(amount);
       showMihuuToast(
         context,
-        adminFee > 0
-            ? s.transferSuccessWithFeeToast(
-                formattedAmount,
-                CurrencyFormatter.format(adminFee),
-              )
-            : s.transferSuccessToast(formattedAmount),
+        _isEditMode
+            ? (s.language.isEnglish
+                ? 'Transfer updated.'
+                : 'Transfer berhasil diperbarui.')
+            : (adminFee > 0
+                ? s.transferSuccessWithFeeToast(
+                    formattedAmount,
+                    CurrencyFormatter.format(adminFee),
+                  )
+                : s.transferSuccessToast(formattedAmount)),
       );
     } on TransactionFailure catch (e) {
       if (!mounted) return;
@@ -604,8 +736,8 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
               final amount = _parseAmount();
               final adminFee = _parseAdminFee();
               final preview = ExecuteWalletTransferUseCase.computePreview(
-                fromBalance: fromSummary.currentBalance,
-                toBalance: toSummary.currentBalance,
+                fromBalance: _effectiveFromBalance(fromSummary),
+                toBalance: _effectiveToBalance(toSummary),
                 amount: amount,
                 adminFee: adminFee,
               );
@@ -636,9 +768,13 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                       children: [
                         Expanded(
                           child: Text(
-                            isWithdrawal
-                                ? s.transferCashWithdrawalTitle
-                                : s.transferSheetTitle,
+                            _isEditMode
+                                ? (s.language.isEnglish
+                                    ? 'Edit Transfer'
+                                    : 'Edit Transfer')
+                                : (isWithdrawal
+                                    ? s.transferCashWithdrawalTitle
+                                    : s.transferSheetTitle),
                             style: theme.textTheme.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
                               letterSpacing: -0.4,
@@ -935,13 +1071,18 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
                     MihuuButton(
                       label: _saving
                           ? s.transferSavingButton
-                          : (isWithdrawal
-                              ? s.transferSubmitCashWithdrawalButton
-                              : s.transferSubmitButton),
+                          : (_isEditMode
+                              ? (s.language.isEnglish
+                                  ? 'Save Changes'
+                                  : 'Simpan Perubahan')
+                              : (isWithdrawal
+                                  ? s.transferSubmitCashWithdrawalButton
+                                  : s.transferSubmitButton)),
                       icon: LucideIcons.arrowLeftRight,
                       expand: true,
-                      onPressed:
-                          _saving ? null : () => _submit(s, summaries),
+                      onPressed: (_saving || _loadingEdit)
+                          ? null
+                          : () => _submit(s, summaries),
                     ),
                   ],
                 ),
