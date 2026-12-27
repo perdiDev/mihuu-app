@@ -6,6 +6,7 @@ class SavingsGoalEntity {
     required this.currentAmount,
     required this.iconKey,
     required this.colorHex,
+    this.defaultCardId,
     this.targetDate,
     required this.isCompleted,
     required this.createdAt,
@@ -18,6 +19,7 @@ class SavingsGoalEntity {
   final int currentAmount;
   final String iconKey;
   final int colorHex;
+  final int? defaultCardId;
   final DateTime? targetDate;
   final bool isCompleted;
   final DateTime createdAt;
