@@ -68,8 +68,8 @@ class BottomNavConfig {
     'beranda',
     'riwayat',
     'budget',
+    'kartu',
     'dashboard',
-    'pengaturan',
   ];
 
   static const List<BottomNavItemMeta> allItems = [
@@ -113,7 +113,6 @@ class BottomNavConfig {
       routePath: '/pengaturan',
       description: 'Tema, backup offline, privasi & kustomisasi',
       descriptionEn: 'Theme, offline backup, privacy & customization',
-      locked: true,
     ),
     BottomNavItemMeta(
       id: BottomNavTabId.kartu,
@@ -176,7 +175,8 @@ class BottomNavConfig {
 
   /// Sanitizes user-supplied IDs:
   /// - drops unknown & duplicate IDs
-  /// - guarantees locked items (`beranda`, `pengaturan`) are always present
+  /// - guarantees locked items (`beranda`) are always present
+  /// - if `pengaturan` is included, locks it at the very end
   /// - keeps between [minItems] and [maxItems] items
   /// - falls back to [defaultIds] if input produces fewer than [minItems]
   static List<String> normalizeIds(List<String> rawIds) {
@@ -234,6 +234,13 @@ class BottomNavConfig {
           }
         }
       }
+    }
+
+    // Always pin `pengaturan` at the very end when it is active in the navbar.
+    final pengIdx = result.indexOf(BottomNavTabId.pengaturan.name);
+    if (pengIdx != -1 && pengIdx != result.length - 1) {
+      result.removeAt(pengIdx);
+      result.add(BottomNavTabId.pengaturan.name);
     }
 
     return List.unmodifiable(result);

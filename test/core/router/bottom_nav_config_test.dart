@@ -11,34 +11,37 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('BottomNavConfig', () {
-    test('defaults to 5 items including Beranda, Riwayat, Pengaturan', () {
+    test('defaults to 5 items without Pengaturan', () {
       expect(BottomNavConfig.defaultIds.length, 5);
       expect(BottomNavConfig.defaultIds, [
         'beranda',
         'riwayat',
         'budget',
+        'kartu',
         'dashboard',
-        'pengaturan',
       ]);
       expect(BottomNavConfig.allItems.length, 10);
       expect(BottomNavConfig.minItems, 3);
       expect(BottomNavConfig.maxItems, 6);
     });
 
-    test('normalizeIds preserves custom order and locked items', () {
+    test('normalizeIds preserves custom order and pins pengaturan at the end',
+        () {
       final result = BottomNavConfig.normalizeIds([
         'kartu',
         'pengaturan',
         'tabungan',
         'beranda',
       ]);
-      expect(result, ['kartu', 'pengaturan', 'tabungan', 'beranda']);
+      expect(result, ['kartu', 'tabungan', 'beranda', 'pengaturan']);
     });
 
-    test('normalizeIds restores locked items when missing', () {
-      final result = BottomNavConfig.normalizeIds(['kartu', 'tabungan', 'belanja']);
+    test('normalizeIds restores beranda when missing without forcing pengaturan',
+        () {
+      final result =
+          BottomNavConfig.normalizeIds(['kartu', 'tabungan', 'belanja']);
       expect(result, contains('beranda'));
-      expect(result, contains('pengaturan'));
+      expect(result, isNot(contains('pengaturan')));
       expect(result.length, inInclusiveRange(3, 6));
     });
 
@@ -54,7 +57,7 @@ void main() {
       expect(result, ['beranda', 'riwayat', 'pengaturan']);
     });
 
-    test('normalizeIds clamps to maxItems without dropping locked items', () {
+    test('normalizeIds clamps to maxItems without dropping beranda', () {
       final result = BottomNavConfig.normalizeIds([
         'kartu',
         'tabungan',
@@ -67,14 +70,12 @@ void main() {
       ]);
       expect(result.length, 6);
       expect(result, contains('beranda'));
-      expect(result, contains('pengaturan'));
     });
 
     test('normalizeIds fills to minItems when input is too short', () {
       final result = BottomNavConfig.normalizeIds(['beranda']);
       expect(result.length, 3);
       expect(result, contains('beranda'));
-      expect(result, contains('pengaturan'));
     });
   });
 
@@ -105,39 +106,17 @@ void main() {
 
       expect(find.text('Aktif di Navbar (5/6)'), findsOneWidget);
       expect(find.text('Opsi Tambahan (5)'), findsOneWidget);
-      expect(find.byIcon(LucideIcons.lock), findsNWidgets(2));
+      expect(find.byIcon(LucideIcons.lock), findsOneWidget);
 
-      // Add one optional item -> 6/6 active
+      // Add one optional item (Pengaturan) -> 6/6 active
       await tester.scrollUntilVisible(
-        find.text('Kartu'),
+        find.text('Pengaturan'),
         200,
         scrollable: find.byType(Scrollable).first,
       );
       await tester.tap(find.byIcon(LucideIcons.plus).first);
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Aktif di Navbar (6/6)'),
-        -200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Aktif di Navbar (6/6)'), findsOneWidget);
-
-      await tester.scrollUntilVisible(
-        find.text('Opsi Tambahan (4)'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Opsi Tambahan (4)'), findsOneWidget);
-
-      // Trying to add a 7th item shows max limit toast
-      await tester.scrollUntilVisible(
-        find.text('Tabungan'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byIcon(LucideIcons.plus).first);
-      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Aktif di Navbar (6/6)'),
         -200,

@@ -65,8 +65,8 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                   padding: const EdgeInsets.only(left: 4, bottom: 10),
                   child: Text(
                     isEn
-                        ? 'Hold & drag the grip icon to reorder. Home & Settings are always shown.'
-                        : 'Tahan & geser ikon garis untuk mengurutkan. Beranda & Pengaturan selalu tampil.',
+                        ? 'Hold & drag the grip icon to reorder. Home is always shown; Settings is locked at the end when active.'
+                        : 'Tahan & geser ikon garis untuk mengurutkan. Beranda selalu tampil; Pengaturan otomatis terkunci di akhir jika aktif.',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),
@@ -78,6 +78,10 @@ class NavbarCustomizerScreen extends ConsumerWidget {
                   buildDefaultDragHandles: false,
                   itemCount: normalizedIds.length,
                   onReorderItem: (oldIndex, newIndex) {
+                    if (normalizedIds[oldIndex] ==
+                        BottomNavTabId.pengaturan.name) {
+                      return;
+                    }
                     final next = List<String>.from(normalizedIds);
                     final item = next.removeAt(oldIndex);
                     next.insert(newIndex, item);
@@ -257,21 +261,32 @@ class _ActiveNavTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
+    final isPinnedEnd = meta.id == BottomNavTabId.pengaturan;
     return MihuuSurfaceCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       child: Row(
         children: [
-          ReorderableDragStartListener(
-            index: index,
-            child: Padding(
+          if (isPinnedEnd)
+            Padding(
               padding: const EdgeInsets.all(6),
               child: Icon(
-                LucideIcons.gripVertical,
-                size: 18,
+                LucideIcons.lock,
+                size: 16,
                 color: colorScheme.onSurfaceVariant,
               ),
+            )
+          else
+            ReorderableDragStartListener(
+              index: index,
+              child: Padding(
+                padding: const EdgeInsets.all(6),
+                child: Icon(
+                  LucideIcons.gripVertical,
+                  size: 18,
+                  color: colorScheme.onSurfaceVariant,
+                ),
+              ),
             ),
-          ),
           const SizedBox(width: 4),
           Container(
             width: 36,
