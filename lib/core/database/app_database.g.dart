@@ -13537,6 +13537,19 @@ class $PaylaterPaymentsTable extends PaylaterPayments
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _interestTransactionIdMeta =
+      const VerificationMeta('interestTransactionId');
+  @override
+  late final GeneratedColumn<int> interestTransactionId = GeneratedColumn<int>(
+    'interest_transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE SET NULL',
+    ),
+  );
   static const VerificationMeta _lateFeeTransactionIdMeta =
       const VerificationMeta('lateFeeTransactionId');
   @override
@@ -13584,6 +13597,7 @@ class $PaylaterPaymentsTable extends PaylaterPayments
     lateFee,
     paidAt,
     transferGroupId,
+    interestTransactionId,
     lateFeeTransactionId,
     note,
     createdAt,
@@ -13691,6 +13705,15 @@ class $PaylaterPaymentsTable extends PaylaterPayments
         ),
       );
     }
+    if (data.containsKey('interest_transaction_id')) {
+      context.handle(
+        _interestTransactionIdMeta,
+        interestTransactionId.isAcceptableOrUnknown(
+          data['interest_transaction_id']!,
+          _interestTransactionIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('late_fee_transaction_id')) {
       context.handle(
         _lateFeeTransactionIdMeta,
@@ -13765,6 +13788,10 @@ class $PaylaterPaymentsTable extends PaylaterPayments
         DriftSqlType.string,
         data['${effectivePrefix}transfer_group_id'],
       ),
+      interestTransactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}interest_transaction_id'],
+      ),
       lateFeeTransactionId: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}late_fee_transaction_id'],
@@ -13798,6 +13825,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
   final int lateFee;
   final DateTime paidAt;
   final String? transferGroupId;
+  final int? interestTransactionId;
   final int? lateFeeTransactionId;
   final String? note;
   final DateTime createdAt;
@@ -13813,6 +13841,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
     required this.lateFee,
     required this.paidAt,
     this.transferGroupId,
+    this.interestTransactionId,
     this.lateFeeTransactionId,
     this.note,
     required this.createdAt,
@@ -13834,6 +13863,9 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
     map['paid_at'] = Variable<DateTime>(paidAt);
     if (!nullToAbsent || transferGroupId != null) {
       map['transfer_group_id'] = Variable<String>(transferGroupId);
+    }
+    if (!nullToAbsent || interestTransactionId != null) {
+      map['interest_transaction_id'] = Variable<int>(interestTransactionId);
     }
     if (!nullToAbsent || lateFeeTransactionId != null) {
       map['late_fee_transaction_id'] = Variable<int>(lateFeeTransactionId);
@@ -13862,6 +13894,9 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
       transferGroupId: transferGroupId == null && nullToAbsent
           ? const Value.absent()
           : Value(transferGroupId),
+      interestTransactionId: interestTransactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(interestTransactionId),
       lateFeeTransactionId: lateFeeTransactionId == null && nullToAbsent
           ? const Value.absent()
           : Value(lateFeeTransactionId),
@@ -13887,6 +13922,9 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
       lateFee: serializer.fromJson<int>(json['lateFee']),
       paidAt: serializer.fromJson<DateTime>(json['paidAt']),
       transferGroupId: serializer.fromJson<String?>(json['transferGroupId']),
+      interestTransactionId: serializer.fromJson<int?>(
+        json['interestTransactionId'],
+      ),
       lateFeeTransactionId: serializer.fromJson<int?>(
         json['lateFeeTransactionId'],
       ),
@@ -13909,6 +13947,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
       'lateFee': serializer.toJson<int>(lateFee),
       'paidAt': serializer.toJson<DateTime>(paidAt),
       'transferGroupId': serializer.toJson<String?>(transferGroupId),
+      'interestTransactionId': serializer.toJson<int?>(interestTransactionId),
       'lateFeeTransactionId': serializer.toJson<int?>(lateFeeTransactionId),
       'note': serializer.toJson<String?>(note),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -13927,6 +13966,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
     int? lateFee,
     DateTime? paidAt,
     Value<String?> transferGroupId = const Value.absent(),
+    Value<int?> interestTransactionId = const Value.absent(),
     Value<int?> lateFeeTransactionId = const Value.absent(),
     Value<String?> note = const Value.absent(),
     DateTime? createdAt,
@@ -13944,6 +13984,9 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
     transferGroupId: transferGroupId.present
         ? transferGroupId.value
         : this.transferGroupId,
+    interestTransactionId: interestTransactionId.present
+        ? interestTransactionId.value
+        : this.interestTransactionId,
     lateFeeTransactionId: lateFeeTransactionId.present
         ? lateFeeTransactionId.value
         : this.lateFeeTransactionId,
@@ -13975,6 +14018,9 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
       transferGroupId: data.transferGroupId.present
           ? data.transferGroupId.value
           : this.transferGroupId,
+      interestTransactionId: data.interestTransactionId.present
+          ? data.interestTransactionId.value
+          : this.interestTransactionId,
       lateFeeTransactionId: data.lateFeeTransactionId.present
           ? data.lateFeeTransactionId.value
           : this.lateFeeTransactionId,
@@ -13997,6 +14043,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
           ..write('lateFee: $lateFee, ')
           ..write('paidAt: $paidAt, ')
           ..write('transferGroupId: $transferGroupId, ')
+          ..write('interestTransactionId: $interestTransactionId, ')
           ..write('lateFeeTransactionId: $lateFeeTransactionId, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt')
@@ -14017,6 +14064,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
     lateFee,
     paidAt,
     transferGroupId,
+    interestTransactionId,
     lateFeeTransactionId,
     note,
     createdAt,
@@ -14036,6 +14084,7 @@ class PaylaterPayment extends DataClass implements Insertable<PaylaterPayment> {
           other.lateFee == this.lateFee &&
           other.paidAt == this.paidAt &&
           other.transferGroupId == this.transferGroupId &&
+          other.interestTransactionId == this.interestTransactionId &&
           other.lateFeeTransactionId == this.lateFeeTransactionId &&
           other.note == this.note &&
           other.createdAt == this.createdAt);
@@ -14053,6 +14102,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
   final Value<int> lateFee;
   final Value<DateTime> paidAt;
   final Value<String?> transferGroupId;
+  final Value<int?> interestTransactionId;
   final Value<int?> lateFeeTransactionId;
   final Value<String?> note;
   final Value<DateTime> createdAt;
@@ -14068,6 +14118,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
     this.lateFee = const Value.absent(),
     this.paidAt = const Value.absent(),
     this.transferGroupId = const Value.absent(),
+    this.interestTransactionId = const Value.absent(),
     this.lateFeeTransactionId = const Value.absent(),
     this.note = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -14084,6 +14135,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
     this.lateFee = const Value.absent(),
     required DateTime paidAt,
     this.transferGroupId = const Value.absent(),
+    this.interestTransactionId = const Value.absent(),
     this.lateFeeTransactionId = const Value.absent(),
     this.note = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -14104,6 +14156,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
     Expression<int>? lateFee,
     Expression<DateTime>? paidAt,
     Expression<String>? transferGroupId,
+    Expression<int>? interestTransactionId,
     Expression<int>? lateFeeTransactionId,
     Expression<String>? note,
     Expression<DateTime>? createdAt,
@@ -14120,6 +14173,8 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
       if (lateFee != null) 'late_fee': lateFee,
       if (paidAt != null) 'paid_at': paidAt,
       if (transferGroupId != null) 'transfer_group_id': transferGroupId,
+      if (interestTransactionId != null)
+        'interest_transaction_id': interestTransactionId,
       if (lateFeeTransactionId != null)
         'late_fee_transaction_id': lateFeeTransactionId,
       if (note != null) 'note': note,
@@ -14139,6 +14194,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
     Value<int>? lateFee,
     Value<DateTime>? paidAt,
     Value<String?>? transferGroupId,
+    Value<int?>? interestTransactionId,
     Value<int?>? lateFeeTransactionId,
     Value<String?>? note,
     Value<DateTime>? createdAt,
@@ -14155,6 +14211,8 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
       lateFee: lateFee ?? this.lateFee,
       paidAt: paidAt ?? this.paidAt,
       transferGroupId: transferGroupId ?? this.transferGroupId,
+      interestTransactionId:
+          interestTransactionId ?? this.interestTransactionId,
       lateFeeTransactionId: lateFeeTransactionId ?? this.lateFeeTransactionId,
       note: note ?? this.note,
       createdAt: createdAt ?? this.createdAt,
@@ -14197,6 +14255,11 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
     if (transferGroupId.present) {
       map['transfer_group_id'] = Variable<String>(transferGroupId.value);
     }
+    if (interestTransactionId.present) {
+      map['interest_transaction_id'] = Variable<int>(
+        interestTransactionId.value,
+      );
+    }
     if (lateFeeTransactionId.present) {
       map['late_fee_transaction_id'] = Variable<int>(
         lateFeeTransactionId.value,
@@ -14225,6 +14288,7 @@ class PaylaterPaymentsCompanion extends UpdateCompanion<PaylaterPayment> {
           ..write('lateFee: $lateFee, ')
           ..write('paidAt: $paidAt, ')
           ..write('transferGroupId: $transferGroupId, ')
+          ..write('interestTransactionId: $interestTransactionId, ')
           ..write('lateFeeTransactionId: $lateFeeTransactionId, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt')
@@ -14492,6 +14556,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'cards',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('paylater_payments', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('paylater_payments', kind: UpdateKind.update)],
@@ -16419,19 +16490,43 @@ final class $$TransactionsTableReferences
   }
 
   static MultiTypedResultKey<$PaylaterPaymentsTable, List<PaylaterPayment>>
-  _paylaterPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.paylaterPayments,
-    aliasName: 'transactions__id__paylater_payments__late_fee_transaction_id',
-  );
+  _paylaterInterestPaymentsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.paylaterPayments,
+        aliasName:
+            'transactions__id__paylater_payments__interest_transaction_id',
+      );
 
-  $$PaylaterPaymentsTableProcessedTableManager get paylaterPaymentsRefs {
+  $$PaylaterPaymentsTableProcessedTableManager get paylaterInterestPayments {
+    final manager =
+        $$PaylaterPaymentsTableTableManager($_db, $_db.paylaterPayments).filter(
+          (f) => f.interestTransactionId.id.sqlEquals($_itemColumn<int>('id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _paylaterInterestPaymentsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PaylaterPaymentsTable, List<PaylaterPayment>>
+  _paylaterLateFeePaymentsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.paylaterPayments,
+        aliasName:
+            'transactions__id__paylater_payments__late_fee_transaction_id',
+      );
+
+  $$PaylaterPaymentsTableProcessedTableManager get paylaterLateFeePayments {
     final manager =
         $$PaylaterPaymentsTableTableManager($_db, $_db.paylaterPayments).filter(
           (f) => f.lateFeeTransactionId.id.sqlEquals($_itemColumn<int>('id')!),
         );
 
     final cache = $_typedResult.readTableOrNull(
-      _paylaterPaymentsRefsTable($_db),
+      _paylaterLateFeePaymentsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -16656,7 +16751,32 @@ class $$TransactionsTableFilterComposer
     return f(composer);
   }
 
-  Expression<bool> paylaterPaymentsRefs(
+  Expression<bool> paylaterInterestPayments(
+    Expression<bool> Function($$PaylaterPaymentsTableFilterComposer f) f,
+  ) {
+    final $$PaylaterPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.paylaterPayments,
+      getReferencedColumn: (t) => t.interestTransactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PaylaterPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.paylaterPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> paylaterLateFeePayments(
     Expression<bool> Function($$PaylaterPaymentsTableFilterComposer f) f,
   ) {
     final $$PaylaterPaymentsTableFilterComposer composer = $composerBuilder(
@@ -17013,7 +17133,32 @@ class $$TransactionsTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> paylaterPaymentsRefs<T extends Object>(
+  Expression<T> paylaterInterestPayments<T extends Object>(
+    Expression<T> Function($$PaylaterPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$PaylaterPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.paylaterPayments,
+      getReferencedColumn: (t) => t.interestTransactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PaylaterPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.paylaterPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> paylaterLateFeePayments<T extends Object>(
     Expression<T> Function($$PaylaterPaymentsTableAnnotationComposer a) f,
   ) {
     final $$PaylaterPaymentsTableAnnotationComposer composer = $composerBuilder(
@@ -17058,7 +17203,8 @@ class $$TransactionsTableTableManager
             bool trackedItemsRefs,
             bool transactionSplitsRefs,
             bool paylaterEntriesRefs,
-            bool paylaterPaymentsRefs,
+            bool paylaterInterestPayments,
+            bool paylaterLateFeePayments,
           })
         > {
   $$TransactionsTableTableManager(_$AppDatabase db, $TransactionsTable table)
@@ -17171,7 +17317,8 @@ class $$TransactionsTableTableManager
                 trackedItemsRefs = false,
                 transactionSplitsRefs = false,
                 paylaterEntriesRefs = false,
-                paylaterPaymentsRefs = false,
+                paylaterInterestPayments = false,
+                paylaterLateFeePayments = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -17179,7 +17326,8 @@ class $$TransactionsTableTableManager
                     if (trackedItemsRefs) db.trackedItems,
                     if (transactionSplitsRefs) db.transactionSplits,
                     if (paylaterEntriesRefs) db.paylaterEntries,
-                    if (paylaterPaymentsRefs) db.paylaterPayments,
+                    if (paylaterInterestPayments) db.paylaterPayments,
+                    if (paylaterLateFeePayments) db.paylaterPayments,
                   ],
                   addJoins:
                       <
@@ -17284,7 +17432,7 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
-                      if (paylaterPaymentsRefs)
+                      if (paylaterInterestPayments)
                         await $_getPrefetchedDataByColumns<
                           Transaction,
                           $TransactionsTable,
@@ -17293,13 +17441,33 @@ class $$TransactionsTableTableManager
                         >(
                           currentTable: table,
                           referencedTable: $$TransactionsTableReferences
-                              ._paylaterPaymentsRefsTable(db),
+                              ._paylaterInterestPaymentsTable(db),
                           managerFromTypedResult: (p0) =>
                               $$TransactionsTableReferences(
                                 db,
                                 table,
                                 p0,
-                              ).paylaterPaymentsRefs,
+                              ).paylaterInterestPayments,
+                          currentColumn: 'id',
+                          referencedColumn: 'interest_transaction_id',
+                          typedResults: items,
+                        ),
+                      if (paylaterLateFeePayments)
+                        await $_getPrefetchedDataByColumns<
+                          Transaction,
+                          $TransactionsTable,
+                          PaylaterPayment,
+                          $PaylaterPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._paylaterLateFeePaymentsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).paylaterLateFeePayments,
                           currentColumn: 'id',
                           referencedColumn: 'late_fee_transaction_id',
                           typedResults: items,
@@ -17330,7 +17498,8 @@ typedef $$TransactionsTableProcessedTableManager =
         bool trackedItemsRefs,
         bool transactionSplitsRefs,
         bool paylaterEntriesRefs,
-        bool paylaterPaymentsRefs,
+        bool paylaterInterestPayments,
+        bool paylaterLateFeePayments,
       })
     >;
 typedef $$BudgetsTableCreateCompanionBuilder = BudgetsCompanion Function({
@@ -24364,6 +24533,7 @@ typedef $$PaylaterPaymentsTableCreateCompanionBuilder =
       Value<int> lateFee,
       required DateTime paidAt,
       Value<String?> transferGroupId,
+      Value<int?> interestTransactionId,
       Value<int?> lateFeeTransactionId,
       Value<String?> note,
       Value<DateTime> createdAt,
@@ -24381,6 +24551,7 @@ typedef $$PaylaterPaymentsTableUpdateCompanionBuilder =
       Value<int> lateFee,
       Value<DateTime> paidAt,
       Value<String?> transferGroupId,
+      Value<int?> interestTransactionId,
       Value<int?> lateFeeTransactionId,
       Value<String?> note,
       Value<DateTime> createdAt,
@@ -24423,6 +24594,27 @@ final class $$PaylaterPaymentsTableReferences
       $_db.cards,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_sourceCardIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _interestTransactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias(
+        'paylater_payments__interest_transaction_id__transactions__id',
+      );
+
+  $$TransactionsTableProcessedTableManager? get interestTransactionId {
+    final $_column = $_itemColumn<int>('interest_transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _interestTransactionIdTable($_db),
+    );
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -24552,6 +24744,29 @@ class $$PaylaterPaymentsTableFilterComposer
           }) => $$CardsTableFilterComposer(
             $db: $db,
             $table: $db.cards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get interestTransactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.interestTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -24695,6 +24910,29 @@ class $$PaylaterPaymentsTableOrderingComposer
     return composer;
   }
 
+  $$TransactionsTableOrderingComposer get interestTransactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.interestTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$TransactionsTableOrderingComposer get lateFeeTransactionId {
     final $$TransactionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -24817,6 +25055,29 @@ class $$PaylaterPaymentsTableAnnotationComposer
     return composer;
   }
 
+  $$TransactionsTableAnnotationComposer get interestTransactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.interestTransactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   $$TransactionsTableAnnotationComposer get lateFeeTransactionId {
     final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -24857,6 +25118,7 @@ class $$PaylaterPaymentsTableTableManager
           PrefetchHooks Function({
             bool cardId,
             bool sourceCardId,
+            bool interestTransactionId,
             bool lateFeeTransactionId,
           })
         > {
@@ -24886,6 +25148,7 @@ class $$PaylaterPaymentsTableTableManager
                 Value<int> lateFee = const Value.absent(),
                 Value<DateTime> paidAt = const Value.absent(),
                 Value<String?> transferGroupId = const Value.absent(),
+                Value<int?> interestTransactionId = const Value.absent(),
                 Value<int?> lateFeeTransactionId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -24901,6 +25164,7 @@ class $$PaylaterPaymentsTableTableManager
                 lateFee: lateFee,
                 paidAt: paidAt,
                 transferGroupId: transferGroupId,
+                interestTransactionId: interestTransactionId,
                 lateFeeTransactionId: lateFeeTransactionId,
                 note: note,
                 createdAt: createdAt,
@@ -24918,6 +25182,7 @@ class $$PaylaterPaymentsTableTableManager
                 Value<int> lateFee = const Value.absent(),
                 required DateTime paidAt,
                 Value<String?> transferGroupId = const Value.absent(),
+                Value<int?> interestTransactionId = const Value.absent(),
                 Value<int?> lateFeeTransactionId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -24933,6 +25198,7 @@ class $$PaylaterPaymentsTableTableManager
                 lateFee: lateFee,
                 paidAt: paidAt,
                 transferGroupId: transferGroupId,
+                interestTransactionId: interestTransactionId,
                 lateFeeTransactionId: lateFeeTransactionId,
                 note: note,
                 createdAt: createdAt,
@@ -24949,6 +25215,7 @@ class $$PaylaterPaymentsTableTableManager
               ({
                 cardId = false,
                 sourceCardId = false,
+                interestTransactionId = false,
                 lateFeeTransactionId = false,
               }) {
                 return PrefetchHooks(
@@ -24992,6 +25259,17 @@ class $$PaylaterPaymentsTableTableManager
                                 .id,
                           ) as T;
                         }
+                        if (interestTransactionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.interestTransactionId,
+                            referencedTable: $$PaylaterPaymentsTableReferences
+                                ._interestTransactionIdTable(db),
+                            referencedColumn: $$PaylaterPaymentsTableReferences
+                                ._interestTransactionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
                         if (lateFeeTransactionId) {
                           state = state.withJoin(
                             currentTable: table,
@@ -25030,6 +25308,7 @@ typedef $$PaylaterPaymentsTableProcessedTableManager =
       PrefetchHooks Function({
         bool cardId,
         bool sourceCardId,
+        bool interestTransactionId,
         bool lateFeeTransactionId,
       })
     >;

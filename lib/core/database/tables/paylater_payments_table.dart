@@ -29,6 +29,11 @@ class PaylaterPayments extends Table {
   IntColumn get lateFee => integer().withDefault(const Constant(0))();
   DateTimeColumn get paidAt => dateTime()();
   TextColumn get transferGroupId => text().nullable()();
+  @ReferenceName('paylaterInterestPayments')
+  IntColumn get interestTransactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
+  @ReferenceName('paylaterLateFeePayments')
   IntColumn get lateFeeTransactionId => integer()
       .nullable()
       .references(Transactions, #id, onDelete: KeyAction.setNull)();

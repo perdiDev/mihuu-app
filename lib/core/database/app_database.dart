@@ -89,7 +89,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -276,6 +276,13 @@ class AppDatabase extends _$AppDatabase {
         await _createIndexIfMissing(
           m,
           idxTransactionsNature,
+        );
+      }
+      if (from < 25 && await _hasTable('paylater_payments')) {
+        await _addColumnIfMissing(
+          m,
+          paylaterPayments,
+          paylaterPayments.interestTransactionId,
         );
       }
     },
