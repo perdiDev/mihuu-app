@@ -71,6 +71,9 @@ import '../../features/tips/presentation/screens/financial_tips_screen.dart';
 import '../../features/transactions/presentation/screens/transactions_history_screen.dart';
 import '../../features/transactions/presentation/screens/trash_screen.dart';
 import '../../features/warranty/presentation/screens/tracked_items_screen.dart';
+import '../../features/weekly_report/domain/weekly_report_calculator.dart';
+import '../../features/weekly_report/presentation/providers/weekly_report_reminder_provider.dart';
+import '../../features/weekly_report/presentation/screens/report_notifications_screen.dart';
 import '../../features/weekly_report/presentation/screens/weekly_report_screen.dart';
 import '../../features/worth_it/presentation/screens/worth_it_screen.dart';
 
@@ -150,7 +153,12 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/wrapped',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const MihuuWrappedScreen(),
+      builder: (context, state) {
+        final monthParam = state.uri.queryParameters['month'];
+        final targetMonth =
+            monthParam == null ? null : parseMonthlyWrappedKey(monthParam);
+        return MihuuWrappedScreen(targetMonth: targetMonth);
+      },
     ),
     GoRoute(
       path: '/tahan-beli',
@@ -226,9 +234,20 @@ final appRouter = GoRouter(
       builder: (context, state) => const FinancialTipsScreen(),
     ),
     GoRoute(
+      path: '/notifikasi-laporan',
+      parentNavigatorKey: rootNavigatorKey,
+      builder: (context, state) => const ReportNotificationsScreen(),
+    ),
+    GoRoute(
       path: '/rapor-mingguan',
       parentNavigatorKey: rootNavigatorKey,
-      builder: (context, state) => const WeeklyReportScreen(),
+      builder: (context, state) {
+        final dateParam = state.uri.queryParameters['date'];
+        final targetDate = dateParam == null
+            ? null
+            : WeeklyReportCalculator.parseReportWindowKey(dateParam);
+        return WeeklyReportScreen(targetDate: targetDate);
+      },
     ),
     GoRoute(
       path: '/sampah',
@@ -609,6 +628,9 @@ class _MihuuShellScaffoldState extends ConsumerState<_MihuuShellScaffold>
       userProfileProvider.select((state) => state.language),
     );
     final strings = AppStrings.of(language);
+    final hasUnseenWeeklyReport = ref.watch(
+      weeklyReportReminderProvider.select((s) => s.hasUnseenReport),
+    );
     final navVisible = ref.watch(bottomNavVisibleProvider);
 
     final activeTabs = BottomNavConfig.normalizeIds(configuredIds)
@@ -622,6 +644,8 @@ class _MihuuShellScaffoldState extends ConsumerState<_MihuuShellScaffold>
           label: strings.tabLabel(tabId.name),
           icon: iconForBottomNavTab(tabId),
           activeIcon: iconForBottomNavTab(tabId),
+          hasReminder: tabId == BottomNavTabId.dashboard &&
+              hasUnseenWeeklyReport,
         ),
     ];
 
