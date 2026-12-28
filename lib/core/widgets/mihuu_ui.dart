@@ -7,6 +7,7 @@ import '../services/feedback_config.dart';
 import '../services/sound_effects_service.dart';
 import '../theme/mihuu_design_system.dart';
 import 'mihuu_animated_mascot.dart';
+import 'mihuu_reminder_owl.dart';
 
 enum MihuuButtonVariant { primary, secondary, soft, ghost, danger }
 
@@ -749,11 +750,16 @@ class MihuuNavItem {
     required this.label,
     required this.icon,
     required this.activeIcon,
+    this.hasReminder = false,
   });
 
   final String label;
   final IconData icon;
   final IconData activeIcon;
+
+  /// When true, displays a special peeking reminder character above this tab
+  /// to signal something important is waiting to be opened (e.g. Weekly Report).
+  final bool hasReminder;
 }
 
 /// Sleek floating minimalist bottom navigation dock (replaces Material NavigationBar).
@@ -860,43 +866,111 @@ class MihuuBottomNav extends StatelessWidget {
       ),
     );
 
+    final hasAnyReminder = items.any((item) => item.hasReminder);
+
     return SafeArea(
       top: false,
       child: Padding(
         padding: EdgeInsets.fromLTRB(horizontalMargin, 4, horizontalMargin, 12),
-        child: hasMascot
+        child: (hasMascot || hasAnyReminder)
             ? Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  navPill,
-                  Positioned(
-                    top: -22,
-                    left: isCompact ? 14 : 20,
-                    right: isCompact ? 14 : 20,
-                    child: AnimatedAlign(
-                      alignment: Alignment(alignX, 1.0),
-                      duration: const Duration(milliseconds: 340),
-                      curve: Curves.easeOutBack,
-                      child: ValueListenableBuilder<bool>(
-                        valueListenable: mihuuMascotModalOpen,
-                        builder: (context, modalOpen, child) {
-                          return AnimatedOpacity(
-                            opacity: modalOpen ? 0.0 : 1.0,
-                            duration: const Duration(milliseconds: 120),
-                            child: IgnorePointer(
-                              ignoring: modalOpen,
-                              child: child,
+                  // Reminder owls sit BEHIND the navbar pill so only the upper
+                  // half of their body peeks over the top rim.
+                  for (var i = 0; i < items.length; i++)
+                    if (items[i].hasReminder)
+                      Positioned(
+                        top: -31,
+                        left: isCompact ? 12 : 18,
+                        right: isCompact ? 12 : 18,
+                        child: Align(
+                          alignment: Alignment(
+                            items.length <= 1
+                                ? 0.0
+                                : -1.0 + (2.0 * i / (items.length - 1)),
+                            1.0,
+                          ),
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: mihuuMascotModalOpen,
+                            builder: (context, modalOpen, child) {
+                              return AnimatedOpacity(
+                                opacity: modalOpen ? 0.0 : 1.0,
+                                duration: const Duration(milliseconds: 140),
+                                child: IgnorePointer(child: child),
+                              );
+                            },
+                            child: const MihuuReminderOwl(
+                              size: 54,
+                              pose: MihuuReminderOwlPose.climbingPeek,
                             ),
-                          );
-                        },
-                        child: MihuuAnimatedMascot(
-                          character: ds.mascotCharacter,
-                          pose: MihuuMascotPose.perched,
-                          size: 31,
+                          ),
+                        ),
+                      ),
+                  navPill,
+                  // Gripping wing-paw rendered ON TOP of the navbar rim so the
+                  // owl looks like it is holding onto the edge while climbing.
+                  for (var i = 0; i < items.length; i++)
+                    if (items[i].hasReminder)
+                      Positioned(
+                        top: -3,
+                        left: isCompact ? 12 : 18,
+                        right: isCompact ? 12 : 18,
+                        child: Align(
+                          alignment: Alignment(
+                            items.length <= 1
+                                ? 0.0
+                                : -1.0 + (2.0 * i / (items.length - 1)),
+                            1.0,
+                          ),
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: mihuuMascotModalOpen,
+                            builder: (context, modalOpen, child) {
+                              return AnimatedOpacity(
+                                opacity: modalOpen ? 0.0 : 1.0,
+                                duration: const Duration(milliseconds: 120),
+                                child: IgnorePointer(child: child),
+                              );
+                            },
+                            child: const Padding(
+                              padding: EdgeInsets.only(right: 22),
+                              child: MihuuReminderOwlGripPaw(
+                                width: 13,
+                                height: 7,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  if (hasMascot)
+                    Positioned(
+                      top: -22,
+                      left: isCompact ? 14 : 20,
+                      right: isCompact ? 14 : 20,
+                      child: AnimatedAlign(
+                        alignment: Alignment(alignX, 1.0),
+                        duration: const Duration(milliseconds: 340),
+                        curve: Curves.easeOutBack,
+                        child: ValueListenableBuilder<bool>(
+                          valueListenable: mihuuMascotModalOpen,
+                          builder: (context, modalOpen, child) {
+                            return AnimatedOpacity(
+                              opacity: modalOpen ? 0.0 : 1.0,
+                              duration: const Duration(milliseconds: 120),
+                              child: IgnorePointer(
+                                ignoring: modalOpen,
+                                child: child,
+                              ),
+                            );
+                          },
+                          child: MihuuAnimatedMascot(
+                            character: ds.mascotCharacter,
+                            pose: MihuuMascotPose.perched,
+                            size: 31,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               )
             : navPill,
