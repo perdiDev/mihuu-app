@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
@@ -16,12 +18,20 @@ import '../../../tips/domain/entities/financial_tip.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
 import '../../domain/weekly_report_calculator.dart';
+import '../providers/weekly_report_reminder_provider.dart';
 import '../widgets/weekly_budget_rule_bar.dart';
 import '../widgets/weekly_expense_chart.dart';
 import '../widgets/weekly_stamp_badge.dart';
 
 class WeeklyReportScreen extends ConsumerWidget {
-  const WeeklyReportScreen({super.key});
+  const WeeklyReportScreen({
+    super.key,
+    this.targetDate,
+  });
+
+  /// Optional end date for viewing an archived weekly report. When omitted,
+  /// shows the current week.
+  final DateTime? targetDate;
 
   static final _dateFmtId = DateFormat('d MMM', 'id_ID');
   static final _dateFmtEn = DateFormat('d MMM', 'en_US');
@@ -35,19 +45,32 @@ class WeeklyReportScreen extends ConsumerWidget {
       userProfileProvider.select((s) => s.weekStartsOnMonday),
     );
     final activeDateFmt = isEn ? _dateFmtEn : _dateFmtId;
-    final periodLabel = isEn
-        ? (weekStartsOnMonday ? 'This week (Mon–Sun)' : 'This week (Sun–Sat)')
-        : (weekStartsOnMonday ? 'Minggu ini (Sen–Min)' : 'Minggu ini (Min–Sab)');
-
-    final now = DateTime.now();
-    final currentMonthAsync = ref.watch(
-      monthlyTransactionsProvider(year: now.year, month: now.month),
+    final isArchived = targetDate != null;
+    final effectiveNow = targetDate ?? DateTime.now();
+    final effectiveDay = DateTime(
+      effectiveNow.year,
+      effectiveNow.month,
+      effectiveNow.day,
     );
-    final prevMonthDate = DateTime(now.year, now.month - 1);
-    final prevMonthAsync = ref.watch(
-      monthlyTransactionsProvider(
-        year: prevMonthDate.year,
-        month: prevMonthDate.month,
+    final rangeStart = isArchived
+        ? effectiveDay.subtract(const Duration(days: 13))
+        : effectiveDay.subtract(const Duration(days: 14));
+    final rangeEndExclusive = effectiveDay.add(const Duration(days: 7));
+
+    final periodLabel = isArchived
+        ? (isEn ? 'Saved weekly report' : 'Arsip rapor mingguan')
+        : (isEn
+            ? (weekStartsOnMonday
+                ? 'This week (Mon–Sun)'
+                : 'This week (Sun–Sat)')
+            : (weekStartsOnMonday
+                ? 'Minggu ini (Sen–Min)'
+                : 'Minggu ini (Min–Sab)'));
+
+    final txRangeAsync = ref.watch(
+      transactionsInRangeProvider(
+        start: rangeStart,
+        end: rangeEndExclusive,
       ),
     );
 
@@ -69,9 +92,32 @@ class WeeklyReportScreen extends ConsumerWidget {
                 ? '$periodLabel · Mihuu ink stamp'
                 : '$periodLabel · cap kucing Mihuu',
             showBack: true,
+            trailing: kDebugMode
+                ? MihuuIconButton(
+                    tooltip: isEn
+                        ? 'Reset report reminder'
+                        : 'Munculkan ulang pengingat rapor',
+                    icon: LucideIcons.rotateCcw,
+                    size: 40,
+                    iconSize: 18,
+                    onPressed: () async {
+                      await ref
+                          .read(weeklyReportReminderProvider.notifier)
+                          .resetSeen();
+                      if (!context.mounted) return;
+                      showMihuuToast(
+                        context,
+                        isEn
+                            ? 'Reminder reset. Look at the Analytics tab!'
+                            : 'Pengingat direset. Lihat Kuki di tab Analitik!',
+                      );
+                      context.go('/beranda');
+                    },
+                  )
+                : null,
           ),
           Expanded(
-            child: currentMonthAsync.when(
+            child: txRangeAsync.when(
               loading: () => const Center(child: MihuuLoader()),
               error: (_, _) => Center(
                 child: Padding(
@@ -84,12 +130,11 @@ class WeeklyReportScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              data: (currentTxs) {
-                final prevTxs = prevMonthAsync.asData?.value ?? const [];
+              data: (rangeTxs) {
                 final report = WeeklyReportCalculator.compute(
-                  allTransactions: [...currentTxs, ...prevTxs],
-                  now: now,
-                  weekStartsOnMonday: weekStartsOnMonday,
+                  allTransactions: rangeTxs,
+                  now: effectiveDay,
+                  weekStartsOnMonday: isArchived ? null : weekStartsOnMonday,
                 );
                 final dateRange =
                     '${activeDateFmt.format(report.startDate)} – ${activeDateFmt.format(report.endDate)}';
@@ -263,7 +308,7 @@ class WeeklyReportScreen extends ConsumerWidget {
                     Builder(
                       builder: (context) {
                         final tip = pickContextualFinancialTip(
-                          now: now,
+                          now: effectiveDay,
                           categoryHint: report.topCategoryName,
                         );
                         return MihuuSurfaceCard(
