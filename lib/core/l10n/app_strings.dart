@@ -1059,24 +1059,30 @@ class AppStrings {
       ? 'Recap could not be loaded. Please try again later.'
       : 'Rekap belum bisa dimuat. Coba lagi nanti ya.';
   String get wrappedTabSavings =>
-      _en ? 'This Month Savings' : 'Tabungan Bulan Ini';
+      _en ? 'This Month Balance' : 'Selisih Bulan Ini';
+  String get wrappedSavingsNegTitle =>
+      _en ? 'Slightly Over' : 'Tekor tipis';
   String wrappedSavingsPosSub(String income, String expense) => _en
       ? 'Income $income minus expenses $expense.'
       : 'Pemasukan $income dikurangi pengeluaran $expense.';
   String get wrappedSavingsNegSub => _en
       ? 'Expenses were slightly higher than income this month. Keep going next month!'
       : 'Pengeluaran sedikit lebih besar dari pemasukan bulan ini. Semangat bulan depan!';
-  String get wrappedTopCatEyebrow => _en ? 'Top Category' : 'Kategori Juara 1';
+  String get wrappedTopCatEyebrow => _en ? 'Top Category' : 'Kategori Juara';
   String wrappedTopCatSub(String amount, String monthLabel) => _en
       ? 'A total of $amount spent in this category during $monthLabel.'
       : 'Total $amount dihabiskan di kategori ini sepanjang $monthLabel.';
+  String wrappedTopCatShare(int percent) =>
+      _en ? '$percent% of total expenses' : '$percent% dari total pengeluaran';
   String get wrappedTopCatEmpty => _en
       ? 'No expenses recorded this month yet.'
       : 'Belum ada pengeluaran tercatat di bulan ini.';
   String get wrappedImpulsiveEyebrow =>
-      _en ? 'Impulse Moments' : 'Momen Lapar Mata';
+      _en ? 'Impulse Moments' : 'Lapar Mata';
   String wrappedImpulsiveValue(int count) =>
-      _en ? '${count}x entries' : '${count}x transaksi';
+      _en ? '${count}x entries' : '${count}x jajan';
+  String get wrappedImpulsiveZeroTitle =>
+      _en ? 'Zero impulse buys!' : 'Bebas lapar mata!';
   String wrappedImpulsiveSub(String amount) => _en
       ? 'Total $amount from impulse buys. That is okay once in a while!'
       : 'Total $amount dari jajan impulsif. Nggak apa-apa, sesekali boleh kok!';
@@ -1086,6 +1092,10 @@ class AppStrings {
   String get wrappedNoteEyebrow => _en ? 'Note for You' : 'Pesan untukmu';
   String wrappedNoteValue(int count) =>
       _en ? '$count neat entries' : '$count catatan rapi';
+  String wrappedLetterSalutation(String name) =>
+      _en ? 'Dear $name,' : 'Hai $name,';
+  String get wrappedLetterSignOff =>
+      _en ? 'With purrs, Mihuu' : 'Peluk hangat, Mihuu';
   String wrappedRecapHeader(String monthLabel) => _en
       ? 'MIHUU RECAP • ${monthLabel.toUpperCase()}'
       : 'MIHUU REKAP • ${monthLabel.toUpperCase()}';
@@ -1093,16 +1103,16 @@ class AppStrings {
   String wrappedDays(int days) => _en ? '$days days' : '$days hari';
   String get wrappedStatNoSpend => 'No-Spend Day';
   String get wrappedStatTopCat => _en ? 'Top Category' : 'Kategori Juara';
-  String get wrappedStatNetSaved => _en ? 'Net Savings' : 'Tabungan Bersih';
-  String get wrappedHidden => _en ? 'Hidden' : 'Disembunyikan';
+  String get wrappedStatNetSaved => _en ? 'Net Savings' : 'Selisih Bersih';
+  String get wrappedHidden => 'Rp••••••';
   String get wrappedFooter => _en
       ? 'Tracked neatly 100% offline with Mihuu'
       : 'Dicatat rapi 100% offline dengan Mihuu';
   String get wrappedHideAmounts =>
-      _en ? 'Hide Amounts' : 'Nominal Sembunyi';
-  String get wrappedShowAmounts => _en ? 'Show Amounts' : 'Tampilkan Rp';
+      _en ? 'Hide amounts' : 'Sembunyikan nominal';
+  String get wrappedShowAmounts => _en ? 'Show amounts' : 'Tampilkan nominal';
   String get wrappedSaving => _en ? 'Saving...' : 'Menyimpan...';
-  String get wrappedSavePng => _en ? 'Save PNG' : 'Simpan PNG';
+  String get wrappedSavePng => _en ? 'Save PNG' : 'Simpan';
   String get wrappedShare => _en ? 'Share' : 'Bagikan';
   String wrappedShareText({
     required String monthLabel,
