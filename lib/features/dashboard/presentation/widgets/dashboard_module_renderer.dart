@@ -176,7 +176,6 @@ class StreakStatusBar extends ConsumerWidget {
 IconData quickActionIconFor(String id) => switch (id) {
       'top_merchant' => LucideIcons.store,
       'tips' => LucideIcons.lightbulb,
-      'weekly_report' => LucideIcons.award,
       'promo' => LucideIcons.calculator,
       'cash_counter' => LucideIcons.banknote,
       'date_jar' => LucideIcons.heart,
@@ -188,6 +187,19 @@ IconData quickActionIconFor(String id) => switch (id) {
       'savings' => LucideIcons.coins,
       'reconcile' => LucideIcons.scale,
       'price_book' => LucideIcons.tag,
+      'cards' => LucideIcons.creditCard,
+      'debts' => LucideIcons.handCoins,
+      'recurring' => LucideIcons.repeat,
+      'templates' => LucideIcons.zap,
+      'warranty' => LucideIcons.shieldCheck,
+      'subscriptions' => LucideIcons.radar,
+      'cooling_off' => LucideIcons.hourglass,
+      'decision_helper' => LucideIcons.dices,
+      'worth_it' => LucideIcons.star,
+      'special_dates' => LucideIcons.partyPopper,
+      'tags' => LucideIcons.hash,
+      'badges' => LucideIcons.trophy,
+      'coupons' => LucideIcons.gift,
       _ => LucideIcons.zap,
     };
 
@@ -211,6 +223,7 @@ class PinnedQuickActionsBar extends StatelessWidget {
     BuildContext context,
     QuickActionMeta action, {
     bool iconTile = false,
+    bool expandTile = false,
   }) {
     final label = action.localizedLabel(isEn: isEn);
     if (!showLabel) {
@@ -221,7 +234,7 @@ class PinnedQuickActionsBar extends StatelessWidget {
             onTap: () => context.push(action.route),
             pressedScale: 0.94,
             child: Container(
-              width: 56,
+              width: expandTile ? null : 56,
               height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
@@ -266,6 +279,7 @@ class PinnedQuickActionsBar extends StatelessWidget {
   Widget _buildCustomizeButton(
     BuildContext context, {
     bool iconTile = false,
+    bool expandTile = false,
   }) {
     final theme = Theme.of(context);
     final tooltip = isEn ? 'Customize shortcuts' : 'Atur pintasan';
@@ -278,7 +292,7 @@ class PinnedQuickActionsBar extends StatelessWidget {
           onTap: onCustomize,
           pressedScale: 0.94,
           child: Container(
-            width: 56,
+            width: expandTile ? null : 56,
             height: 48,
             alignment: Alignment.center,
             decoration: BoxDecoration(
@@ -331,48 +345,81 @@ class PinnedQuickActionsBar extends StatelessWidget {
 
     if (columns >= 2 && actions.length > 1) {
       final useIconTile = !showLabel;
-      final customizeButton = _buildCustomizeButton(
-        context,
-        iconTile: useIconTile,
-      );
-      final firstRow = <Widget>[];
-      final secondRow = <Widget>[];
-      for (var i = 0; i < actions.length; i++) {
-        final item = _buildActionItem(
-          context,
-          actions[i],
-          iconTile: useIconTile,
-        );
-        if (i.isEven) {
-          firstRow.add(item);
-        } else {
-          secondRow.add(item);
-        }
-      }
-      if (firstRow.length <= secondRow.length) {
-        firstRow.add(customizeButton);
-      } else {
-        secondRow.add(customizeButton);
-      }
+      final totalCols = (actions.length + 1 + 1) ~/ 2;
+      final minScrollWidth = totalCols * 56.0 + (totalCols - 1) * 8.0;
 
       return Padding(
         padding: const EdgeInsets.only(bottom: DashboardLayoutTokens.sectionGap),
-        child: _HorizontalScrollFade(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: DashboardLayoutTokens.horizontalPadding,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildRow(firstRow),
-                const SizedBox(height: 8),
-                _buildRow(secondRow),
-              ],
-            ),
-          ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final availableWidth =
+                constraints.maxWidth - (DashboardLayoutTokens.horizontalPadding * 2);
+            final expandTiles =
+                useIconTile && availableWidth.isFinite && minScrollWidth <= availableWidth;
+
+            final customizeButton = _buildCustomizeButton(
+              context,
+              iconTile: useIconTile,
+              expandTile: expandTiles,
+            );
+            final firstRow = <Widget>[];
+            final secondRow = <Widget>[];
+            for (var i = 0; i < actions.length; i++) {
+              final item = _buildActionItem(
+                context,
+                actions[i],
+                iconTile: useIconTile,
+                expandTile: expandTiles,
+              );
+              if (i.isEven) {
+                firstRow.add(item);
+              } else {
+                secondRow.add(item);
+              }
+            }
+            if (firstRow.length <= secondRow.length) {
+              firstRow.add(customizeButton);
+            } else {
+              secondRow.add(customizeButton);
+            }
+
+            if (expandTiles) {
+              while (secondRow.length < firstRow.length) {
+                secondRow.add(const SizedBox(height: 48));
+              }
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: DashboardLayoutTokens.horizontalPadding,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildRow(firstRow, expanded: true),
+                    const SizedBox(height: 8),
+                    _buildRow(secondRow, expanded: true),
+                  ],
+                ),
+              );
+            }
+
+            return _HorizontalScrollFade(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: DashboardLayoutTokens.horizontalPadding,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildRow(firstRow),
+                    const SizedBox(height: 8),
+                    _buildRow(secondRow),
+                  ],
+                ),
+              ),
+            );
+          },
         ),
       );
     }
