@@ -99,10 +99,26 @@ class _FinancialTipsScreenState extends ConsumerState<FinancialTipsScreen> {
                           ],
                         ),
                         const Spacer(),
-                        Icon(
-                          LucideIcons.cat,
-                          size: 40,
-                          color: theme.colorScheme.primary,
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primary
+                                .withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.22),
+                            ),
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            _iconForTipCategory(
+                              offlineFinancialTips[index].category,
+                            ),
+                            size: 26,
+                            color: theme.colorScheme.primary,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -190,5 +206,40 @@ class _FinancialTipsScreenState extends ConsumerState<FinancialTipsScreen> {
         ],
       ),
     );
+  }
+}
+
+IconData _iconForTipCategory(String category) {
+  switch (category) {
+    case 'Anti Impulsif':
+      return LucideIcons.shieldCheck;
+    case 'Atur Gaji':
+      return LucideIcons.wallet;
+    case 'Belanja':
+      return LucideIcons.shoppingBag;
+    case 'Catatan Pintar':
+      return LucideIcons.notebookPen;
+    case 'Dana Darurat':
+      return LucideIcons.umbrella;
+    case 'Digital':
+      return LucideIcons.smartphone;
+    case 'Evaluasi':
+      return LucideIcons.chartColumn;
+    case 'Hiburan':
+      return LucideIcons.sparkles;
+    case 'Kebiasaan':
+      return LucideIcons.repeat;
+    case 'Makan':
+      return LucideIcons.utensils;
+    case 'Perspektif':
+      return LucideIcons.compass;
+    case 'Tabungan':
+      return LucideIcons.piggyBank;
+    case 'Transport':
+      return LucideIcons.bus;
+    case 'Tujuan Keuangan':
+      return LucideIcons.target;
+    default:
+      return LucideIcons.lightbulb;
   }
 }
