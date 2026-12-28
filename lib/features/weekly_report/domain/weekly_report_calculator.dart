@@ -36,6 +36,8 @@ class WeeklyReportData {
     required this.dailyAverageExpense,
     required this.topCategoryName,
     required this.stamp,
+    this.dailyExpenses = const [0, 0, 0, 0, 0, 0, 0],
+    this.peakExpenseDayIndex = -1,
   });
 
   final DateTime startDate;
@@ -48,6 +50,8 @@ class WeeklyReportData {
   final int dailyAverageExpense;
   final String topCategoryName;
   final WeeklyStampKind stamp;
+  final List<int> dailyExpenses;
+  final int peakExpenseDayIndex;
 
   int get net => totalIncome - totalExpense;
 }
@@ -101,6 +105,7 @@ class WeeklyReportCalculator {
     var txCount = 0;
     var smallExpenseCount = 0;
     final categoryTotals = <String, int>{};
+    final dailyExpenses = List<int>.filled(7, 0);
 
     for (final tx in allTransactions) {
       final localDate = DateTime(
@@ -120,6 +125,10 @@ class WeeklyReportCalculator {
           totalIncome += tx.amount;
         } else {
           totalExpense += tx.amount;
+          final dayIndex = localDate.difference(startDay).inDays;
+          if (dayIndex >= 0 && dayIndex < 7) {
+            dailyExpenses[dayIndex] += tx.amount;
+          }
           if (tx.amount <= 50000) {
             smallExpenseCount++;
           }
@@ -147,6 +156,15 @@ class WeeklyReportCalculator {
       }
     }
 
+    var peakDayIndex = -1;
+    var peakDayAmount = 0;
+    for (var i = 0; i < dailyExpenses.length; i++) {
+      if (dailyExpenses[i] > peakDayAmount) {
+        peakDayAmount = dailyExpenses[i];
+        peakDayIndex = i;
+      }
+    }
+
     final dailyAvg = totalExpense ~/ 7;
     final stamp = _pickStamp(
       totalExpense: totalExpense,
@@ -166,6 +184,8 @@ class WeeklyReportCalculator {
       dailyAverageExpense: dailyAvg,
       topCategoryName: topCategory,
       stamp: stamp,
+      dailyExpenses: dailyExpenses,
+      peakExpenseDayIndex: peakDayIndex,
     );
   }
 
