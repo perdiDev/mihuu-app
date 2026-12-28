@@ -47,7 +47,7 @@
             android:name=".MainActivityPastel"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/launcher_icon"
+            android:icon="@mipmap/launcher_icon_pastel"
             android:label="Mihuu Pastel"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -62,7 +62,7 @@
             android:name=".MainActivityNight"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/launcher_icon"
+            android:icon="@mipmap/launcher_icon_night"
             android:label="Mihuu Malam"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -77,7 +77,7 @@
             android:name=".MainActivityComic"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/launcher_icon"
+            android:icon="@mipmap/launcher_icon_comic"
             android:label="Mihuu Komik"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -92,7 +92,7 @@
             android:name=".MainActivityCloud"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/launcher_icon"
+            android:icon="@mipmap/launcher_icon_cloud"
             android:label="Mihuu Awan"
             android:targetActivity=".MainActivity">
             <intent-filter>
@@ -107,7 +107,7 @@
             android:name=".MainActivityJournal"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/launcher_icon"
+            android:icon="@mipmap/launcher_icon_journal"
             android:label="Mihuu Jurnal"
             android:targetActivity=".MainActivity">
             <intent-filter>
