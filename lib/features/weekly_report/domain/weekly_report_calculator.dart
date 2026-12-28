@@ -78,6 +78,56 @@ class WeeklyReportCalculator {
         (now.weekday == startWeekday && now.hour < 15);
   }
 
+  /// Returns a stable `YYYY-MM-DD` key identifying the active weekly report
+  /// window, or `null` when outside the window. Evening of the week-end day
+  /// and morning/afternoon of the next day intentionally share the same key.
+  static String? reportWindowKey(
+    DateTime now, {
+    required bool weekStartsOnMonday,
+  }) {
+    if (!shouldShowBanner(now, weekStartsOnMonday: weekStartsOnMonday)) {
+      return null;
+    }
+    final startWeekday =
+        weekStartsOnMonday ? DateTime.monday : DateTime.sunday;
+    final today = DateTime(now.year, now.month, now.day);
+    final reportEndDay = (now.weekday == startWeekday && now.hour < 15)
+        ? today.subtract(const Duration(days: 1))
+        : today;
+    final mm = reportEndDay.month.toString().padLeft(2, '0');
+    final dd = reportEndDay.day.toString().padLeft(2, '0');
+    return '${reportEndDay.year}-$mm-$dd';
+  }
+
+  /// Parses a `YYYY-MM-DD` report window key back into a local [DateTime].
+  /// Returns `null` if the string is malformed.
+  static DateTime? parseReportWindowKey(String key) {
+    final parts = key.split('-');
+    if (parts.length != 3) return null;
+    final year = int.tryParse(parts[0]);
+    final month = int.tryParse(parts[1]);
+    final day = int.tryParse(parts[2]);
+    if (year == null || month == null || day == null) return null;
+    if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+    final parsed = DateTime(year, month, day);
+    if (parsed.year != year || parsed.month != month || parsed.day != day) {
+      return null;
+    }
+    return parsed;
+  }
+
+  /// Returns the `(startDate, endDate)` 7-day range represented by a report
+  /// window key (`YYYY-MM-DD` end day).
+  static ({DateTime startDate, DateTime endDate}) weekRangeForEndDate(
+    DateTime endDate,
+  ) {
+    final end = DateTime(endDate.year, endDate.month, endDate.day);
+    return (
+      startDate: end.subtract(const Duration(days: 6)),
+      endDate: end,
+    );
+  }
+
   static WeeklyReportData compute({
     required List<TransactionEntity> allTransactions,
     required DateTime now,
