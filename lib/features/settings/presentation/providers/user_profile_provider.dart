@@ -43,8 +43,8 @@ class UserProfileState {
     this.dashboardCardOrder = DashboardModules.defaultCardOrder,
     this.hiddenDashboardCards = const [],
     this.pinnedQuickActions = DashboardModules.defaultPinnedActions,
-    this.pinnedActionsShowLabel = true,
-    this.pinnedActionsColumns = 1,
+    this.pinnedActionsShowLabel = false,
+    this.pinnedActionsColumns = 2,
     this.adaptiveCategorySort = true,
     this.categoryAsDrawer = true,
     this.manualCategoryOrder = const [],
@@ -370,9 +370,9 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
           (storedPinned != null && storedPinned.isNotEmpty)
               ? storedPinned
               : DashboardModules.defaultPinnedActions,
-      pinnedActionsShowLabel: prefs.getBool(_kPinnedActionsShowLabel) ?? true,
+      pinnedActionsShowLabel: prefs.getBool(_kPinnedActionsShowLabel) ?? false,
       pinnedActionsColumns:
-          (prefs.getInt(_kPinnedActionsColumns) ?? 1).clamp(1, 2),
+          (prefs.getInt(_kPinnedActionsColumns) ?? 2).clamp(1, 2),
       adaptiveCategorySort: prefs.getBool(_kAdaptiveCategorySort) ?? true,
       categoryAsDrawer: prefs.getBool(_kCategoryAsDrawer) ?? true,
       manualCategoryOrder: storedManualCats
@@ -679,8 +679,8 @@ class UserProfileNotifier extends Notifier<UserProfileState> {
     await prefs.remove(_kPinnedActionsColumns);
     state = state.copyWith(
       pinnedQuickActions: DashboardModules.defaultPinnedActions,
-      pinnedActionsShowLabel: true,
-      pinnedActionsColumns: 1,
+      pinnedActionsShowLabel: false,
+      pinnedActionsColumns: 2,
     );
   }
 
