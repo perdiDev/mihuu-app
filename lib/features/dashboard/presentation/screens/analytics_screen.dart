@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/router/bottom_nav_config.dart';
 import '../../../../core/router/bottom_nav_visibility_provider.dart';
@@ -28,6 +29,8 @@ import '../../../transactions/domain/entities/transaction_entity.dart';
 import '../../../transactions/domain/entities/transaction_filter.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../transactions/presentation/widgets/transaction_form_sheet.dart';
+import '../../../weekly_report/presentation/providers/weekly_report_reminder_provider.dart';
+import '../../../weekly_report/presentation/widgets/weekly_report_intro_overlay.dart';
 import '../../domain/usecases/compute_financial_health_score.dart';
 import '../../domain/usecases/compute_period_comparison_usecase.dart';
 import '../../domain/usecases/compute_spend_projection_usecase.dart';
@@ -50,6 +53,56 @@ class AnalyticsScreen extends ConsumerStatefulWidget {
 class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
   final ScrollController _scrollController = ScrollController();
   AnalyticsTab _activeTab = AnalyticsTab.overview;
+  bool _introPromptInFlight = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _maybeShowWeeklyReportIntro();
+  }
+
+  void _maybeShowWeeklyReportIntro() {
+    if (_introPromptInFlight || !mounted) return;
+    final isVisible = TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    if (!isVisible) return;
+
+    final reminder = ref.read(weeklyReportReminderProvider);
+    if (!reminder.hasUnseenReport) return;
+
+    _introPromptInFlight = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) {
+        _introPromptInFlight = false;
+        return;
+      }
+      final stillVisible = TickerMode.valuesOf(context).enabled &&
+          (ModalRoute.of(context)?.isCurrent ?? true);
+      if (!stillVisible) {
+        _introPromptInFlight = false;
+        return;
+      }
+      final latestReminder = ref.read(weeklyReportReminderProvider);
+      if (!latestReminder.hasUnseenReport) {
+        _introPromptInFlight = false;
+        return;
+      }
+
+      final ds = MihuuDesignSystem.of(context);
+      final isEn =
+          ref.read(userProfileProvider).language == AppLanguage.en;
+      final shouldOpenReport = await showWeeklyReportIntroOverlay(
+        context,
+        character: ds.mascotCharacter,
+        isEn: isEn,
+      );
+      await ref.read(weeklyReportReminderProvider.notifier).markSeen();
+      _introPromptInFlight = false;
+      if (shouldOpenReport && mounted) {
+        await context.push('/rapor-mingguan');
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -73,6 +126,18 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         _scrollToTop();
       }
     });
+    ref.listen(weeklyReportReminderProvider, (previous, next) {
+      if (next.hasUnseenReport && !(previous?.hasUnseenReport ?? false)) {
+        _maybeShowWeeklyReportIntro();
+      }
+    });
+
+    final showWeeklyReportBadge = ref.watch(
+      weeklyReportReminderProvider.select((s) => s.showTopRightBadge),
+    );
+    final hasUnreadReport = ref.watch(
+      weeklyReportReminderProvider.select((s) => s.hasAnyUnread),
+    );
 
     final period = ref.watch(analyticsPeriodFilterProvider);
     final selectedCardId = ref.watch(selectedAnalyticsCardProvider);
@@ -255,6 +320,15 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
               MihuuHeader(
                 title: strings.dashboardTitle,
                 subtitle: strings.dashboardSubtitle,
+                trailing: showWeeklyReportBadge
+                    ? _WeeklyReportNotificationButton(
+                        tooltip: language == AppLanguage.en
+                            ? 'Notifications'
+                            : 'Notifikasi',
+                        showDot: hasUnreadReport,
+                        onTap: () => context.push('/notifikasi-laporan'),
+                      )
+                    : null,
               ),
               _AnalyticsPeriodBar(
                 label: periodLabel,
@@ -580,6 +654,54 @@ class _AnalyticsPeriodBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _WeeklyReportNotificationButton extends StatelessWidget {
+  const _WeeklyReportNotificationButton({
+    required this.tooltip,
+    required this.showDot,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final bool showDot;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = MihuuDesignSystem.of(context);
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        MihuuIconButton(
+          tooltip: tooltip,
+          icon: LucideIcons.bell,
+          size: 40,
+          iconSize: 19,
+          onPressed: onTap,
+        ),
+        if (showDot)
+          Positioned(
+            top: 5,
+            right: 5,
+            child: IgnorePointer(
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: ds.expenseColor,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: ds.cardBackground,
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }
