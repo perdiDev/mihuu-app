@@ -16,13 +16,20 @@ import '../../../../core/widgets/mihuu_ui.dart';
 import '../../../gamification/presentation/providers/gamification_providers.dart';
 import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
+import '../../../weekly_report/presentation/providers/weekly_report_reminder_provider.dart';
 import '../../domain/entities/monthly_wrapped_data.dart';
 import '../widgets/wrapped/wrapped_decorations.dart';
 import '../widgets/wrapped/wrapped_scrapbook_theme.dart';
 import '../widgets/wrapped/wrapped_slides.dart';
 
 class MihuuWrappedScreen extends ConsumerStatefulWidget {
-  const MihuuWrappedScreen({super.key});
+  const MihuuWrappedScreen({
+    super.key,
+    this.targetMonth,
+  });
+
+  /// Optional month to display when opened from the report notification list.
+  final DateTime? targetMonth;
 
   @override
   ConsumerState<MihuuWrappedScreen> createState() => _MihuuWrappedScreenState();
@@ -35,6 +42,24 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
   int _pageIndex = 0;
   bool _hideAmounts = true;
   bool _exporting = false;
+  String? _archivedWrappedKey;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final selectedMonth =
+          widget.targetMonth ?? ref.read(selectedMonthProvider) ?? DateTime.now();
+      final key =
+          formatMonthlyWrappedKey(selectedMonth.year, selectedMonth.month);
+      if (_archivedWrappedKey == key) return;
+      _archivedWrappedKey = key;
+      ref
+          .read(weeklyReportReminderProvider.notifier)
+          .markMonthlyWrappedSeen(key);
+    });
+  }
 
   @override
   void dispose() {
@@ -125,7 +150,8 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedMonth = ref.watch(selectedMonthProvider);
+    final selectedMonth =
+        widget.targetMonth ?? ref.watch(selectedMonthProvider) ?? DateTime.now();
     final profile = ref.watch(userProfileProvider);
     final s = AppStrings.of(profile.language);
     final monthFormat = DateFormat('MMMM yyyy', profile.language.localeCode);
