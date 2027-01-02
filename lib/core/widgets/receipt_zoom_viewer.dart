@@ -131,19 +131,21 @@ class _ReceiptZoomViewerState extends State<ReceiptZoomViewer>
                     child: Image.file(
                       File(widget.imagePath),
                       fit: BoxFit.contain,
-                      errorBuilder: (_, _, _) => const Center(
+                      errorBuilder: (_, _, _) => Center(
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
+                            const Icon(
                               LucideIcons.imageOff,
                               color: Colors.white54,
                               size: 42,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'Foto struk tidak ditemukan',
-                              style: TextStyle(color: Colors.white70),
+                              widget.isEn
+                                  ? 'Receipt photo not found'
+                                  : 'Foto struk tidak ditemukan',
+                              style: const TextStyle(color: Colors.white70),
                             ),
                           ],
                         ),
@@ -200,9 +202,11 @@ class _ReceiptZoomViewerState extends State<ReceiptZoomViewer>
                   color: Colors.white.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(999),
                 ),
-                child: const Text(
-                  'Cubit atau ketuk dua kali untuk memperbesar',
-                  style: TextStyle(
+                child: Text(
+                  widget.isEn
+                      ? 'Pinch or double-tap to zoom'
+                      : 'Cubit atau ketuk dua kali untuk memperbesar',
+                  style: const TextStyle(
                     color: Colors.white70,
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
