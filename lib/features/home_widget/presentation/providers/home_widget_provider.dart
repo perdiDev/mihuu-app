@@ -133,31 +133,43 @@ class ShortcutWidgetsController extends _$ShortcutWidgetsController {
 /// Consumes any transactions recorded directly from the Android home widget
 /// and persists them into the local Drift database.
 Future<int> drainPendingWidgetTransactions(WidgetRef ref) async {
+  final txRepo = ref.read(transactionRepositoryProvider);
+  final expenseCategories =
+      await txRepo.watchCategoriesByType(TransactionKind.expense).first;
+  final incomeCategories =
+      await txRepo.watchCategoriesByType(TransactionKind.income).first;
+  final cards = await ref.read(cardRepositoryProvider).watchCards().first;
+  if (expenseCategories.isEmpty || cards.isEmpty) return 0;
+
   final widgetRepo = ref.read(homeWidgetRepositoryProvider);
   final pending = await widgetRepo.consumePendingTransactions();
   if (pending.isEmpty) return 0;
 
-  final txRepo = ref.read(transactionRepositoryProvider);
-  final expenseCategories =
-      await txRepo.watchCategoriesByType(TransactionKind.expense).first;
-  final cards = await ref.read(cardRepositoryProvider).watchCards().first;
-  if (expenseCategories.isEmpty || cards.isEmpty) return 0;
-
-  final defaultCategoryId = expenseCategories.first.id;
-  final defaultCardId = cards.first.id;
+  final defaultExpenseCategoryId = expenseCategories.first.id;
+  final defaultIncomeCategoryId = incomeCategories.isNotEmpty
+      ? incomeCategories.first.id
+      : defaultExpenseCategoryId;
+  final defaultCard =
+      cards.where((c) => !c.isPaylater).firstOrNull ?? cards.first;
 
   var savedCount = 0;
   for (final item in pending) {
-    await txRepo.saveTransaction(
-      title: item.title,
-      amount: item.amount,
-      type: item.isIncome ? TransactionKind.income : TransactionKind.expense,
-      categoryId: defaultCategoryId,
-      cardId: defaultCardId,
-      occurredAt: item.occurredAtUtc.toLocal(),
-      note: 'Dicatat dari Widget Layar Utama',
-    );
-    savedCount++;
+    try {
+      await txRepo.saveTransaction(
+        title: item.title,
+        amount: item.amount,
+        type: item.isIncome ? TransactionKind.income : TransactionKind.expense,
+        categoryId: item.isIncome
+            ? defaultIncomeCategoryId
+            : defaultExpenseCategoryId,
+        cardId: defaultCard.id,
+        occurredAt: item.occurredAtUtc.toLocal(),
+        note: 'Dicatat dari Widget Layar Utama',
+      );
+      savedCount++;
+    } on Exception catch (_) {
+      // Skip malformed item without aborting remaining pending widget entries.
+    }
   }
   return savedCount;
 }
