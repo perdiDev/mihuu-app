@@ -832,6 +832,22 @@ class TransactionLocalDataSource {
     required int targetCategoryId,
   }) {
     return _db.transaction(() async {
+      final source = await (_db.select(_db.categories)
+            ..where((c) => c.id.equals(sourceCategoryId)))
+          .getSingleOrNull();
+      final target = await (_db.select(_db.categories)
+            ..where((c) => c.id.equals(targetCategoryId)))
+          .getSingleOrNull();
+      if (source == null || target == null) {
+        throw StateError('category_not_found');
+      }
+      if (source.isDefault) {
+        throw StateError('cannot_merge_default_category');
+      }
+      if (source.type != target.type) {
+        throw StateError('category_type_mismatch');
+      }
+
       final movedTx = await (_db.update(_db.transactions)
             ..where((t) => t.categoryId.equals(sourceCategoryId)))
           .write(TransactionsCompanion(categoryId: Value(targetCategoryId)));
