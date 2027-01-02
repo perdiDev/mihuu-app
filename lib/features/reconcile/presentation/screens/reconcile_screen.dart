@@ -67,7 +67,10 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                   isEn ? 'Failed to load wallets.' : 'Gagal memuat daftar dompet.',
                 ),
               ),
-              data: (balances) {
+              data: (allBalances) {
+                final balances = allBalances
+                    .where((b) => !b.card.isPaylater)
+                    .toList(growable: false);
                 if (balances.isEmpty) {
                   return Center(
                     child: Text(
@@ -151,6 +154,7 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
                           ? 'Actual balance right now (Rp)'
                           : 'Nominal uang asli saat ini (Rp)',
                       hint: isEn ? 'e.g. 250000' : 'Mis. 250000',
+                      keyboardType: TextInputType.number,
                       textCapitalization: TextCapitalization.none,
                       onChanged: (_) => setState(() {}),
                     ),
@@ -290,7 +294,7 @@ class _ReconcileScreenState extends ConsumerState<ReconcileScreen> {
         isEn ? 'Balance adjusted!' : 'Saldo berhasil disesuaikan!',
       );
       setState(() {});
-    } on Exception catch (e) {
+    } on Object catch (e) {
       if (context.mounted) {
         showMihuuToast(
           context,
