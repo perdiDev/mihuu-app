@@ -18,14 +18,6 @@ import '../providers/tracked_items_providers.dart';
 class TrackedItemsScreen extends ConsumerWidget {
   const TrackedItemsScreen({super.key});
 
-  String _kindLabel(TrackedItemKind kind, bool isEn) {
-    if (!isEn) return kind.label;
-    return switch (kind) {
-      TrackedItemKind.warranty => 'Warranty',
-      TrackedItemKind.restock => 'Lifespan / Restock',
-    };
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final isEn =
@@ -209,186 +201,222 @@ class TrackedItemsScreen extends ConsumerWidget {
     WidgetRef ref,
     bool isEn,
   ) {
-    final nameCtrl = TextEditingController();
-    final noteCtrl = TextEditingController();
-    var kind = TrackedItemKind.warranty;
-    var expiryDate = DateTime.now().add(const Duration(days: 365));
-    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
-
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final ds = MihuuDesignSystem.of(sheetContext);
-            final theme = Theme.of(sheetContext);
-            final bottom = MediaQuery.viewInsetsOf(sheetContext).bottom;
-            return Container(
-              decoration: BoxDecoration(
-                color: ds.cardBackground,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isEn
-                          ? 'Add Warranty / Lifespan'
-                          : 'Catat Garansi / Masa Pakai',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 12),
-                    MihuuTextField(
-                      controller: nameCtrl,
-                      label: isEn ? 'Item Name' : 'Nama Barang',
-                      hint: isEn
-                          ? 'e.g. Earphones, Serum, Perfume'
-                          : 'Mis. Earphone, Serum Wajah, Parfum',
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: TrackedItemKind.values.map((k) {
-                        return MihuuChip(
-                          label: _kindLabel(k, isEn),
-                          icon: k == TrackedItemKind.warranty
-                              ? LucideIcons.shieldCheck
-                              : LucideIcons.refreshCw,
-                          selected: kind == k,
-                          onTap: () => setSheetState(() {
-                            kind = k;
-                            expiryDate = DateTime.now().add(
-                              Duration(days: k == TrackedItemKind.warranty ? 365 : 60),
-                            );
-                          }),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      isEn
-                          ? 'Warranty End / Expected Run-out'
-                          : 'Batas Garansi / Perkiraan Habis',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        MihuuChip(
-                          label: dateFmt.format(expiryDate),
-                          icon: LucideIcons.calendar,
-                          selected: true,
-                          onTap: () async {
-                            final now = DateTime.now();
-                            final picked = await showDatePicker(
-                              context: sheetContext,
-                              initialDate: expiryDate,
-                              firstDate: now,
-                              lastDate: DateTime(now.year + 10),
-                            );
-                            if (picked != null) {
-                              setSheetState(() => expiryDate = picked);
-                            }
-                          },
-                        ),
-                        for (final preset in isEn
-                            ? const [
-                                (label: '30 d', days: 30),
-                                (label: '90 d', days: 90),
-                                (label: '6 mo', days: 180),
-                                (label: '1 yr', days: 365),
-                              ]
-                            : const [
-                                (label: '30 hr', days: 30),
-                                (label: '90 hr', days: 90),
-                                (label: '6 bln', days: 180),
-                                (label: '1 thn', days: 365),
-                              ])
-                          MihuuChip(
-                            label: preset.label,
-                            selected: false,
-                            onTap: () => setSheetState(
-                              () => expiryDate = DateTime.now()
-                                  .add(Duration(days: preset.days)),
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    MihuuTextField(
-                      controller: noteCtrl,
-                      label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
-                      hint: isEn
-                          ? 'e.g. Store / serial number'
-                          : 'Mis. Toko pembelian / no. seri',
-                    ),
-                    const SizedBox(height: 18),
-                    MihuuButton(
-                      label: isEn
-                          ? 'Save & Set Reminder'
-                          : 'Simpan & Pasang Pengingat',
-                      icon: LucideIcons.bellRing,
-                      expand: true,
-                      onPressed: () async {
-                        final name = nameCtrl.text.trim();
-                        if (name.isEmpty) {
-                          showMihuuToast(
-                            sheetContext,
-                            isEn
-                                ? 'Item name is required.'
-                                : 'Nama barang wajib diisi ya.',
-                          );
-                          return;
-                        }
-                        final id = await ref
-                            .read(trackedItemsRepositoryProvider)
-                            .addItem(
-                              name: name,
-                              kind: kind,
-                              purchaseDate: DateTime.now(),
-                              expiryDate: expiryDate,
-                              note: noteCtrl.text,
-                            );
-                        await ref
-                            .read(notificationServiceProvider)
-                            .scheduleItemReminder(
-                              itemId: id,
-                              itemName: name,
-                              isWarranty: kind == TrackedItemKind.warranty,
-                              expiryDate: expiryDate,
-                            );
-                        if (sheetContext.mounted) {
-                          Navigator.of(sheetContext).pop();
-                          showMihuuToast(
-                            context,
-                            isEn
-                                ? 'Tracker & reminder for "$name" saved.'
-                                : 'Pelacak & pengingat "$name" disimpan.',
-                          );
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+      builder: (_) => _AddTrackedItemSheet(isEn: isEn),
+    );
+  }
+}
+
+class _AddTrackedItemSheet extends ConsumerStatefulWidget {
+  const _AddTrackedItemSheet({required this.isEn});
+
+  final bool isEn;
+
+  @override
+  ConsumerState<_AddTrackedItemSheet> createState() =>
+      _AddTrackedItemSheetState();
+}
+
+class _AddTrackedItemSheetState extends ConsumerState<_AddTrackedItemSheet> {
+  final _nameCtrl = TextEditingController();
+  final _noteCtrl = TextEditingController();
+  var _kind = TrackedItemKind.warranty;
+  var _expiryDate = DateTime.now().add(const Duration(days: 365));
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _noteCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving) return;
+    final isEn = widget.isEn;
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) {
+      showMihuuToast(
+        context,
+        isEn ? 'Item name is required.' : 'Nama barang wajib diisi ya.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final id = await ref.read(trackedItemsRepositoryProvider).addItem(
+            name: name,
+            kind: _kind,
+            purchaseDate: DateTime.now(),
+            expiryDate: _expiryDate,
+            note: _noteCtrl.text,
+          );
+      await ref.read(notificationServiceProvider).scheduleItemReminder(
+            itemId: id,
+            itemName: name,
+            isWarranty: _kind == TrackedItemKind.warranty,
+            expiryDate: _expiryDate,
+          );
+      if (!mounted) return;
+      final messengerContext = Navigator.of(context, rootNavigator: true).context;
+      Navigator.of(context).pop();
+      if (messengerContext.mounted) {
+        showMihuuToast(
+          messengerContext,
+          isEn
+              ? 'Tracker & reminder for "$name" saved.'
+              : 'Pelacak & pengingat "$name" disimpan.',
         );
-      },
+      }
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to save tracker. Please try again.'
+              : 'Gagal menyimpan pelacak. Coba lagi ya.',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    final dateFmt = DateFormat('d MMM yyyy', isEn ? 'en_US' : 'id_ID');
+    final ds = MihuuDesignSystem.of(context);
+    final theme = Theme.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isEn ? 'Add Warranty / Lifespan' : 'Catat Garansi / Masa Pakai',
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _nameCtrl,
+              label: isEn ? 'Item Name' : 'Nama Barang',
+              hint: isEn
+                  ? 'e.g. Earphones, Serum, Perfume'
+                  : 'Mis. Earphone, Serum Wajah, Parfum',
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: TrackedItemKind.values.map((k) {
+                return MihuuChip(
+                  label: k == TrackedItemKind.warranty
+                      ? (isEn ? 'Warranty' : 'Garansi')
+                      : (isEn ? 'Restock' : 'Beli Ulang'),
+                  icon: k == TrackedItemKind.warranty
+                      ? LucideIcons.shieldCheck
+                      : LucideIcons.refreshCw,
+                  selected: _kind == k,
+                  onTap: () => setState(() {
+                    _kind = k;
+                    _expiryDate = DateTime.now().add(
+                      Duration(days: k == TrackedItemKind.warranty ? 365 : 60),
+                    );
+                  }),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isEn
+                  ? 'Warranty End / Expected Run-out'
+                  : 'Batas Garansi / Perkiraan Habis',
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                MihuuChip(
+                  label: dateFmt.format(_expiryDate),
+                  icon: LucideIcons.calendar,
+                  selected: true,
+                  onTap: () async {
+                    final now = DateTime.now();
+                    final today = DateTime(now.year, now.month, now.day);
+                    final firstDate =
+                        _expiryDate.isBefore(today) ? _expiryDate : today;
+                    final picked = await showDatePicker(
+                      context: context,
+                      initialDate: _expiryDate,
+                      firstDate: firstDate,
+                      lastDate: DateTime(now.year + 10),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _expiryDate = picked);
+                    }
+                  },
+                ),
+                for (final preset in isEn
+                    ? const [
+                        (label: '30 d', days: 30),
+                        (label: '90 d', days: 90),
+                        (label: '6 mo', days: 180),
+                        (label: '1 yr', days: 365),
+                      ]
+                    : const [
+                        (label: '30 hr', days: 30),
+                        (label: '90 hr', days: 90),
+                        (label: '6 bln', days: 180),
+                        (label: '1 thn', days: 365),
+                      ])
+                  MihuuChip(
+                    label: preset.label,
+                    selected: false,
+                    onTap: () => setState(
+                      () => _expiryDate = DateTime.now()
+                          .add(Duration(days: preset.days)),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _noteCtrl,
+              label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
+              hint: isEn
+                  ? 'e.g. Store / serial number'
+                  : 'Mis. Toko pembelian / no. seri',
+            ),
+            const SizedBox(height: 18),
+            MihuuButton(
+              label: isEn
+                  ? 'Save & Set Reminder'
+                  : 'Simpan & Pasang Pengingat',
+              icon: LucideIcons.bellRing,
+              expand: true,
+              onPressed: _saving ? null : _save,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
