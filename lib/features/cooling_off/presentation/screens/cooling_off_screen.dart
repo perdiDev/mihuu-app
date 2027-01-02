@@ -263,159 +263,183 @@ class _CoolingOffScreenState extends ConsumerState<CoolingOffScreen> {
   }
 
   Future<void> _showAddSheet(BuildContext context, {required bool isEn}) {
-    final nameController = TextEditingController();
-    final priceController = TextEditingController();
-    final noteController = TextEditingController();
-    final history = ref.read(regretRiskHistoryProvider).asData?.value ?? const [];
-    var durationHours = 24;
-
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, setSheetState) {
-            final ds = MihuuDesignSystem.of(sheetContext);
-            final bottom = MediaQuery.viewInsetsOf(sheetContext).bottom;
-            final parsedPrice = int.tryParse(
-                  priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
-                ) ??
-                0;
-            final assessment = RegretRiskPredictor.assess(
-              transactions: history,
-              amount: parsedPrice,
-              atTime: DateTime.now(),
-            );
-            return Container(
-              decoration: BoxDecoration(
-                color: ds.cardBackground,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isEn ? 'Cooling-Off Timer' : 'Tahan Beli Dulu',
-                      style: Theme.of(sheetContext)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 12),
-                    MihuuTextField(
-                      controller: nameController,
-                      label: isEn ? 'Item Name' : 'Nama Barang',
-                      hint: isEn
-                          ? 'e.g. Cute bag, new keyboard'
-                          : 'Mis. Tas lucuu, keyboard baru',
-                    ),
-                    const SizedBox(height: 10),
-                    MihuuTextField(
-                      controller: priceController,
-                      label: isEn
-                          ? 'Estimated Price (Rp)'
-                          : 'Perkiraan Harga (Rp)',
-                      hint: isEn ? 'e.g. 150000' : 'Mis. 150000',
-                      textCapitalization: TextCapitalization.none,
-                      onChanged: (_) => setSheetState(() {}),
-                    ),
-                    const SizedBox(height: 10),
-                    MihuuTextField(
-                      controller: noteController,
-                      label: isEn
-                          ? 'Why do you want it? (optional)'
-                          : 'Kenapa ingin beli? (opsional)',
-                      hint: isEn
-                          ? 'e.g. On 12.12 sale'
-                          : 'Mis. Lagi diskon 12.12',
-                    ),
-                    const SizedBox(height: 12),
-                    RegretRiskBanner(
-                      assessment: assessment,
-                      isEn: isEn,
-                      showColdStartHint: true,
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        MihuuChip(
-                          label: isEn ? '24 Hours' : '24 Jam',
-                          selected: durationHours == 24,
-                          onTap: () =>
-                              setSheetState(() => durationHours = 24),
-                        ),
-                        MihuuChip(
-                          label: isEn ? '72 Hours' : '72 Jam',
-                          selected: durationHours == 72,
-                          onTap: () =>
-                              setSheetState(() => durationHours = 72),
-                        ),
-                        if (assessment.hasEnoughData &&
-                            assessment.level == RegretRiskLevel.high)
-                          Text(
-                            isEn ? 'Suggested: 72h' : 'Saran: 72 Jam',
-                            style: Theme.of(sheetContext)
-                                .textTheme
-                                .labelSmall
-                                ?.copyWith(
-                                  color: ds.expenseColor,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 18),
-                    MihuuButton(
-                      label: isEn ? 'Start Countdown' : 'Mulai Hitung Mundur',
-                      icon: LucideIcons.timer,
-                      expand: true,
-                      onPressed: () async {
-                        final name = nameController.text.trim();
-                        final price = int.tryParse(
-                          priceController.text
-                              .replaceAll(RegExp(r'[^0-9]'), ''),
-                        );
-                        if (name.isEmpty || price == null || price <= 0) {
-                          showMihuuToast(
-                            sheetContext,
-                            isEn
-                                ? 'Please enter a valid item name and price.'
-                                : 'Isi nama barang dan harga yang valid ya.',
-                          );
-                          return;
-                        }
-                        await ref.read(coolingOffRepositoryProvider).addItem(
-                              name: name,
-                              price: price,
-                              durationHours: durationHours,
-                              note: noteController.text,
-                            );
-                        if (sheetContext.mounted) {
-                          Navigator.of(sheetContext).pop();
-                        }
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+      builder: (_) => _CoolingOffAddSheet(isEn: isEn),
+    );
+  }
+}
+
+class _CoolingOffAddSheet extends ConsumerStatefulWidget {
+  const _CoolingOffAddSheet({required this.isEn});
+
+  final bool isEn;
+
+  @override
+  ConsumerState<_CoolingOffAddSheet> createState() =>
+      _CoolingOffAddSheetState();
+}
+
+class _CoolingOffAddSheetState extends ConsumerState<_CoolingOffAddSheet> {
+  final _nameController = TextEditingController();
+  final _priceController = TextEditingController();
+  final _noteController = TextEditingController();
+  var _durationHours = 24;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _priceController.dispose();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final isEn = widget.isEn;
+    final name = _nameController.text.trim();
+    final price = int.tryParse(
+      _priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+    );
+    if (name.isEmpty || price == null || price <= 0) {
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Please enter a valid item name and price.'
+            : 'Isi nama barang dan harga yang valid ya.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(coolingOffRepositoryProvider).addItem(
+            name: name,
+            price: price,
+            durationHours: _durationHours,
+            note: _noteController.text,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to start timer. Please try again.'
+              : 'Gagal memulai hitung mundur. Coba lagi ya.',
         );
-      },
-    ).whenComplete(() {
-      nameController.dispose();
-      priceController.dispose();
-      noteController.dispose();
-    });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    final history =
+        ref.watch(regretRiskHistoryProvider).asData?.value ?? const [];
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final parsedPrice = int.tryParse(
+          _priceController.text.replaceAll(RegExp(r'[^0-9]'), ''),
+        ) ??
+        0;
+    final assessment = RegretRiskPredictor.assess(
+      transactions: history,
+      amount: parsedPrice,
+      atTime: DateTime.now(),
+    );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isEn ? 'Cooling-Off Timer' : 'Tahan Beli Dulu',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _nameController,
+              label: isEn ? 'Item Name' : 'Nama Barang',
+              hint: isEn
+                  ? 'e.g. Cute bag, new keyboard'
+                  : 'Mis. Tas lucuu, keyboard baru',
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _priceController,
+              label: isEn ? 'Estimated Price (Rp)' : 'Perkiraan Harga (Rp)',
+              hint: isEn ? 'e.g. 150000' : 'Mis. 150000',
+              keyboardType: TextInputType.number,
+              textCapitalization: TextCapitalization.none,
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _noteController,
+              label: isEn
+                  ? 'Why do you want it? (optional)'
+                  : 'Kenapa ingin beli? (opsional)',
+              hint: isEn ? 'e.g. On 12.12 sale' : 'Mis. Lagi diskon 12.12',
+            ),
+            const SizedBox(height: 12),
+            RegretRiskBanner(
+              assessment: assessment,
+              isEn: isEn,
+              showColdStartHint: true,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                MihuuChip(
+                  label: isEn ? '24 Hours' : '24 Jam',
+                  selected: _durationHours == 24,
+                  onTap: () => setState(() => _durationHours = 24),
+                ),
+                MihuuChip(
+                  label: isEn ? '72 Hours' : '72 Jam',
+                  selected: _durationHours == 72,
+                  onTap: () => setState(() => _durationHours = 72),
+                ),
+                if (assessment.hasEnoughData &&
+                    assessment.level == RegretRiskLevel.high)
+                  Text(
+                    isEn ? 'Suggested: 72h' : 'Saran: 72 Jam',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: ds.expenseColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            MihuuButton(
+              label: isEn ? 'Start Countdown' : 'Mulai Hitung Mundur',
+              icon: LucideIcons.timer,
+              expand: true,
+              onPressed: _saving ? null : _submit,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
