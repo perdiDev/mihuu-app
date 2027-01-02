@@ -102,7 +102,9 @@ class _PriceBookScreenState extends ConsumerState<PriceBookScreen> {
                       (s) =>
                           query.isEmpty ||
                           s.itemName.toLowerCase().contains(query) ||
-                          s.cheapest.storeName.toLowerCase().contains(query),
+                          s.entries.any(
+                            (e) => e.storeName.toLowerCase().contains(query),
+                          ),
                     )
                     .toList();
 
