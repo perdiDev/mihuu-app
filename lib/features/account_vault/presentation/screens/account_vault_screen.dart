@@ -52,7 +52,9 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
 
   void _verifyPin(bool isEn) {
     final lock = ref.read(appLockProvider);
-    if (AppLockNotifier.hashPin(_pinCtrl.text.trim()) == lock.pinHash) {
+    final storedHash = lock.pinHash;
+    if (storedHash != null &&
+        AppLockNotifier.verifyPinHash(_pinCtrl.text.trim(), storedHash)) {
       setState(() {
         _unlocked = true;
         _pinError = null;
@@ -384,125 +386,159 @@ class _AccountVaultScreenState extends ConsumerState<AccountVaultScreen> {
     WidgetRef ref,
     bool isEn,
   ) {
-    final labelCtrl = TextEditingController();
-    final providerCtrl = TextEditingController();
-    final numberCtrl = TextEditingController();
-    final holderCtrl = TextEditingController();
-    var category = FavoriteAccountCategory.bank;
-
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        return StatefulBuilder(
-          builder: (sheetCtx, setSheetState) {
-            final ds = MihuuDesignSystem.of(sheetCtx);
-            final bottom = MediaQuery.viewInsetsOf(sheetCtx).bottom;
-            return Container(
-              decoration: BoxDecoration(
-                color: ds.cardBackground,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(24)),
-              ),
-              padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      isEn ? 'Save New Number' : 'Simpan Nomor Baru',
-                      style: Theme.of(sheetCtx)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: FavoriteAccountCategory.values.map((cat) {
-                        return MihuuChip(
-                          label: cat.label,
-                          selected: category == cat,
-                          onTap: () => setSheetState(() => category = cat),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 12),
-                    MihuuTextField(
-                      controller: labelCtrl,
-                      label: 'Label',
-                      hint: isEn
-                          ? 'e.g. Personal BCA / Home Meter'
-                          : 'Mis. BCA Pribadi / Meteran Rumah',
-                    ),
-                    const SizedBox(height: 10),
-                    MihuuTextField(
-                      controller: providerCtrl,
-                      label: isEn ? 'Bank / Provider' : 'Bank / Penyedia',
-                      hint: isEn
-                          ? 'e.g. BCA, Mandiri, PLN, Biznet'
-                          : 'Mis. BCA, Mandiri, PLN, Biznet',
-                    ),
-                    const SizedBox(height: 10),
-                    MihuuTextField(
-                      controller: numberCtrl,
-                      label: isEn
-                          ? 'Account / VA / Customer ID'
-                          : 'Nomor Rekening / VA / ID Pelanggan',
-                      hint: '1234567890',
-                      keyboardType: TextInputType.number,
-                    ),
-                    const SizedBox(height: 10),
-                    MihuuTextField(
-                      controller: holderCtrl,
-                      label: isEn
-                          ? 'Account Holder (optional)'
-                          : 'Atas Nama (opsional)',
-                      hint: isEn ? 'Owner name' : 'Nama pemilik',
-                    ),
-                    const SizedBox(height: 16),
-                    MihuuButton(
-                      label: isEn ? 'Save to Vault' : 'Simpan ke Brankas',
-                      icon: LucideIcons.check,
-                      expand: true,
-                      onPressed: () async {
-                        final label = labelCtrl.text.trim();
-                        final provider = providerCtrl.text.trim();
-                        final number = numberCtrl.text.trim();
-                        if (label.isEmpty ||
-                            provider.isEmpty ||
-                            number.isEmpty) {
-                          showMihuuToast(
-                            sheetCtx,
-                            isEn
-                                ? 'Please fill in label, provider, and number.'
-                                : 'Lengkapi label, penyedia, dan nomornya ya.',
-                          );
-                          return;
-                        }
-                        await ref
-                            .read(accountVaultRepositoryProvider)
-                            .addAccount(
-                              label: label,
-                              category: category,
-                              providerName: provider,
-                              accountNumber: number,
-                              accountHolder: holderCtrl.text,
-                            );
-                        if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+      builder: (_) => _AddFavoriteAccountSheet(isEn: isEn),
+    );
+  }
+}
+
+class _AddFavoriteAccountSheet extends ConsumerStatefulWidget {
+  const _AddFavoriteAccountSheet({required this.isEn});
+
+  final bool isEn;
+
+  @override
+  ConsumerState<_AddFavoriteAccountSheet> createState() =>
+      _AddFavoriteAccountSheetState();
+}
+
+class _AddFavoriteAccountSheetState
+    extends ConsumerState<_AddFavoriteAccountSheet> {
+  final _labelCtrl = TextEditingController();
+  final _providerCtrl = TextEditingController();
+  final _numberCtrl = TextEditingController();
+  final _holderCtrl = TextEditingController();
+  var _category = FavoriteAccountCategory.bank;
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _labelCtrl.dispose();
+    _providerCtrl.dispose();
+    _numberCtrl.dispose();
+    _holderCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final label = _labelCtrl.text.trim();
+    final provider = _providerCtrl.text.trim();
+    final number = _numberCtrl.text.trim();
+    if (label.isEmpty || provider.isEmpty || number.isEmpty) {
+      showMihuuToast(
+        context,
+        widget.isEn
+            ? 'Please fill in label, provider, and number.'
+            : 'Lengkapi label, penyedia, dan nomornya ya.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(accountVaultRepositoryProvider).addAccount(
+            label: label,
+            category: _category,
+            providerName: provider,
+            accountNumber: number,
+            accountHolder: _holderCtrl.text,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMihuuToast(
+          context,
+          widget.isEn
+              ? 'Failed to save account. Please try again.'
+              : 'Gagal menyimpan nomor. Coba lagi ya.',
         );
-      },
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isEn ? 'Save New Number' : 'Simpan Nomor Baru',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: FavoriteAccountCategory.values.map((cat) {
+                return MihuuChip(
+                  label: cat.label,
+                  selected: _category == cat,
+                  onTap: () => setState(() => _category = cat),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _labelCtrl,
+              label: 'Label',
+              hint: isEn
+                  ? 'e.g. Personal BCA / Home Meter'
+                  : 'Mis. BCA Pribadi / Meteran Rumah',
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _providerCtrl,
+              label: isEn ? 'Bank / Provider' : 'Bank / Penyedia',
+              hint: isEn
+                  ? 'e.g. BCA, Mandiri, PLN, Biznet'
+                  : 'Mis. BCA, Mandiri, PLN, Biznet',
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _numberCtrl,
+              label: isEn
+                  ? 'Account / VA / Customer ID'
+                  : 'Nomor Rekening / VA / ID Pelanggan',
+              hint: '1234567890',
+              keyboardType: TextInputType.number,
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _holderCtrl,
+              label: isEn
+                  ? 'Account Holder (optional)'
+                  : 'Atas Nama (opsional)',
+              hint: isEn ? 'Owner name' : 'Nama pemilik',
+            ),
+            const SizedBox(height: 16),
+            MihuuButton(
+              label: isEn ? 'Save to Vault' : 'Simpan ke Brankas',
+              icon: LucideIcons.check,
+              expand: true,
+              onPressed: _saving ? null : _submit,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
