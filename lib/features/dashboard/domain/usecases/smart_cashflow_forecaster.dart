@@ -131,15 +131,17 @@ class SmartCashflowForecaster {
         guard++;
       }
       while (!cursor.isAfter(end) && guard < 800) {
-        events.add(
-          ScheduledCashflowEvent(
-            title: item.title,
-            date: cursor,
-            amount: item.amount,
-            isIncome: item.type == TransactionKind.income,
-            isSubscription: false,
-          ),
-        );
+        if (!cursor.isBefore(start)) {
+          events.add(
+            ScheduledCashflowEvent(
+              title: item.title,
+              date: cursor,
+              amount: item.amount,
+              isIncome: item.type == TransactionKind.income,
+              isSubscription: false,
+            ),
+          );
+        }
         cursor = RecurringTransactionEntity.advanceDate(cursor, item.frequency);
         guard++;
       }
@@ -167,15 +169,17 @@ class SmartCashflowForecaster {
           guard++;
         }
         while (!cursor.isAfter(end) && guard < 800) {
-          events.add(
-            ScheduledCashflowEvent(
-              title: sub.name,
-              date: cursor,
-              amount: sub.amount,
-              isIncome: false,
-              isSubscription: true,
-            ),
-          );
+          if (!cursor.isBefore(start)) {
+            events.add(
+              ScheduledCashflowEvent(
+                title: sub.name,
+                date: cursor,
+                amount: sub.amount,
+                isIncome: false,
+                isSubscription: true,
+              ),
+            );
+          }
           cursor = RecurringTransactionEntity.advanceDate(cursor, period);
           guard++;
         }
