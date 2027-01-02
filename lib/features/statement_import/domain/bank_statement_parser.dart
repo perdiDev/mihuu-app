@@ -88,19 +88,57 @@ class BankStatementParser {
     final drafts = <ImportedTransactionDraft>[];
     final now = fallbackDate ?? DateTime.now();
 
+    int? debitColIdx;
+    int? creditColIdx;
+
     for (final line in lines) {
-      final delimiter = line.contains(';') && !line.contains(',') ? ';' : ',';
+      final semiCount = ';'.allMatches(line).length;
+      final commaCount = ','.allMatches(line).length;
+      final delimiter = semiCount > 0 && semiCount >= commaCount ? ';' : ',';
       final cols = _splitCsvLine(line, delimiter);
       if (cols.length < 2) continue;
 
       final joinedLower = line.toLowerCase();
-      if (_isHeaderLine(joinedLower)) continue;
+      if (_isHeaderLine(joinedLower)) {
+        for (var i = 0; i < cols.length; i++) {
+          final h = cols[i].trim().toLowerCase();
+          if (h.contains('debit') || h == 'db' || h.contains('keluar')) {
+            debitColIdx = i;
+          } else if (h.contains('kredit') ||
+              h.contains('credit') ||
+              h == 'cr' ||
+              h.contains('masuk')) {
+            creditColIdx = i;
+          }
+        }
+        continue;
+      }
 
       DateTime? parsedDate;
       String? title;
       int? amount;
       TransactionKind type = TransactionKind.expense;
       bool explicitTypeFound = false;
+
+      if (debitColIdx != null &&
+          creditColIdx != null &&
+          debitColIdx != creditColIdx) {
+        final debitAmt = debitColIdx < cols.length
+            ? _parseRupiahAmount(cols[debitColIdx].trim())
+            : null;
+        final creditAmt = creditColIdx < cols.length
+            ? _parseRupiahAmount(cols[creditColIdx].trim())
+            : null;
+        if (creditAmt != null && creditAmt > 0 && (debitAmt == null || debitAmt <= 0)) {
+          amount = creditAmt;
+          type = TransactionKind.income;
+          explicitTypeFound = true;
+        } else if (debitAmt != null && debitAmt > 0) {
+          amount = debitAmt;
+          type = TransactionKind.expense;
+          explicitTypeFound = true;
+        }
+      }
 
       for (final rawCol in cols) {
         final col = rawCol.trim();
@@ -322,16 +360,29 @@ class BankStatementParser {
 
   static bool _validDate(int? y, int? m, int? d) {
     if (y == null || m == null || d == null) return false;
-    return y >= 2000 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31;
+    if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) {
+      return false;
+    }
+    final dt = DateTime(y, m, d);
+    return dt.year == y && dt.month == m && dt.day == d;
   }
 
   static int? _parseRupiahAmount(String raw) {
-    var clean = raw
-        .replaceAll(RegExp(r'[Rr][Pp]\.?'), '')
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return null;
+    // Reject timestamps (14:30:00), dates (12/04/2026), or alphanumeric codes.
+    if (trimmed.contains(':') || trimmed.contains('/')) return null;
+
+    var clean = trimmed
+        .replaceAll(RegExp(r'(?:^|\s)(?:idr|rp)\.?\s*', caseSensitive: false), '')
         .replaceAll(RegExp(r'\s+'), '')
         .replaceAll('+', '')
-        .replaceAll('-', '');
+        .replaceAll('-', '')
+        .replaceAll('(', '')
+        .replaceAll(')', '');
     if (clean.isEmpty) return null;
+    // Must contain only digits and thousand/decimal separators after stripping currency.
+    if (!RegExp(r'^[0-9.,]+$').hasMatch(clean)) return null;
 
     // Strip decimal cents like ,00 or .00 at the end
     clean = clean.replaceAll(RegExp(r'[.,]\d{2}$'), '');
