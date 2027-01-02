@@ -238,18 +238,27 @@ class _MultiReceiptStackScreenState
         : categories.first.id;
 
     final cards = ref.read(cardsListProvider).value ?? const [];
-    final cardId = cards.isNotEmpty ? cards.first.id : 1;
+    if (cards.isEmpty) {
+      showMihuuToast(
+        context,
+        isEn
+            ? 'No wallet available yet.'
+            : 'Belum ada dompet tersedia.',
+      );
+      return;
+    }
+    final cardId = cards.first.id;
 
     setState(() => _saving = true);
     try {
-      final now = DateTime.now();
+      final occurredAt = current.parsed.occurredAt ?? DateTime.now();
       await ref.read(transactionRepositoryProvider).saveTransaction(
             title: title,
             amount: amount,
             type: TransactionKind.expense,
             categoryId: categoryId,
             cardId: cardId,
-            occurredAt: now,
+            occurredAt: occurredAt,
             note: current.note.isEmpty ? null : current.note,
             imagePath: current.imagePath,
           );
@@ -257,7 +266,7 @@ class _MultiReceiptStackScreenState
         await ref
             .read(budgetAlertServiceProvider)
             .evaluateAndNotifyForExpense(
-              occurredAt: now,
+              occurredAt: occurredAt,
               affectedCategoryIds: {categoryId},
             );
       } on Exception catch (_) {
