@@ -361,7 +361,7 @@ void main() {
   test(
     'inserts atomic wallet transfer with admin fee and syncs delete/restore/update',
     () async {
-      expect(db.schemaVersion, 26);
+      expect(db.schemaVersion, 27);
       final dataSource = TransactionLocalDataSource(db);
       final cards = await db.select(db.cards).get();
       final expenseCats = await (db.select(db.categories)
