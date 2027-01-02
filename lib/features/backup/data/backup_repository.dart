@@ -8,6 +8,7 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../savings/domain/entities/savings_entry_type.dart';
 import '../../transactions/domain/entities/transaction_nature.dart';
 
 class LocalBackupFileInfo {
@@ -42,12 +43,22 @@ class BackupRepository {
     final budgets = await _db.select(_db.budgets).get();
     final budgetCategories = await _db.select(_db.budgetCategories).get();
     final goals = await _db.select(_db.savingsGoals).get();
+    final savingsEntries = await _db.select(_db.savingsEntries).get();
     final recurring = await _db.select(_db.recurringTransactions).get();
     final templates = await _db.select(_db.transactionTemplates).get();
     final debts = await _db.select(_db.debts).get();
     final debtPayments = await _db.select(_db.debtPayments).get();
     final paylaterEntries = await _db.select(_db.paylaterEntries).get();
     final paylaterPayments = await _db.select(_db.paylaterPayments).get();
+    final coolingOffItems = await _db.select(_db.coolingOffItems).get();
+    final trackedItems = await _db.select(_db.trackedItems).get();
+    final specialDates = await _db.select(_db.specialDates).get();
+    final timeCapsules = await _db.select(_db.timeCapsules).get();
+    final subscriptions = await _db.select(_db.subscriptions).get();
+    final priceBookEntries = await _db.select(_db.priceBookEntries).get();
+    final shoppingItems = await _db.select(_db.shoppingItems).get();
+    final arisanGroups = await _db.select(_db.arisanGroups).get();
+    final favoriteAccounts = await _db.select(_db.favoriteAccounts).get();
 
     final payload = <String, Object?>{
       'app': 'mihuu',
@@ -134,6 +145,7 @@ class BackupRepository {
                 'reminderEnabled': d.reminderEnabled,
                 'reminderDaysBefore': d.reminderDaysBefore,
                 'cardId': d.cardId,
+                'transactionId': d.transactionId,
                 'dueDate': d.dueDate?.toUtc().toIso8601String(),
                 'note': d.note,
                 'isSettled': d.isSettled,
@@ -150,6 +162,7 @@ class BackupRepository {
                 'installmentIndex': p.installmentIndex,
                 'paidAt': p.paidAt.toUtc().toIso8601String(),
                 'cardId': p.cardId,
+                'transactionId': p.transactionId,
                 'note': p.note,
                 'createdAt': p.createdAt.toUtc().toIso8601String(),
               })
@@ -228,10 +241,24 @@ class BackupRepository {
                 'currentAmount': g.currentAmount,
                 'iconKey': g.iconKey,
                 'colorHex': g.colorHex,
+                'defaultCardId': g.defaultCardId,
                 'targetDate': g.targetDate?.toUtc().toIso8601String(),
                 'isCompleted': g.isCompleted,
                 'createdAt': g.createdAt.toUtc().toIso8601String(),
                 'updatedAt': g.updatedAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'savingsEntries': savingsEntries
+          .map((e) => {
+                'id': e.id,
+                'goalId': e.goalId,
+                'amount': e.amount,
+                'type': e.type.name,
+                'cardId': e.cardId,
+                'transactionId': e.transactionId,
+                'occurredAt': e.occurredAt.toUtc().toIso8601String(),
+                'note': e.note,
+                'createdAt': e.createdAt.toUtc().toIso8601String(),
               })
           .toList(),
       'recurringTransactions': recurring
@@ -261,6 +288,119 @@ class BackupRepository {
                 'iconKey': t.iconKey,
                 'note': t.note,
                 'createdAt': t.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'coolingOffItems': coolingOffItems
+          .map((c) => {
+                'id': c.id,
+                'name': c.name,
+                'price': c.price,
+                'note': c.note,
+                'durationHours': c.durationHours,
+                'status': c.status,
+                'startedAt': c.startedAt.toUtc().toIso8601String(),
+                'endsAt': c.endsAt.toUtc().toIso8601String(),
+                'resolvedAt': c.resolvedAt?.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'trackedItems': trackedItems
+          .map((t) => {
+                'id': t.id,
+                'transactionId': t.transactionId,
+                'name': t.name,
+                'itemKind': t.itemKind,
+                'purchaseDate': t.purchaseDate.toUtc().toIso8601String(),
+                'expiryDate': t.expiryDate.toUtc().toIso8601String(),
+                'imagePath': t.imagePath,
+                'note': t.note,
+                'isArchived': t.isArchived,
+                'createdAt': t.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'specialDates': specialDates
+          .map((s) => {
+                'id': s.id,
+                'title': s.title,
+                'kind': s.kind,
+                'month': s.month,
+                'day': s.day,
+                'message': s.message,
+                'isActive': s.isActive,
+                'createdAt': s.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'timeCapsules': timeCapsules
+          .map((t) => {
+                'id': t.id,
+                'title': t.title,
+                'message': t.message,
+                'targetAmount': t.targetAmount,
+                'unlockAt': t.unlockAt.toUtc().toIso8601String(),
+                'openedAt': t.openedAt?.toUtc().toIso8601String(),
+                'createdAt': t.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'subscriptions': subscriptions
+          .map((s) => {
+                'id': s.id,
+                'name': s.name,
+                'amount': s.amount,
+                'billingCycle': s.billingCycle,
+                'isFreeTrial': s.isFreeTrial,
+                'trialEndsAt': s.trialEndsAt?.toUtc().toIso8601String(),
+                'nextBillingDate': s.nextBillingDate.toUtc().toIso8601String(),
+                'isActive': s.isActive,
+                'note': s.note,
+                'createdAt': s.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'priceBookEntries': priceBookEntries
+          .map((p) => {
+                'id': p.id,
+                'itemName': p.itemName,
+                'storeName': p.storeName,
+                'price': p.price,
+                'unitLabel': p.unitLabel,
+                'recordedAt': p.recordedAt.toUtc().toIso8601String(),
+                'note': p.note,
+              })
+          .toList(),
+      'shoppingItems': shoppingItems
+          .map((s) => {
+                'id': s.id,
+                'listName': s.listName,
+                'name': s.name,
+                'estimatedPrice': s.estimatedPrice,
+                'quantity': s.quantity,
+                'isChecked': s.isChecked,
+                'createdAt': s.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'arisanGroups': arisanGroups
+          .map((a) => {
+                'id': a.id,
+                'name': a.name,
+                'contributionAmount': a.contributionAmount,
+                'memberCount': a.memberCount,
+                'paidCycles': a.paidCycles,
+                'totalCycles': a.totalCycles,
+                'dueDay': a.dueDay,
+                'hasReceivedTurn': a.hasReceivedTurn,
+                'receivedAt': a.receivedAt?.toUtc().toIso8601String(),
+                'notes': a.notes,
+                'createdAt': a.createdAt.toUtc().toIso8601String(),
+              })
+          .toList(),
+      'favoriteAccounts': favoriteAccounts
+          .map((f) => {
+                'id': f.id,
+                'label': f.label,
+                'category': f.category,
+                'providerName': f.providerName,
+                'accountNumber': f.accountNumber,
+                'accountHolder': f.accountHolder,
+                'notes': f.notes,
+                'createdAt': f.createdAt.toUtc().toIso8601String(),
               })
           .toList(),
     };
@@ -405,6 +545,15 @@ class BackupRepository {
     }
 
     final Map<String, dynamic> data = decoded;
+    final backupSchemaVersion = data['schemaVersion'];
+    if (backupSchemaVersion is int && backupSchemaVersion > _db.schemaVersion) {
+      return const BackupResult(
+        success: false,
+        message:
+            'File backup dibuat dari versi aplikasi yang lebih baru. Perbarui Mihuu terlebih dahulu.',
+      );
+    }
+
     var skippedLegacyBudgets = false;
 
     await _db.customStatement('PRAGMA foreign_keys = OFF');
@@ -414,6 +563,8 @@ class BackupRepository {
       await _db.delete(_db.paylaterEntries).go();
       await _db.delete(_db.debtPayments).go();
       await _db.delete(_db.debts).go();
+      await _db.delete(_db.savingsEntries).go();
+      await _db.delete(_db.trackedItems).go();
       await _db.delete(_db.transactionSplits).go();
       await _db.delete(_db.transactionTemplates).go();
       await _db.delete(_db.recurringTransactions).go();
@@ -423,6 +574,14 @@ class BackupRepository {
       await _db.delete(_db.transactions).go();
       await _db.delete(_db.cards).go();
       await _db.delete(_db.categories).go();
+      await _db.delete(_db.coolingOffItems).go();
+      await _db.delete(_db.specialDates).go();
+      await _db.delete(_db.timeCapsules).go();
+      await _db.delete(_db.subscriptions).go();
+      await _db.delete(_db.priceBookEntries).go();
+      await _db.delete(_db.shoppingItems).go();
+      await _db.delete(_db.arisanGroups).go();
+      await _db.delete(_db.favoriteAccounts).go();
 
       final categories = (data['categories'] as List<dynamic>? ?? []);
       for (final item in categories.cast<Map<String, dynamic>>()) {
@@ -462,15 +621,19 @@ class BackupRepository {
 
       final txs = (data['transactions'] as List<dynamic>? ?? []);
       for (final item in txs.cast<Map<String, dynamic>>()) {
+        final rawNature = item['nature'] as String?;
+        final resolvedNature = rawNature != null
+            ? TransactionNature.values.byName(rawNature)
+            : (item['transferGroupId'] != null
+                ? TransactionNature.walletTransfer
+                : TransactionNature.regular);
         await _db.into(_db.transactions).insert(
               TransactionsCompanion.insert(
                 id: Value(item['id'] as int),
                 title: item['title'] as String,
                 amount: item['amount'] as int,
                 type: TransactionType.values.byName(item['type'] as String),
-                nature: Value(
-                  TransactionNature.values.byName(item['nature'] as String),
-                ),
+                nature: Value(resolvedNature),
                 categoryId: item['categoryId'] as int,
                 cardId: item['cardId'] as int,
                 occurredAt: DateTime.parse(item['occurredAt'] as String),
@@ -600,6 +763,7 @@ class BackupRepository {
                 currentAmount: Value(item['currentAmount'] as int? ?? 0),
                 iconKey: item['iconKey'] as String,
                 colorHex: item['colorHex'] as int,
+                defaultCardId: Value(item['defaultCardId'] as int?),
                 targetDate: Value(
                   item['targetDate'] != null
                       ? DateTime.parse(item['targetDate'] as String)
@@ -608,6 +772,23 @@ class BackupRepository {
                 isCompleted: Value(item['isCompleted'] as bool? ?? false),
                 createdAt: Value(DateTime.parse(item['createdAt'] as String)),
                 updatedAt: Value(DateTime.parse(item['updatedAt'] as String)),
+              ),
+            );
+      }
+
+      final savingsEntries = (data['savingsEntries'] as List<dynamic>? ?? []);
+      for (final item in savingsEntries.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.savingsEntries).insert(
+              SavingsEntriesCompanion.insert(
+                id: Value(item['id'] as int),
+                goalId: item['goalId'] as int,
+                amount: item['amount'] as int,
+                type: SavingsEntryType.values.byName(item['type'] as String),
+                cardId: Value(item['cardId'] as int?),
+                transactionId: Value(item['transactionId'] as int?),
+                occurredAt: DateTime.parse(item['occurredAt'] as String),
+                note: Value(item['note'] as String?),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
               ),
             );
       }
@@ -700,6 +881,7 @@ class BackupRepository {
                     Value(item['reminderEnabled'] as bool? ?? false),
                 reminderDaysBefore: Value(item['reminderDaysBefore'] as int?),
                 cardId: Value(item['cardId'] as int?),
+                transactionId: Value(item['transactionId'] as int?),
                 dueDate: Value(
                   item['dueDate'] != null
                       ? DateTime.parse(item['dueDate'] as String)
@@ -724,6 +906,7 @@ class BackupRepository {
                 installmentIndex: Value(item['installmentIndex'] as int?),
                 paidAt: DateTime.parse(item['paidAt'] as String),
                 cardId: Value(item['cardId'] as int?),
+                transactionId: Value(item['transactionId'] as int?),
                 note: Value(item['note'] as String?),
                 createdAt: Value(DateTime.parse(item['createdAt'] as String)),
               ),
@@ -781,11 +964,191 @@ class BackupRepository {
             );
       }
 
+      final coolingOffItems =
+          (data['coolingOffItems'] as List<dynamic>? ?? []);
+      for (final item in coolingOffItems.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.coolingOffItems).insert(
+              CoolingOffItemsCompanion.insert(
+                id: Value(item['id'] as int),
+                name: item['name'] as String,
+                price: item['price'] as int,
+                note: Value(item['note'] as String?),
+                durationHours: item['durationHours'] as int,
+                status: Value(item['status'] as String? ?? 'waiting'),
+                startedAt: DateTime.parse(item['startedAt'] as String),
+                endsAt: DateTime.parse(item['endsAt'] as String),
+                resolvedAt: Value(
+                  item['resolvedAt'] != null
+                      ? DateTime.parse(item['resolvedAt'] as String)
+                      : null,
+                ),
+              ),
+            );
+      }
+
+      final trackedItems = (data['trackedItems'] as List<dynamic>? ?? []);
+      for (final item in trackedItems.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.trackedItems).insert(
+              TrackedItemsCompanion.insert(
+                id: Value(item['id'] as int),
+                transactionId: Value(item['transactionId'] as int?),
+                name: item['name'] as String,
+                itemKind: Value(item['itemKind'] as String? ?? 'warranty'),
+                purchaseDate: DateTime.parse(item['purchaseDate'] as String),
+                expiryDate: DateTime.parse(item['expiryDate'] as String),
+                imagePath: Value(item['imagePath'] as String?),
+                note: Value(item['note'] as String?),
+                isArchived: Value(item['isArchived'] as bool? ?? false),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final specialDates = (data['specialDates'] as List<dynamic>? ?? []);
+      for (final item in specialDates.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.specialDates).insert(
+              SpecialDatesCompanion.insert(
+                id: Value(item['id'] as int),
+                title: item['title'] as String,
+                kind: Value(item['kind'] as String? ?? 'other'),
+                month: item['month'] as int,
+                day: item['day'] as int,
+                message: item['message'] as String,
+                isActive: Value(item['isActive'] as bool? ?? true),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final timeCapsules = (data['timeCapsules'] as List<dynamic>? ?? []);
+      for (final item in timeCapsules.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.timeCapsules).insert(
+              TimeCapsulesCompanion.insert(
+                id: Value(item['id'] as int),
+                title: item['title'] as String,
+                message: item['message'] as String,
+                targetAmount: Value(item['targetAmount'] as int?),
+                unlockAt: DateTime.parse(item['unlockAt'] as String),
+                openedAt: Value(
+                  item['openedAt'] != null
+                      ? DateTime.parse(item['openedAt'] as String)
+                      : null,
+                ),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final subscriptions = (data['subscriptions'] as List<dynamic>? ?? []);
+      for (final item in subscriptions.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.subscriptions).insert(
+              SubscriptionsCompanion.insert(
+                id: Value(item['id'] as int),
+                name: item['name'] as String,
+                amount: item['amount'] as int,
+                billingCycle: Value(item['billingCycle'] as String? ?? 'monthly'),
+                isFreeTrial: Value(item['isFreeTrial'] as bool? ?? false),
+                trialEndsAt: Value(
+                  item['trialEndsAt'] != null
+                      ? DateTime.parse(item['trialEndsAt'] as String)
+                      : null,
+                ),
+                nextBillingDate:
+                    DateTime.parse(item['nextBillingDate'] as String),
+                isActive: Value(item['isActive'] as bool? ?? true),
+                note: Value(item['note'] as String?),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final priceBookEntries =
+          (data['priceBookEntries'] as List<dynamic>? ?? []);
+      for (final item in priceBookEntries.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.priceBookEntries).insert(
+              PriceBookEntriesCompanion.insert(
+                id: Value(item['id'] as int),
+                itemName: item['itemName'] as String,
+                storeName: item['storeName'] as String,
+                price: item['price'] as int,
+                unitLabel: Value(item['unitLabel'] as String?),
+                recordedAt: DateTime.parse(item['recordedAt'] as String),
+                note: Value(item['note'] as String?),
+              ),
+            );
+      }
+
+      final shoppingItems = (data['shoppingItems'] as List<dynamic>? ?? []);
+      for (final item in shoppingItems.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.shoppingItems).insert(
+              ShoppingItemsCompanion.insert(
+                id: Value(item['id'] as int),
+                listName: Value(item['listName'] as String? ?? 'Belanja'),
+                name: item['name'] as String,
+                estimatedPrice: Value(item['estimatedPrice'] as int? ?? 0),
+                quantity: Value(item['quantity'] as int? ?? 1),
+                isChecked: Value(item['isChecked'] as bool? ?? false),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final arisanGroups = (data['arisanGroups'] as List<dynamic>? ?? []);
+      for (final item in arisanGroups.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.arisanGroups).insert(
+              ArisanGroupsCompanion.insert(
+                id: Value(item['id'] as int),
+                name: item['name'] as String,
+                contributionAmount: item['contributionAmount'] as int,
+                memberCount: Value(item['memberCount'] as int? ?? 1),
+                paidCycles: Value(item['paidCycles'] as int? ?? 0),
+                totalCycles: Value(item['totalCycles'] as int? ?? 12),
+                dueDay: Value(item['dueDay'] as int? ?? 1),
+                hasReceivedTurn: Value(item['hasReceivedTurn'] as bool? ?? false),
+                receivedAt: Value(
+                  item['receivedAt'] != null
+                      ? DateTime.parse(item['receivedAt'] as String)
+                      : null,
+                ),
+                notes: Value(item['notes'] as String?),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final favoriteAccounts =
+          (data['favoriteAccounts'] as List<dynamic>? ?? []);
+      for (final item in favoriteAccounts.cast<Map<String, dynamic>>()) {
+        await _db.into(_db.favoriteAccounts).insert(
+              FavoriteAccountsCompanion.insert(
+                id: Value(item['id'] as int),
+                label: item['label'] as String,
+                category: Value(item['category'] as String? ?? 'bank'),
+                providerName: item['providerName'] as String,
+                accountNumber: item['accountNumber'] as String,
+                accountHolder: Value(item['accountHolder'] as String?),
+                notes: Value(item['notes'] as String?),
+                createdAt: Value(DateTime.parse(item['createdAt'] as String)),
+              ),
+            );
+      }
+
+      final fkViolations =
+          await _db.customSelect('PRAGMA foreign_key_check').get();
+      if (fkViolations.isNotEmpty) {
+        throw const FormatException('foreign_key_violation');
+      }
+
       });
     } on FormatException catch (_) {
       return const BackupResult(
         success: false,
-        message: 'Isi backup mengandung format tanggal atau angka tidak valid.',
+        message: 'Isi backup mengandung format tanggal, angka, atau relasi data tidak valid.',
+      );
+    } on ArgumentError catch (_) {
+      return const BackupResult(
+        success: false,
+        message: 'Isi backup mengandung nilai tipe data yang tidak dikenali.',
       );
     } on TypeError catch (_) {
       return const BackupResult(
