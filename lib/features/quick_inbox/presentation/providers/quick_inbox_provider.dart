@@ -14,13 +14,14 @@ class QuickInboxNotifier extends Notifier<List<QuickDraftEntity>> {
     final raw = prefs.getString(_kStorageKey);
     if (raw == null || raw.isEmpty) return const [];
     try {
-      final list = jsonDecode(raw) as List<dynamic>;
-      return list
+      final decoded = jsonDecode(raw);
+      if (decoded is! List<dynamic>) return const [];
+      return decoded
           .whereType<Map<String, dynamic>>()
           .map(QuickDraftEntity.fromJson)
           .where((e) => e.id.isNotEmpty)
           .toList(growable: false);
-    } on FormatException catch (_) {
+    } on Object catch (_) {
       return const [];
     }
   }
