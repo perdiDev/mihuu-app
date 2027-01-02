@@ -107,8 +107,18 @@ class DebtDetailScreen extends ConsumerWidget {
                       confirmLabel: 'Hapus',
                     );
                     if (!confirmed) return;
-                    await ref.read(debtRepositoryProvider).deleteDebt(debt.id);
-                    if (context.mounted) Navigator.of(context).pop();
+                    try {
+                      await ref.read(debtRepositoryProvider).deleteDebt(debt.id);
+                      if (context.mounted) Navigator.of(context).pop();
+                    } on Object catch (_) {
+                      if (context.mounted) {
+                        showMihuuToast(
+                          context,
+                          'Gagal menghapus catatan. Coba lagi ya.',
+                          type: MihuuToastType.error,
+                        );
+                      }
+                    }
                   },
                 ),
               ],
@@ -528,15 +538,25 @@ class DebtDetailScreen extends ConsumerWidget {
                             backgroundColor: cs.surfaceContainerHighest,
                             color: cs.onSurfaceVariant,
                             onPressed: () async {
-                              await ref
-                                  .read(debtRepositoryProvider)
-                                  .deletePayment(p.id);
-                              if (context.mounted) {
-                                showMihuuToast(
-                                  context,
-                                  'Pembayaran dihapus',
-                                  type: MihuuToastType.success,
-                                );
+                              try {
+                                await ref
+                                    .read(debtRepositoryProvider)
+                                    .deletePayment(p.id);
+                                if (context.mounted) {
+                                  showMihuuToast(
+                                    context,
+                                    'Pembayaran dihapus',
+                                    type: MihuuToastType.success,
+                                  );
+                                }
+                              } on Object catch (_) {
+                                if (context.mounted) {
+                                  showMihuuToast(
+                                    context,
+                                    'Gagal menghapus pembayaran. Coba lagi ya.',
+                                    type: MihuuToastType.error,
+                                  );
+                                }
                               }
                             },
                           ),
