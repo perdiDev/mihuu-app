@@ -12,11 +12,20 @@ import '../../../settings/presentation/providers/user_profile_provider.dart';
 import '../../../transactions/presentation/widgets/category_icon_helper.dart';
 import '../providers/templates_providers.dart';
 
-class DashboardTemplatesStrip extends ConsumerWidget {
+class DashboardTemplatesStrip extends ConsumerStatefulWidget {
   const DashboardTemplatesStrip({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardTemplatesStrip> createState() =>
+      _DashboardTemplatesStripState();
+}
+
+class _DashboardTemplatesStripState
+    extends ConsumerState<DashboardTemplatesStrip> {
+  int? _applyingTemplateId;
+
+  @override
+  Widget build(BuildContext context) {
     final templatesAsync = ref.watch(templatesListProvider);
     final isEn = ref.watch(userProfileProvider).language == AppLanguage.en;
     final theme = Theme.of(context);
@@ -119,21 +128,40 @@ class DashboardTemplatesStrip extends ConsumerWidget {
                   itemBuilder: (context, index) {
                     final tpl = templates[index];
                     return MihuuPressable(
-                      onTap: () async {
-                        await ref
-                            .read(templatesRepositoryProvider)
-                            .applyTemplate(tpl);
-                        HapticFeedback.lightImpact();
-                        if (context.mounted) {
-                          final formatted = CurrencyFormatter.format(tpl.amount);
-                          showMihuuToast(
-                            context,
-                            isEn
-                                ? '"${tpl.title}" $formatted logged!'
-                                : '"${tpl.title}" $formatted dicatat!',
-                          );
-                        }
-                      },
+                      onTap: _applyingTemplateId == tpl.id
+                          ? null
+                          : () async {
+                              setState(() => _applyingTemplateId = tpl.id);
+                              try {
+                                await ref
+                                    .read(templatesRepositoryProvider)
+                                    .applyTemplate(tpl);
+                                HapticFeedback.lightImpact();
+                                if (context.mounted) {
+                                  final formatted =
+                                      CurrencyFormatter.format(tpl.amount);
+                                  showMihuuToast(
+                                    context,
+                                    isEn
+                                        ? '"${tpl.title}" $formatted logged!'
+                                        : '"${tpl.title}" $formatted dicatat!',
+                                  );
+                                }
+                              } on Exception catch (_) {
+                                if (context.mounted) {
+                                  showMihuuToast(
+                                    context,
+                                    isEn
+                                        ? 'Could not apply template. Check wallet & category.'
+                                        : 'Gagal mencatat template. Periksa dompet & kategori.',
+                                  );
+                                }
+                              } finally {
+                                if (mounted) {
+                                  setState(() => _applyingTemplateId = null);
+                                }
+                              }
+                            },
                       pressedScale: 0.94,
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 13),
