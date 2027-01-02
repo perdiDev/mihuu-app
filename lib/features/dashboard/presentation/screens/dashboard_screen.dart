@@ -214,7 +214,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen>
       context.push('/antrean');
     } else if (action.startsWith('route:/')) {
       final targetRoute = action.substring('route:'.length);
-      if (targetRoute.isNotEmpty) {
+      if (targetRoute == '/analytics' ||
+          targetRoute == '/beranda' ||
+          targetRoute == '/riwayat' ||
+          targetRoute == '/kartu' ||
+          targetRoute == '/budget' ||
+          targetRoute == '/pengaturan') {
+        context.go(targetRoute);
+      } else if (targetRoute.isNotEmpty) {
         context.push(targetRoute);
       }
     }
