@@ -26,7 +26,7 @@ class ThemeStorage {
       if (decoded is Map<String, dynamic>) {
         return AppThemeState.fromJson(decoded);
       }
-    } on FormatException {
+    } on Object {
       return const AppThemeState();
     }
 
