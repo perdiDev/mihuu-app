@@ -778,11 +778,19 @@ class _SavingsGoalFormSheetState extends ConsumerState<_SavingsGoalFormSheet> {
                   selected: _targetDate != null,
                   onTap: () async {
                     final now = DateTime.now();
+                    final today = DateTime(now.year, now.month, now.day);
+                    final initialDate =
+                        _targetDate ?? today.add(const Duration(days: 90));
+                    final firstDate =
+                        initialDate.isBefore(today) ? initialDate : today;
+                    final lastYear = initialDate.year > today.year + 10
+                        ? initialDate.year
+                        : today.year + 10;
                     final picked = await showDatePicker(
                       context: context,
-                      initialDate: _targetDate ?? now.add(const Duration(days: 90)),
-                      firstDate: now,
-                      lastDate: DateTime(now.year + 10),
+                      initialDate: initialDate,
+                      firstDate: firstDate,
+                      lastDate: DateTime(lastYear, 12, 31),
                       helpText:
                           isEn ? 'Select target date' : 'Pilih target tanggal',
                     );
