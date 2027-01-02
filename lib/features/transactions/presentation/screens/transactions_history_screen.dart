@@ -126,8 +126,10 @@ class _TransactionsHistoryScreenState
     var totalExpense = 0;
     for (final tx in selected) {
       if (tx.type == TransactionKind.income) {
+        if (!tx.nature.countsAsIncome) continue;
         totalIncome += tx.amount;
       } else {
+        if (!tx.nature.countsAsSpending) continue;
         totalExpense += tx.amount;
       }
     }
@@ -172,9 +174,18 @@ class _TransactionsHistoryScreenState
     );
     if (!confirmed || !mounted) return;
     final repo = ref.read(transactionRepositoryProvider);
+    final deletedIds = <int>[];
+    final seenTransferGroups = <String>{};
+    final txById = {for (final tx in allTransactions) tx.id: tx};
     try {
       for (final id in ids) {
+        final tx = txById[id];
+        final groupId = tx?.transferGroupId;
+        if (groupId != null && groupId.isNotEmpty) {
+          if (!seenTransferGroups.add(groupId)) continue;
+        }
         await repo.deleteTransaction(id);
+        deletedIds.add(id);
       }
     } on Exception catch (_) {
       if (!mounted) return;
@@ -189,7 +200,7 @@ class _TransactionsHistoryScreenState
       actionLabel: _s.txUndo,
       onAction: () async {
         try {
-          for (final id in ids) {
+          for (final id in deletedIds) {
             await repo.restoreTransaction(id);
           }
         } on Exception catch (_) {
@@ -208,7 +219,24 @@ class _TransactionsHistoryScreenState
         .where((tx) => _selectedIds.contains(tx.id))
         .toList(growable: false);
     if (selected.isEmpty) return;
-    final firstType = selected.first.type;
+    final editable = selected
+        .where((tx) => !tx.isSystemLocked)
+        .toList(growable: false);
+    if (editable.isEmpty) {
+      showMihuuToast(
+        context,
+        'Transaksi sistem (PayLater/Tabungan/Utang) tidak bisa diubah kategorinya di sini.',
+      );
+      return;
+    }
+    final firstType = editable.first.type;
+    if (editable.any((tx) => tx.type != firstType)) {
+      showMihuuToast(
+        context,
+        'Pilih transaksi dengan tipe yang sama (pemasukan saja atau pengeluaran saja).',
+      );
+      return;
+    }
     final categories =
         await ref.read(categoriesByTypeProvider(firstType).future);
     if (!mounted) return;
@@ -234,7 +262,7 @@ class _TransactionsHistoryScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _s.txBatchCategoryTitle(selected.length),
+                _s.txBatchCategoryTitle(editable.length),
                 style: Theme.of(sheetCtx)
                     .textTheme
                     .titleMedium
@@ -260,43 +288,58 @@ class _TransactionsHistoryScreenState
     );
     if (picked == null || !mounted) return;
     final repo = ref.read(transactionRepositoryProvider);
-    final previous = {for (final tx in selected) tx.id: tx};
-    for (final tx in selected) {
-      await repo.updateTransaction(
-        id: tx.id,
-        title: tx.title,
-        amount: tx.amount,
-        type: tx.type,
-        categoryId: picked.id,
-        cardId: tx.cardId,
-        occurredAt: tx.occurredAt,
-        note: tx.note,
-        imagePath: tx.imagePath,
-        tag: tx.tag,
-        mood: tx.mood,
-      );
+    final updated = <TransactionEntity>[];
+    try {
+      for (final tx in editable) {
+        await repo.updateTransaction(
+          id: tx.id,
+          title: tx.title,
+          amount: tx.amount,
+          type: tx.type,
+          categoryId: picked.id,
+          cardId: tx.cardId,
+          occurredAt: tx.occurredAt,
+          note: tx.note,
+          imagePath: tx.imagePath,
+          tag: tx.tag,
+          mood: tx.mood,
+          splits: tx.splits,
+        );
+        updated.add(tx);
+      }
+    } on Exception catch (_) {
+      if (!mounted) return;
+      showMihuuToast(context, 'Gagal mengubah beberapa transaksi. Coba lagi.');
+      return;
     }
     _clearSelection();
     if (!mounted) return;
     showMihuuToast(
       context,
-      _s.txBatchCategoryToast(selected.length, picked.name),
+      _s.txBatchCategoryToast(updated.length, picked.name),
       actionLabel: _s.txUndo,
       onAction: () async {
-        for (final tx in previous.values) {
-          await repo.updateTransaction(
-            id: tx.id,
-            title: tx.title,
-            amount: tx.amount,
-            type: tx.type,
-            categoryId: tx.categoryId,
-            cardId: tx.cardId,
-            occurredAt: tx.occurredAt,
-            note: tx.note,
-            imagePath: tx.imagePath,
-            tag: tx.tag,
-            mood: tx.mood,
-          );
+        try {
+          for (final tx in updated) {
+            await repo.updateTransaction(
+              id: tx.id,
+              title: tx.title,
+              amount: tx.amount,
+              type: tx.type,
+              categoryId: tx.categoryId,
+              cardId: tx.cardId,
+              occurredAt: tx.occurredAt,
+              note: tx.note,
+              imagePath: tx.imagePath,
+              tag: tx.tag,
+              mood: tx.mood,
+              splits: tx.splits,
+            );
+          }
+        } on Exception catch (_) {
+          if (mounted) {
+            showMihuuToast(context, 'Gagal memulihkan kategori transaksi.');
+          }
         }
       },
     );
@@ -311,6 +354,28 @@ class _TransactionsHistoryScreenState
     if (selected.isEmpty) return;
     final cards = await ref.read(cardsListProvider.future);
     if (!mounted || cards.isEmpty) return;
+    final paylaterCardIds = {
+      for (final card in cards)
+        if (card.isPaylater) card.id,
+    };
+    final regularCards =
+        cards.where((c) => !c.isPaylater).toList(growable: false);
+    if (regularCards.isEmpty) return;
+    final editable = selected
+        .where(
+          (tx) =>
+              !tx.isSystemLocked &&
+              !tx.isTransfer &&
+              !paylaterCardIds.contains(tx.cardId),
+        )
+        .toList(growable: false);
+    if (editable.isEmpty) {
+      showMihuuToast(
+        context,
+        'Transaksi transfer, PayLater, atau sistem tidak bisa dipindah dompet secara massal.',
+      );
+      return;
+    }
     final picked = await showModalBottomSheet<int>(
       context: context,
       useRootNavigator: true,
@@ -333,7 +398,7 @@ class _TransactionsHistoryScreenState
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _s.txBatchWalletTitle(selected.length),
+                _s.txBatchWalletTitle(editable.length),
                 style: Theme.of(sheetCtx)
                     .textTheme
                     .titleMedium
@@ -344,7 +409,7 @@ class _TransactionsHistoryScreenState
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final card in cards)
+                  for (final card in regularCards)
                     MihuuChip(
                       label: card.name,
                       selected: false,
@@ -359,26 +424,35 @@ class _TransactionsHistoryScreenState
     );
     if (picked == null || !mounted) return;
     final repo = ref.read(transactionRepositoryProvider);
-    for (final tx in selected) {
-      await repo.updateTransaction(
-        id: tx.id,
-        title: tx.title,
-        amount: tx.amount,
-        type: tx.type,
-        categoryId: tx.categoryId,
-        cardId: picked,
-        occurredAt: tx.occurredAt,
-        note: tx.note,
-        imagePath: tx.imagePath,
-        tag: tx.tag,
-        mood: tx.mood,
-      );
+    var updatedCount = 0;
+    try {
+      for (final tx in editable) {
+        await repo.updateTransaction(
+          id: tx.id,
+          title: tx.title,
+          amount: tx.amount,
+          type: tx.type,
+          categoryId: tx.categoryId,
+          cardId: picked,
+          occurredAt: tx.occurredAt,
+          note: tx.note,
+          imagePath: tx.imagePath,
+          tag: tx.tag,
+          mood: tx.mood,
+          splits: tx.splits,
+        );
+        updatedCount++;
+      }
+    } on Exception catch (_) {
+      if (!mounted) return;
+      showMihuuToast(context, 'Gagal memindahkan dompet beberapa transaksi.');
+      return;
     }
     _clearSelection();
     if (!mounted) return;
     showMihuuToast(
       context,
-      _s.txBatchWalletToast(selected.length),
+      _s.txBatchWalletToast(updatedCount),
     );
   }
 
@@ -387,72 +461,58 @@ class _TransactionsHistoryScreenState
         .where((tx) => _selectedIds.contains(tx.id))
         .toList(growable: false);
     if (selected.isEmpty) return;
-    final tagCtrl = TextEditingController();
+    final editable = selected
+        .where((tx) => !tx.isSystemLocked)
+        .toList(growable: false);
+    if (editable.isEmpty) {
+      showMihuuToast(
+        context,
+        'Transaksi sistem tidak bisa diberi tag secara massal.',
+      );
+      return;
+    }
     final tag = await showModalBottomSheet<String>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        final ds = MihuuDesignSystem.of(sheetCtx);
-        final bottom = MediaQuery.viewInsetsOf(sheetCtx).bottom;
-        return Container(
-          decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                _s.txBatchTagTitle(selected.length),
-                style: Theme.of(sheetCtx)
-                    .textTheme
-                    .titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 12),
-              MihuuTextField(
-                controller: tagCtrl,
-                label: 'Tag',
-                hint: _s.txTagHint,
-              ),
-              const SizedBox(height: 14),
-              MihuuButton(
-                label: _s.txApplyTag,
-                expand: true,
-                onPressed: () =>
-                    Navigator.of(sheetCtx).pop(tagCtrl.text.trim()),
-              ),
-            ],
-          ),
-        );
-      },
+      builder: (_) => _BatchTagInputSheet(
+        title: _s.txBatchTagTitle(editable.length),
+        hint: _s.txTagHint,
+        applyLabel: _s.txApplyTag,
+      ),
     );
     if (tag == null || tag.isEmpty || !mounted) return;
     final repo = ref.read(transactionRepositoryProvider);
-    for (final tx in selected) {
-      await repo.updateTransaction(
-        id: tx.id,
-        title: tx.title,
-        amount: tx.amount,
-        type: tx.type,
-        categoryId: tx.categoryId,
-        cardId: tx.cardId,
-        occurredAt: tx.occurredAt,
-        note: tx.note,
-        imagePath: tx.imagePath,
-        tag: tag,
-        mood: tx.mood,
-      );
+    var updatedCount = 0;
+    try {
+      for (final tx in editable) {
+        await repo.updateTransaction(
+          id: tx.id,
+          title: tx.title,
+          amount: tx.amount,
+          type: tx.type,
+          categoryId: tx.categoryId,
+          cardId: tx.cardId,
+          occurredAt: tx.occurredAt,
+          note: tx.note,
+          imagePath: tx.imagePath,
+          tag: tag,
+          mood: tx.mood,
+          splits: tx.splits,
+        );
+        updatedCount++;
+      }
+    } on Exception catch (_) {
+      if (!mounted) return;
+      showMihuuToast(context, 'Gagal menerapkan tag ke beberapa transaksi.');
+      return;
     }
     _clearSelection();
     if (!mounted) return;
     showMihuuToast(
       context,
-      _s.txBatchTagToast(tag, selected.length),
+      _s.txBatchTagToast(tag, updatedCount),
     );
   }
 
@@ -484,12 +544,33 @@ class _TransactionsHistoryScreenState
       );
     }
     final selectedMonth = ref.watch(selectedMonthProvider);
-    final transactionsAsync = ref.watch(
-      monthlyTransactionsProvider(
-        year: selectedMonth.year,
-        month: selectedMonth.month,
-      ),
-    );
+    final hasCustomDateFilter =
+        activeFilter.startDate != null || activeFilter.endDate != null;
+    final transactionsAsync = hasCustomDateFilter
+        ? ref.watch(
+            transactionsInRangeProvider(
+              start: activeFilter.startDate != null
+                  ? DateTime(
+                      activeFilter.startDate!.year,
+                      activeFilter.startDate!.month,
+                      activeFilter.startDate!.day,
+                    )
+                  : DateTime(2000, 1, 1),
+              end: activeFilter.endDate != null
+                  ? DateTime(
+                      activeFilter.endDate!.year,
+                      activeFilter.endDate!.month,
+                      activeFilter.endDate!.day + 1,
+                    )
+                  : DateTime(2100, 1, 1),
+            ),
+          )
+        : ref.watch(
+            monthlyTransactionsProvider(
+              year: selectedMonth.year,
+              month: selectedMonth.month,
+            ),
+          );
     final yearTxAsync = ref.watch(
       transactionsInRangeProvider(
         start: DateTime(selectedMonth.year - 1, 1, 1),
@@ -967,8 +1048,10 @@ class _TransactionsHistoryScreenState
                 var monthExpense = 0;
                 for (final tx in transactions) {
                   if (tx.type == TransactionKind.income) {
+                    if (!tx.nature.countsAsIncome) continue;
                     monthIncome += tx.amount;
                   } else {
+                    if (!tx.nature.countsAsSpending) continue;
                     monthExpense += tx.amount;
                   }
                 }
@@ -1586,7 +1669,13 @@ class _StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
     final theme = Theme.of(context);
     var dayNet = 0;
     for (final tx in transactions) {
-      dayNet += tx.type == TransactionKind.income ? tx.amount : -tx.amount;
+      if (tx.type == TransactionKind.income) {
+        if (!tx.nature.countsAsIncome) continue;
+        dayNet += tx.amount;
+      } else {
+        if (!tx.nature.countsAsSpending) continue;
+        dayNet -= tx.amount;
+      }
     }
 
     return Container(
@@ -1628,7 +1717,7 @@ class _StickyDateHeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _StickyDateHeaderDelegate oldDelegate) {
     return headerLabel != oldDelegate.headerLabel ||
         hideAmount != oldDelegate.hideAmount ||
-        transactions.length != oldDelegate.transactions.length;
+        transactions != oldDelegate.transactions;
   }
 }
 
@@ -1719,6 +1808,69 @@ class _DateGroupItemsCard extends StatelessWidget {
             ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _BatchTagInputSheet extends StatefulWidget {
+  const _BatchTagInputSheet({
+    required this.title,
+    required this.hint,
+    required this.applyLabel,
+  });
+
+  final String title;
+  final String hint;
+  final String applyLabel;
+
+  @override
+  State<_BatchTagInputSheet> createState() => _BatchTagInputSheetState();
+}
+
+class _BatchTagInputSheetState extends State<_BatchTagInputSheet> {
+  final _tagCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _tagCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.title,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 12),
+          MihuuTextField(
+            controller: _tagCtrl,
+            label: 'Tag',
+            hint: widget.hint,
+          ),
+          const SizedBox(height: 14),
+          MihuuButton(
+            label: widget.applyLabel,
+            expand: true,
+            onPressed: () => Navigator.of(context).pop(_tagCtrl.text.trim()),
+          ),
+        ],
       ),
     );
   }
