@@ -186,7 +186,7 @@ class CalculateInstallmentSchedule {
       fixedMonthly: debt.minimumPayment,
       mode: mode,
       firstDueDate: debt.dueDate,
-      totalPaid: debt.totalPaid,
+      totalPaid: debt.totalPrincipalPaid,
       periodLateFees: periodLateFees,
       now: now,
     );

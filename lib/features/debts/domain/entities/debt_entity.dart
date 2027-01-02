@@ -157,7 +157,13 @@ class DebtEntity {
 
   int get totalPayableAmount => basePayableAmount + totalLateFee;
 
-  int get totalPaid => payments.fold<int>(0, (sum, p) => sum + p.amount);
+  /// Sum of base payment amounts applied toward the scheduled debt obligation.
+  int get totalPrincipalPaid =>
+      payments.fold<int>(0, (sum, p) => sum + p.amount);
+
+  /// Total cash paid including any payment-level late fees.
+  int get totalPaid =>
+      payments.fold<int>(0, (sum, p) => sum + p.amount + p.lateFee);
 
   int get remainingAmount {
     final diff = totalPayableAmount - totalPaid;
