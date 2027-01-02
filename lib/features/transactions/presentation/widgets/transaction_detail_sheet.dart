@@ -385,7 +385,9 @@ class TransactionDetailSheet extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
               child: Row(
                 children: [
-                  if (tx.isSystemLocked) ...[
+                  if (tx.isPaylaterPayment ||
+                      tx.isPaylaterInterest ||
+                      tx.isPaylaterLateFee) ...[
                     MihuuIconButton(
                       icon: LucideIcons.trash2,
                       tooltip: 'Hapus',
@@ -432,55 +434,82 @@ class TransactionDetailSheet extends ConsumerWidget {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: tx.isSystemLocked
+                    child: tx.nature == TransactionNature.savingsTransfer
                         ? MihuuButton(
-                            label: s.paylaterManageButton,
-                            icon: LucideIcons.creditCard,
+                            label: 'Kelola Tabungan',
+                            icon: LucideIcons.piggyBank,
                             onPressed: () {
-                              final payments = ref
-                                      .read(paylaterPaymentsStreamProvider)
-                                      .value ??
-                                  const [];
-                              final linked = payments
-                                  .where(
-                                    (p) =>
-                                        (tx.transferGroupId != null &&
-                                            p.transferGroupId ==
-                                                tx.transferGroupId) ||
-                                        p.interestTransactionId == tx.id ||
-                                        p.lateFeeTransactionId == tx.id,
-                                  )
-                                  .firstOrNull;
-                              final targetCardId = linked?.cardId ??
-                                  (tx.type == TransactionKind.income
-                                      ? tx.cardId
-                                      : null);
                               Navigator.of(context).pop();
-                              if (targetCardId != null && targetCardId > 0) {
-                                context.push(
-                                  '/paylater-detail?cardId=$targetCardId',
-                                );
-                              }
+                              context.push('/tabungan');
                             },
                           )
-                        : MihuuButton(
-                            label: s.txDetailEdit,
-                            icon: LucideIcons.pencil,
-                            onPressed: () {
-                              Navigator.of(context).pop();
-                              if (tx.nature ==
-                                      TransactionNature.walletTransfer &&
-                                  tx.transferGroupId != null &&
-                                  tx.transferGroupId!.isNotEmpty) {
-                                showWalletTransferSheet(
-                                  context,
-                                  editTransferGroupId: tx.transferGroupId,
-                                );
-                              } else {
-                                showTransactionFormSheet(context, existing: tx);
-                              }
-                            },
-                          ),
+                        : tx.nature == TransactionNature.debtTransfer
+                            ? MihuuButton(
+                                label: 'Kelola Utang',
+                                icon: LucideIcons.handCoins,
+                                onPressed: () {
+                                  Navigator.of(context).pop();
+                                  context.push('/utang');
+                                },
+                              )
+                            : tx.isSystemLocked
+                                ? MihuuButton(
+                                    label: s.paylaterManageButton,
+                                    icon: LucideIcons.creditCard,
+                                    onPressed: () {
+                                      final payments = ref
+                                              .read(
+                                                paylaterPaymentsStreamProvider,
+                                              )
+                                              .value ??
+                                          const [];
+                                      final linked = payments
+                                          .where(
+                                            (p) =>
+                                                (tx.transferGroupId != null &&
+                                                    p.transferGroupId ==
+                                                        tx.transferGroupId) ||
+                                                p.interestTransactionId ==
+                                                    tx.id ||
+                                                p.lateFeeTransactionId == tx.id,
+                                          )
+                                          .firstOrNull;
+                                      final targetCardId = linked?.cardId ??
+                                          (tx.type == TransactionKind.income
+                                              ? tx.cardId
+                                              : null);
+                                      Navigator.of(context).pop();
+                                      if (targetCardId != null &&
+                                          targetCardId > 0) {
+                                        context.push(
+                                          '/paylater-detail?cardId=$targetCardId',
+                                        );
+                                      }
+                                    },
+                                  )
+                                : MihuuButton(
+                                    label: s.txDetailEdit,
+                                    icon: LucideIcons.pencil,
+                                    onPressed: () {
+                                      Navigator.of(context).pop();
+                                      if (tx.nature ==
+                                              TransactionNature
+                                                  .walletTransfer &&
+                                          tx.transferGroupId != null &&
+                                          tx.transferGroupId!.isNotEmpty) {
+                                        showWalletTransferSheet(
+                                          context,
+                                          editTransferGroupId:
+                                              tx.transferGroupId,
+                                        );
+                                      } else {
+                                        showTransactionFormSheet(
+                                          context,
+                                          existing: tx,
+                                        );
+                                      }
+                                    },
+                                  ),
                   ),
                 ],
               ),
