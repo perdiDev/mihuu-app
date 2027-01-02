@@ -23,6 +23,9 @@ enum TransactionNature {
 
   /// Internal movement between a wallet and a savings goal.
   savingsTransfer,
+
+  /// Internal movement between a wallet and a debt/receivable record.
+  debtTransfer,
 }
 
 extension TransactionNatureX on TransactionNature {
@@ -44,7 +47,8 @@ extension TransactionNatureX on TransactionNature {
   bool get isTransferMovement =>
       this == TransactionNature.walletTransfer ||
       this == TransactionNature.paylaterPayment ||
-      this == TransactionNature.savingsTransfer;
+      this == TransactionNature.savingsTransfer ||
+      this == TransactionNature.debtTransfer;
 
   /// True when generic transaction edit/delete flows must refuse direct changes
   /// because another domain table owns the lifecycle.
@@ -52,5 +56,6 @@ extension TransactionNatureX on TransactionNature {
       this == TransactionNature.paylaterPayment ||
       this == TransactionNature.paylaterInterest ||
       this == TransactionNature.paylaterLateFee ||
-      this == TransactionNature.savingsTransfer;
+      this == TransactionNature.savingsTransfer ||
+      this == TransactionNature.debtTransfer;
 }
