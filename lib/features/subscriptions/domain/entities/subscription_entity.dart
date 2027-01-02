@@ -53,11 +53,8 @@ class SubscriptionEntity {
   int? trialDaysRemaining(DateTime now) {
     if (!isActive || !isFreeTrial || trialEndsAt == null) return null;
     final today = DateTime(now.year, now.month, now.day);
-    final end = DateTime(
-      trialEndsAt!.year,
-      trialEndsAt!.month,
-      trialEndsAt!.day,
-    );
+    final localEnd = trialEndsAt!.toLocal();
+    final end = DateTime(localEnd.year, localEnd.month, localEnd.day);
     return end.difference(today).inDays;
   }
 
