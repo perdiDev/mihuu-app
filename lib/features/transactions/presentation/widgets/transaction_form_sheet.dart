@@ -48,7 +48,7 @@ import 'spending_mood_icon_helper.dart';
 import 'split_transaction_section.dart';
 import 'transaction_image_picker_field.dart';
 
-Future<void> showTransactionFormSheet(
+Future<bool?> showTransactionFormSheet(
   BuildContext context, {
   TransactionEntity? existing,
   TransactionKind? initialType,
@@ -56,9 +56,10 @@ Future<void> showTransactionFormSheet(
   int? initialAmount,
   DateTime? initialOccurredAt,
   String? initialNote,
+  String? initialImagePath,
 }) {
-  return Navigator.of(context, rootNavigator: true).push<void>(
-    MaterialPageRoute<void>(
+  return Navigator.of(context, rootNavigator: true).push<bool>(
+    MaterialPageRoute<bool>(
       builder: (_) => TransactionFormSheet(
         existing: existing,
         initialType: initialType,
@@ -66,6 +67,7 @@ Future<void> showTransactionFormSheet(
         initialAmount: initialAmount,
         initialOccurredAt: initialOccurredAt,
         initialNote: initialNote,
+        initialImagePath: initialImagePath,
       ),
     ),
   );
@@ -80,6 +82,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
     this.initialAmount,
     this.initialOccurredAt,
     this.initialNote,
+    this.initialImagePath,
   });
 
   final TransactionEntity? existing;
@@ -88,6 +91,7 @@ class TransactionFormSheet extends ConsumerStatefulWidget {
   final int? initialAmount;
   final DateTime? initialOccurredAt;
   final String? initialNote;
+  final String? initialImagePath;
 
   @override
   ConsumerState<TransactionFormSheet> createState() =>
@@ -197,9 +201,16 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     ref.read(sharedPreferencesProvider).remove(_kFormDraftKey);
   }
 
+  late final DateTime _recentRangeStart;
+  late final DateTime _recentRangeEnd;
+
   @override
   void initState() {
     super.initState();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    _recentRangeStart = today.subtract(const Duration(days: 30));
+    _recentRangeEnd = today.add(const Duration(days: 1));
     _titleFocusNode.addListener(_onTextFieldFocusChanged);
     _tagFocusNode.addListener(_onTextFieldFocusChanged);
     _noteFocusNode.addListener(_onTextFieldFocusChanged);
@@ -240,6 +251,10 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
       _occurredAt = widget.initialOccurredAt ?? DateTime.now();
       if (widget.initialTitle != null) {
         _titleController.text = widget.initialTitle!;
+      }
+      if (widget.initialImagePath != null &&
+          widget.initialImagePath!.isNotEmpty) {
+        _imagePath = widget.initialImagePath;
       }
       if (widget.initialAmount != null && widget.initialAmount! > 0) {
         _amountExpression = widget.initialAmount!.toString();
@@ -325,15 +340,19 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     }
 
     final currentTag = _tagController.text.trim().toLowerCase();
-    for (final tag in suggestion.suggestedTags) {
-      if (currentTag.contains(tag.toLowerCase())) continue;
+    for (final rawTag in suggestion.suggestedTags) {
+      final normalizedTag =
+          rawTag.startsWith('#') ? rawTag.substring(1).trim() : rawTag.trim();
+      if (normalizedTag.isEmpty) continue;
+      if (currentTag.contains(normalizedTag.toLowerCase())) continue;
       chips.add(
         MihuuChip(
-          label: '#$tag',
+          label: '#$normalizedTag',
           selected: false,
           onTap: () {
             final existing = _tagController.text.trim();
-            _tagController.text = existing.isEmpty ? tag : '$existing, $tag';
+            _tagController.text =
+                existing.isEmpty ? '#$normalizedTag' : '$existing #$normalizedTag';
             setState(() {});
           },
         ),
@@ -1206,13 +1225,20 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
             title: toastTitle,
             type: toastType,
           );
-          Navigator.of(context).pop();
+          Navigator.of(context).pop(true);
         }
       }
     } on TransactionFailure catch (e) {
       if (mounted) {
         setState(() {
           _errorMessage = e.message;
+          _isSaving = false;
+        });
+      }
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Gagal menyimpan transaksi. Coba lagi ya.';
           _isSaving = false;
         });
       }
@@ -1229,8 +1255,8 @@ class _TransactionFormSheetState extends ConsumerState<TransactionFormSheet> {
     final now = DateTime.now();
     final recent30DaysAsync = ref.watch(
       transactionsInRangeProvider(
-        start: now.subtract(const Duration(days: 30)),
-        end: now.add(const Duration(days: 1)),
+        start: _recentRangeStart,
+        end: _recentRangeEnd,
       ),
     );
     final recent30Days = recent30DaysAsync.value ?? const <TransactionEntity>[];
