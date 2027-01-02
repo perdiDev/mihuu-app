@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/app_database.dart';
@@ -6,11 +7,14 @@ import '../../domain/usecases/compute_streak_and_badges_usecase.dart';
 
 final _streakUseCase = const ComputeStreakAndBadgesUseCase();
 
-final streakBadgeSummaryProvider = StreamProvider<StreakBadgeSummary>((ref) {
+final streakBadgeSummaryProvider =
+    StreamProvider<StreakBadgeSummary>((ref) async* {
   final db = ref.watch(appDatabaseProvider);
-  return (db.select(db.transactions)..where((t) => t.deletedAt.isNull()))
-      .watch()
-      .asyncMap((txRows) async {
+
+  Future<StreakBadgeSummary> compute() async {
+    final txRows = await (db.select(db.transactions)
+          ..where((t) => t.deletedAt.isNull()))
+        .get();
     final goals = await db.select(db.savingsGoals).get();
     final activities = txRows
         .map(
@@ -29,5 +33,12 @@ final streakBadgeSummaryProvider = StreamProvider<StreakBadgeSummary>((ref) {
       savingsGoalsWithProgress: withProgress,
       completedSavingsGoals: completed,
     );
-  });
+  }
+
+  yield await compute();
+  await for (final _ in db.tableUpdates(
+    TableUpdateQuery.onAllTables([db.transactions, db.savingsGoals]),
+  )) {
+    yield await compute();
+  }
 });
