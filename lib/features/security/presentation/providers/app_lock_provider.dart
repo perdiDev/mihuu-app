@@ -77,6 +77,7 @@ enum AutoLockGracePeriod {
 class AppLockState {
   const AppLockState({
     this.pinHash,
+    this.pinLength,
     this.biometricEnabled = false,
     this.isLocked = false,
     this.privacyShieldEnabled = true,
@@ -85,6 +86,7 @@ class AppLockState {
   });
 
   final String? pinHash;
+  final int? pinLength;
   final bool biometricEnabled;
   final bool isLocked;
   final bool privacyShieldEnabled;
@@ -95,6 +97,7 @@ class AppLockState {
 
   AppLockState copyWith({
     String? pinHash,
+    int? pinLength,
     bool clearPin = false,
     bool? biometricEnabled,
     bool? isLocked,
@@ -104,6 +107,7 @@ class AppLockState {
   }) {
     return AppLockState(
       pinHash: clearPin ? null : (pinHash ?? this.pinHash),
+      pinLength: clearPin ? null : (pinLength ?? this.pinLength),
       biometricEnabled: biometricEnabled ?? this.biometricEnabled,
       isLocked: isLocked ?? this.isLocked,
       privacyShieldEnabled: privacyShieldEnabled ?? this.privacyShieldEnabled,
@@ -115,6 +119,7 @@ class AppLockState {
 
 class AppLockNotifier extends Notifier<AppLockState> {
   static const _kPinHash = 'mihuu_lock_pin_hash';
+  static const _kPinLength = 'mihuu_lock_pin_length';
   static const _kBiometric = 'mihuu_lock_biometric';
   static const _kPrivacyShield = 'mihuu_privacy_shield_enabled';
   static const _kGracePeriodSeconds = 'mihuu_lock_grace_period_seconds';
@@ -127,6 +132,7 @@ class AppLockNotifier extends Notifier<AppLockState> {
   AppLockState build() {
     final prefs = ref.watch(sharedPreferencesProvider);
     final hash = prefs.getString(_kPinHash);
+    final storedLen = prefs.getInt(_kPinLength);
     final bio = prefs.getBool(_kBiometric) ?? false;
     final shield = prefs.getBool(_kPrivacyShield) ?? true;
     final graceSeconds = prefs.getInt(_kGracePeriodSeconds) ?? 0;
@@ -135,6 +141,7 @@ class AppLockNotifier extends Notifier<AppLockState> {
     final parsedLog = _decodeLog(rawLog);
     return AppLockState(
       pinHash: hash,
+      pinLength: (storedLen == 4 || storedLen == 6) ? storedLen : null,
       biometricEnabled: bio,
       isLocked: enabled,
       privacyShieldEnabled: shield,
@@ -193,10 +200,13 @@ class AppLockNotifier extends Notifier<AppLockState> {
     return buffer.toString();
   }
 
-  static List<int> _hexToBytes(String hex) {
+  static List<int>? _tryHexToBytes(String hex) {
+    if (hex.isEmpty || hex.length.isOdd) return null;
     final result = <int>[];
-    for (var i = 0; i + 1 < hex.length; i += 2) {
-      result.add(int.parse(hex.substring(i, i + 2), radix: 16));
+    for (var i = 0; i < hex.length; i += 2) {
+      final value = int.tryParse(hex.substring(i, i + 2), radix: 16);
+      if (value == null) return null;
+      result.add(value);
     }
     return result;
   }
@@ -239,7 +249,11 @@ class AppLockNotifier extends Notifier<AppLockState> {
   }) {
     final List<int> salt;
     if (saltHex != null) {
-      salt = _hexToBytes(saltHex);
+      final parsed = _tryHexToBytes(saltHex);
+      if (parsed == null) {
+        throw const FormatException('Invalid hex salt');
+      }
+      salt = parsed;
     } else {
       final rng = Random.secure();
       salt = List<int>.generate(_saltLengthBytes, (_) => rng.nextInt(256));
@@ -254,22 +268,35 @@ class AppLockNotifier extends Notifier<AppLockState> {
       if (parts.length != 4) return false;
       final iterations = int.tryParse(parts[1]);
       if (iterations == null || iterations <= 0) return false;
+      if (_tryHexToBytes(parts[2]) == null) return false;
       final candidate = hashPin(pin, saltHex: parts[2], iterations: iterations);
       return _constantTimeEquals(candidate, storedHash);
     }
     return _constantTimeEquals(_legacyHashPin(pin), storedHash);
   }
 
+  bool verifyCurrentPin(String pin) {
+    final currentHash = state.pinHash;
+    if (currentHash == null || currentHash.isEmpty) return false;
+    return verifyPinHash(pin, currentHash);
+  }
+
   Future<void> setPin(String pin) async {
     final hash = hashPin(pin);
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.setString(_kPinHash, hash);
-    state = state.copyWith(pinHash: hash, isLocked: false);
+    await prefs.setInt(_kPinLength, pin.length);
+    state = state.copyWith(
+      pinHash: hash,
+      pinLength: pin.length,
+      isLocked: false,
+    );
   }
 
   Future<void> disableLock() async {
     final prefs = ref.read(sharedPreferencesProvider);
     await prefs.remove(_kPinHash);
+    await prefs.remove(_kPinLength);
     await prefs.setBool(_kBiometric, false);
     state = state.copyWith(
       clearPin: true,
@@ -303,10 +330,13 @@ class AppLockNotifier extends Notifier<AppLockState> {
     }
     final currentHash = state.pinHash;
     if (currentHash != null && verifyPinHash(pin, currentHash)) {
-      state = state.copyWith(isLocked: false);
+      state = state.copyWith(isLocked: false, pinLength: pin.length);
       if (!currentHash.startsWith('$_pbkdf2Prefix\$')) {
         // Transparently upgrade legacy static-salt SHA-256 hash to PBKDF2.
         setPin(pin);
+      } else if (ref.read(sharedPreferencesProvider).getInt(_kPinLength) ==
+          null) {
+        ref.read(sharedPreferencesProvider).setInt(_kPinLength, pin.length);
       }
       _recordEvent(PrivacyAuditEvent.unlockedPin);
       return true;
