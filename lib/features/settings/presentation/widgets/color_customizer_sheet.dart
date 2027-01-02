@@ -53,7 +53,6 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
         .read(appThemeProvider)
         .customizationFor(widget.preset);
     final initial = _currentSlotColor(presetTheme, _selectedSlot);
-    final previousHex = initial.toARGB32();
     final isEn =
         ref.read(userProfileProvider).language == AppLanguage.en;
     final picked = await HslColorPickerSheet.show(
@@ -68,12 +67,15 @@ class _ColorCustomizerPanelState extends ConsumerState<ColorCustomizerPanel> {
 
     if (!mounted) return;
     if (picked == null) {
-      if (previousCustomization.isEmpty) {
-        await ref
-            .read(appThemeProvider.notifier)
-            .resetPresetColors(widget.preset);
-      } else {
-        await _applyColor(Color(previousHex));
+      final notifier = ref.read(appThemeProvider.notifier);
+      await notifier.resetPresetColors(widget.preset);
+      if (!previousCustomization.isEmpty) {
+        await notifier.updatePresetColors(
+          widget.preset,
+          primaryHex: previousCustomization.primaryHex,
+          accentHex: previousCustomization.accentHex,
+          surfaceBgHex: previousCustomization.surfaceBgHex,
+        );
       }
     }
   }
