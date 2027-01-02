@@ -46,6 +46,7 @@ class KeyMetricsGrid extends StatelessWidget {
     TransactionEntity? largestExpense;
     for (final tx in transactions) {
       if (tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending) continue;
       final d = tx.occurredAt;
       expenseDays.add(d.year * 10000 + d.month * 100 + d.day);
       if (largestExpense == null || tx.amount > largestExpense.amount) {
