@@ -67,14 +67,15 @@ class _QuickInboxScreenState extends ConsumerState<QuickInboxScreen> {
   }
 
   Future<void> _triageDraft(QuickDraftEntity draft, bool isEn) async {
-    await showTransactionFormSheet(
+    final saved = await showTransactionFormSheet(
       context,
       initialTitle: draft.note,
       initialAmount: draft.amount,
       initialOccurredAt: draft.createdAtUtc.toLocal(),
       initialNote: isEn ? 'From Quick Draft Queue' : 'Dari Antrean Draf Cepat',
+      initialImagePath: draft.imagePath,
     );
-    if (!mounted) return;
+    if (saved != true || !mounted) return;
     final remove = await showMihuuConfirmDialog(
       context,
       title: isEn ? 'All tidied up?' : 'Sudah selesai dirapikan?',
