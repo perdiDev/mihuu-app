@@ -139,20 +139,32 @@ class _AnalyticsPeriodSheetState extends ConsumerState<_AnalyticsPeriodSheet> {
       ref.read(userProfileProvider.select((p) => p.language)),
     );
     final now = DateTime.now();
-    final initialRange = widget.initialPeriod.preset ==
+    final firstDate = DateTime(2020);
+    final lastDate = DateTime(now.year + 1, 12, 31);
+    final rawStart = widget.initialPeriod.preset ==
             AnalyticsPeriodPreset.allTime
-        ? DateTimeRange(
-            start: DateTime(now.year, now.month, 1),
-            end: now,
-          )
-        : DateTimeRange(
-            start: widget.initialPeriod.startDate(now),
-            end: widget.initialPeriod.endDateInclusive(now),
-          );
+        ? DateTime(now.year, now.month, 1)
+        : widget.initialPeriod.startDate(now);
+    final rawEnd = widget.initialPeriod.preset ==
+            AnalyticsPeriodPreset.allTime
+        ? now
+        : widget.initialPeriod.endDateInclusive(now);
+    DateTime clampDate(DateTime d) {
+      if (d.isBefore(firstDate)) return firstDate;
+      if (d.isAfter(lastDate)) return lastDate;
+      return d;
+    }
+
+    final clampedStart = clampDate(rawStart);
+    final clampedEnd = clampDate(rawEnd);
+    final initialRange = DateTimeRange(
+      start: clampedStart.isAfter(clampedEnd) ? clampedEnd : clampedStart,
+      end: clampedEnd.isBefore(clampedStart) ? clampedStart : clampedEnd,
+    );
     final picked = await showDateRangePicker(
       context: context,
-      firstDate: DateTime(2020),
-      lastDate: DateTime(now.year + 1, 12, 31),
+      firstDate: firstDate,
+      lastDate: lastDate,
       initialDateRange: initialRange,
       helpText: strings.filterPickDateRange,
       saveText: strings.filterUse,
