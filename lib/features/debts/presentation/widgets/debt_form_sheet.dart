@@ -368,7 +368,7 @@ class _DebtFormSheetState extends ConsumerState<DebtFormSheet> {
       final tenureMonths =
           _paymentFrequency == DebtPaymentFrequency.monthly && tenureRaw > 0
               ? tenureRaw
-              : null;
+              : (_isPercentMode && calc.annualRateBps > 0 ? 1 : null);
       final hasFixedTenure = tenureMonths != null && tenureMonths > 0;
       final minPay = _type == DebtType.debt
           ? (hasFixedTenure
