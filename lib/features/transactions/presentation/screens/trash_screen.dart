@@ -477,7 +477,12 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     try {
       final repo = ref.read(transactionRepositoryProvider);
       for (final id in ids) {
-        await repo.permanentlyDeleteTransaction(id);
+        try {
+          await repo.permanentlyDeleteTransaction(id);
+        } on Exception catch (_) {
+          // Sibling leg of a transfer/PayLater pair may already have been
+          // hard-deleted when the first leg was purged in this batch.
+        }
       }
       if (!mounted) return;
       _clearSelection();
