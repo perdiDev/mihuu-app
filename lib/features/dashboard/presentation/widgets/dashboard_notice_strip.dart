@@ -13,6 +13,7 @@ import '../../../special_dates/presentation/widgets/special_date_banner.dart';
 import '../../../subscriptions/presentation/providers/subscriptions_providers.dart';
 import '../../../transactions/presentation/providers/transaction_providers.dart';
 import '../../../weekly_report/domain/weekly_report_calculator.dart';
+import '../../../weekly_report/presentation/providers/weekly_report_reminder_provider.dart';
 import '../../domain/entities/monthly_wrapped_data.dart';
 import 'dashboard_layout_tokens.dart';
 
@@ -37,12 +38,25 @@ class DashboardNoticeStrip extends ConsumerWidget {
       userProfileProvider.select((s) => s.weekStartsOnMonday),
     );
     final endingTrials = ref.watch(endingSoonTrialsProvider);
+    final wrappedTarget =
+        now.day <= 3 ? DateTime(now.year, now.month - 1, 1) : DateTime(now.year, now.month, 1);
+    final wrappedMonthKey =
+        formatMonthlyWrappedKey(wrappedTarget.year, wrappedTarget.month);
     final txCount = ref
-            .watch(monthlyTransactionsProvider(year: now.year, month: now.month))
+            .watch(
+              monthlyTransactionsProvider(
+                year: wrappedTarget.year,
+                month: wrappedTarget.month,
+              ),
+            )
             .asData
             ?.value
             .length ??
         0;
+    final activeWeeklyReportKey = WeeklyReportCalculator.reportWindowKey(
+      now,
+      weekStartsOnMonday: weekStartsOnMonday,
+    );
 
     Widget? priorityBanner;
     if (!isZen) {
@@ -60,7 +74,7 @@ class DashboardNoticeStrip extends ConsumerWidget {
           text: isEn
               ? 'Mihuu Wrapped is ready! See your financial recap.'
               : 'Mihuu Wrapped sudah siap! Lihat rekap keuanganmu.',
-          onTap: () => context.push('/wrapped'),
+          onTap: () => context.push('/wrapped?month=$wrappedMonthKey'),
         );
       } else if (WeeklyReportCalculator.shouldShowBanner(
         now,
@@ -71,7 +85,11 @@ class DashboardNoticeStrip extends ConsumerWidget {
           text: isEn
               ? 'Weekly Report is ready! See your Mihuu cat stamp.'
               : 'Rapor Mingguan sudah siap! Lihat stempel kucing Mihuu minggu ini.',
-          onTap: () => context.push('/rapor-mingguan'),
+          onTap: () => context.push(
+            activeWeeklyReportKey != null
+                ? '/rapor-mingguan?date=$activeWeeklyReportKey'
+                : '/rapor-mingguan',
+          ),
         );
       }
     }

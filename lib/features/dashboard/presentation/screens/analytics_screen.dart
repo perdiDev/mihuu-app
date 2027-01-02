@@ -96,10 +96,14 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
         character: ds.mascotCharacter,
         isEn: isEn,
       );
+      final reportKey = latestReminder.activeReportKey;
       await ref.read(weeklyReportReminderProvider.notifier).markSeen();
       _introPromptInFlight = false;
       if (shouldOpenReport && mounted) {
-        await context.push('/rapor-mingguan');
+        final route = reportKey != null
+            ? '/rapor-mingguan?date=$reportKey'
+            : '/rapor-mingguan';
+        await context.push(route);
       }
     });
   }
@@ -260,9 +264,11 @@ class _AnalyticsScreenState extends ConsumerState<AnalyticsScreen> {
     for (final tx in periodAllTx) {
       final cid = tx.cardId;
       if (tx.type == TransactionKind.income) {
+        if (!tx.nature.countsAsIncome) continue;
         allIncome += tx.amount;
         cardIncome[cid] = (cardIncome[cid] ?? 0) + tx.amount;
       } else {
+        if (!tx.nature.countsAsSpending) continue;
         allExpense += tx.amount;
         cardExpense[cid] = (cardExpense[cid] ?? 0) + tx.amount;
       }
