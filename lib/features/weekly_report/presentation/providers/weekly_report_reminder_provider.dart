@@ -68,6 +68,7 @@ class WeeklyReportReminderState {
 
   WeeklyReportReminderState copyWith({
     String? activeReportKey,
+    bool clearActiveReportKey = false,
     String? lastSeenReportKey,
     List<String>? savedWeeklyKeys,
     Set<String>? seenWeeklyKeys,
@@ -75,7 +76,9 @@ class WeeklyReportReminderState {
     Set<String>? seenMonthlyWrappedKeys,
   }) {
     return WeeklyReportReminderState(
-      activeReportKey: activeReportKey ?? this.activeReportKey,
+      activeReportKey: clearActiveReportKey
+          ? null
+          : (activeReportKey ?? this.activeReportKey),
       lastSeenReportKey: lastSeenReportKey ?? this.lastSeenReportKey,
       savedWeeklyKeys: savedWeeklyKeys ?? this.savedWeeklyKeys,
       seenWeeklyKeys: seenWeeklyKeys ?? this.seenWeeklyKeys,
@@ -181,6 +184,7 @@ class WeeklyReportReminderNotifier
     }
     state = state.copyWith(
       activeReportKey: activeKey,
+      clearActiveReportKey: activeKey == null,
       savedWeeklyKeys: nextSavedWeekly,
     );
   }
