@@ -109,11 +109,17 @@ class ErrorLogService {
   Future<bool> shareLogs() async {
     final text = await formatForShare();
     if (text.isEmpty) return false;
-    await _shareChannel.invokeMethod<bool>('shareText', {
-      'text': text,
-      'title': 'Bagikan Log Error Mihuu',
-    });
-    return true;
+    try {
+      final ok = await _shareChannel.invokeMethod<bool>('shareText', {
+        'text': text,
+        'title': 'Bagikan Log Error Mihuu',
+      });
+      return ok ?? false;
+    } on PlatformException catch (_) {
+      return false;
+    } on MissingPluginException catch (_) {
+      return false;
+    }
   }
 
   /// Deletes all locally stored error logs.
