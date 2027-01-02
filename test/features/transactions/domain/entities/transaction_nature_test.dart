@@ -67,6 +67,12 @@ void main() {
     expect(TransactionNature.savingsTransfer.affectsBudget, isFalse);
     expect(TransactionNature.savingsTransfer.isTransferMovement, isTrue);
     expect(TransactionNature.savingsTransfer.isSystemLocked, isTrue);
+
+    expect(TransactionNature.debtTransfer.countsAsSpending, isFalse);
+    expect(TransactionNature.debtTransfer.countsAsIncome, isFalse);
+    expect(TransactionNature.debtTransfer.affectsBudget, isFalse);
+    expect(TransactionNature.debtTransfer.isTransferMovement, isTrue);
+    expect(TransactionNature.debtTransfer.isSystemLocked, isTrue);
   });
 
   test('user-entered system-like tags do not alter regular transaction nature',
