@@ -127,19 +127,20 @@ class _MihuuDatePickerSheetState extends State<_MihuuDatePickerSheet> {
                     ),
                   ),
                 ),
-                MihuuChip(
-                  label: widget.isEn ? 'Today' : 'Hari ini',
-                  selected: _isSameDay(widget.initialDate, today),
-                  onTap: () => Navigator.of(context).pop(
-                    DateTime(
-                      today.year,
-                      today.month,
-                      today.day,
-                      widget.initialDate.hour,
-                      widget.initialDate.minute,
+                if (_isInRange(today))
+                  MihuuChip(
+                    label: widget.isEn ? 'Today' : 'Hari ini',
+                    selected: _isSameDay(widget.initialDate, today),
+                    onTap: () => Navigator.of(context).pop(
+                      DateTime(
+                        today.year,
+                        today.month,
+                        today.day,
+                        widget.initialDate.hour,
+                        widget.initialDate.minute,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(width: 4),
                 MihuuIconButton(
                   icon: LucideIcons.x,
