@@ -1,3 +1,5 @@
+import '../usecases/paylater_billing_calculator.dart';
+
 enum PaylaterEntryType {
   openingBalance('opening_balance'),
   purchase('purchase'),
@@ -283,11 +285,14 @@ class PaylaterAccountSummary {
     return null;
   }
 
-  /// Statement for the current calendar cycle (matched by billingYear/month).
+  /// Statement for the active billing cycle (respecting [card.billingDay]).
   PaylaterMonthlyStatement? currentCycleStatement(DateTime referenceDate) {
-    final local = referenceDate.toLocal();
+    final cycle = PaylaterBillingCalculator.routeTransactionToCycle(
+      occurredAt: referenceDate.toLocal(),
+      billingDay: billingDay,
+    );
     for (final s in statements) {
-      if (s.billingYear == local.year && s.billingMonth == local.month) {
+      if (s.billingYear == cycle.year && s.billingMonth == cycle.month) {
         return s;
       }
     }
