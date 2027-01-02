@@ -97,7 +97,7 @@ const List<SettingsSearchEntry> kSettingsSearchIndex = [
     category: 'Profil & Umum',
     titleEn: 'Sound Effects & Haptics',
     categoryEn: 'Profile & General',
-    route: '/pengaturan/umum',
+    route: '/pengaturan/feedback',
     icon: LucideIcons.volume2,
     keywords: ['suara', 'audio', 'mute', 'haptic', 'getar', 'sound'],
   ),
