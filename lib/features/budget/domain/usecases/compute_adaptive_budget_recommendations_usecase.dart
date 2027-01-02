@@ -53,15 +53,29 @@ class ComputeAdaptiveBudgetRecommendationsUseCase {
     final monthlyTotalsByCategory = <int, Map<int, int>>{};
     for (final tx in transactions) {
       if (tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.affectsBudget) continue;
       if (tx.deletedAt != null) continue;
       if (tx.amount <= 0) continue;
 
       final key = _monthKey(tx.occurredAt);
       if (!priorMonthKeys.contains(key) && key != currentMonthKey) continue;
 
-      final perMonth =
-          monthlyTotalsByCategory.putIfAbsent(tx.categoryId, () => <int, int>{});
-      perMonth[key] = (perMonth[key] ?? 0) + tx.amount;
+      if (tx.splits.isNotEmpty) {
+        for (final split in tx.splits) {
+          if (split.amount <= 0) continue;
+          final perMonth = monthlyTotalsByCategory.putIfAbsent(
+            split.categoryId,
+            () => <int, int>{},
+          );
+          perMonth[key] = (perMonth[key] ?? 0) + split.amount;
+        }
+      } else {
+        final perMonth = monthlyTotalsByCategory.putIfAbsent(
+          tx.categoryId,
+          () => <int, int>{},
+        );
+        perMonth[key] = (perMonth[key] ?? 0) + tx.amount;
+      }
     }
 
     final recommendations = <AdaptiveBudgetRecommendation>[];
