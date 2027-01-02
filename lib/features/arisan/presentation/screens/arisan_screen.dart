@@ -165,139 +165,179 @@ class ArisanScreen extends ConsumerWidget {
     WidgetRef ref,
     bool isEn,
   ) {
-    final nameCtrl = TextEditingController();
-    final amountCtrl = TextEditingController();
-    final membersCtrl = TextEditingController(text: '10');
-    final cyclesCtrl = TextEditingController(text: '10');
-    final dueDayCtrl = TextEditingController(text: '10');
-    final notesCtrl = TextEditingController();
-
     return showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (sheetCtx) {
-        final ds = MihuuDesignSystem.of(sheetCtx);
-        final bottom = MediaQuery.viewInsetsOf(sheetCtx).bottom;
-        return Container(
-          decoration: BoxDecoration(
-            color: ds.cardBackground,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+      builder: (_) => _AddArisanGroupSheet(isEn: isEn),
+    );
+  }
+}
+
+class _AddArisanGroupSheet extends ConsumerStatefulWidget {
+  const _AddArisanGroupSheet({required this.isEn});
+
+  final bool isEn;
+
+  @override
+  ConsumerState<_AddArisanGroupSheet> createState() =>
+      _AddArisanGroupSheetState();
+}
+
+class _AddArisanGroupSheetState extends ConsumerState<_AddArisanGroupSheet> {
+  final _nameCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  final _membersCtrl = TextEditingController(text: '10');
+  final _cyclesCtrl = TextEditingController(text: '10');
+  final _dueDayCtrl = TextEditingController(text: '10');
+  final _notesCtrl = TextEditingController();
+  var _saving = false;
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
+    _membersCtrl.dispose();
+    _cyclesCtrl.dispose();
+    _dueDayCtrl.dispose();
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (_saving) return;
+    final isEn = widget.isEn;
+    final name = _nameCtrl.text.trim();
+    final amount =
+        int.tryParse(_amountCtrl.text.replaceAll(RegExp(r'\D'), '')) ?? 0;
+    final members = int.tryParse(_membersCtrl.text.trim()) ?? 1;
+    final cycles = int.tryParse(_cyclesCtrl.text.trim()) ?? members;
+    final dueDay = int.tryParse(_dueDayCtrl.text.trim()) ?? 1;
+
+    if (name.isEmpty || amount <= 0) {
+      showMihuuToast(
+        context,
+        isEn
+            ? 'Enter a valid group name and contribution amount.'
+            : 'Isi nama grup dan nominal setoran yang valid ya.',
+      );
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await ref.read(arisanRepositoryProvider).addGroup(
+            name: name.length > 120 ? name.substring(0, 120) : name,
+            contributionAmount: amount,
+            memberCount: members < 1 ? 1 : members,
+            totalCycles: cycles < 1 ? 1 : cycles,
+            dueDay: dueDay.clamp(1, 31),
+            notes: _notesCtrl.text,
+          );
+      if (mounted) Navigator.of(context).pop();
+    } on Exception catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to save group. Please try again.'
+              : 'Gagal menyimpan grup. Coba lagi ya.',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    final ds = MihuuDesignSystem.of(context);
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              isEn ? 'Add Arisan / Dues' : 'Tambah Arisan / Iuran',
+              style: Theme.of(context)
+                  .textTheme
+                  .titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 12),
+            MihuuTextField(
+              controller: _nameCtrl,
+              label: isEn ? 'Group name' : 'Nama grup',
+              hint: isEn
+                  ? 'e.g. Family Arisan / House Dues'
+                  : 'Mis. Arisan Keluarga / Iuran Kos',
+            ),
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _amountCtrl,
+              label: isEn
+                  ? 'Contribution amount (Rp)'
+                  : 'Nominal setoran (Rp)',
+              hint: '100.000',
+              keyboardType: TextInputType.number,
+              inputFormatters: const [RupiahInputFormatter()],
+            ),
+            const SizedBox(height: 10),
+            Row(
               children: [
-                Text(
-                  isEn ? 'Add Arisan / Dues' : 'Tambah Arisan / Iuran',
-                  style: Theme.of(sheetCtx)
-                      .textTheme
-                      .titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w800),
+                Expanded(
+                  child: MihuuTextField(
+                    controller: _membersCtrl,
+                    label: isEn ? 'Members' : 'Anggota',
+                    hint: '10',
+                    keyboardType: TextInputType.number,
+                  ),
                 ),
-                const SizedBox(height: 12),
-                MihuuTextField(
-                  controller: nameCtrl,
-                  label: isEn ? 'Group name' : 'Nama grup',
-                  hint: isEn
-                      ? 'e.g. Family Arisan / House Dues'
-                      : 'Mis. Arisan Keluarga / Iuran Kos',
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MihuuTextField(
+                    controller: _cyclesCtrl,
+                    label: isEn ? 'Total rounds' : 'Total putaran',
+                    hint: '10',
+                    keyboardType: TextInputType.number,
+                  ),
                 ),
-                const SizedBox(height: 10),
-                MihuuTextField(
-                  controller: amountCtrl,
-                  label: isEn
-                      ? 'Contribution amount (Rp)'
-                      : 'Nominal setoran (Rp)',
-                  hint: '100.000',
-                  keyboardType: TextInputType.number,
-                  inputFormatters: const [RupiahInputFormatter()],
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: MihuuTextField(
-                        controller: membersCtrl,
-                        label: isEn ? 'Members' : 'Anggota',
-                        hint: '10',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: MihuuTextField(
-                        controller: cyclesCtrl,
-                        label: isEn ? 'Total rounds' : 'Total putaran',
-                        hint: '10',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: MihuuTextField(
-                        controller: dueDayCtrl,
-                        label: isEn ? 'Due day' : 'Tgl bayar',
-                        hint: '10',
-                        keyboardType: TextInputType.number,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                MihuuTextField(
-                  controller: notesCtrl,
-                  label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
-                  hint: isEn
-                      ? 'Transfer to treasurer account'
-                      : 'Transfer ke rekening bendahara',
-                ),
-                const SizedBox(height: 16),
-                MihuuButton(
-                  label: isEn ? 'Save Group' : 'Simpan Grup',
-                  icon: LucideIcons.check,
-                  expand: true,
-                  onPressed: () async {
-                    final name = nameCtrl.text.trim();
-                    final amount = int.tryParse(
-                          amountCtrl.text.replaceAll(RegExp(r'\D'), ''),
-                        ) ??
-                        0;
-                    final members =
-                        int.tryParse(membersCtrl.text.trim()) ?? 1;
-                    final cycles =
-                        int.tryParse(cyclesCtrl.text.trim()) ?? members;
-                    final dueDay = int.tryParse(dueDayCtrl.text.trim()) ?? 1;
-
-                    if (name.isEmpty || amount <= 0) {
-                      showMihuuToast(
-                        sheetCtx,
-                        isEn
-                            ? 'Enter a valid group name and contribution amount.'
-                            : 'Isi nama grup dan nominal setoran yang valid ya.',
-                      );
-                      return;
-                    }
-
-                    await ref.read(arisanRepositoryProvider).addGroup(
-                          name: name,
-                          contributionAmount: amount,
-                          memberCount: members < 1 ? 1 : members,
-                          totalCycles: cycles < 1 ? 1 : cycles,
-                          dueDay: dueDay.clamp(1, 31),
-                          notes: notesCtrl.text,
-                        );
-                    if (sheetCtx.mounted) Navigator.of(sheetCtx).pop();
-                  },
+                const SizedBox(width: 8),
+                Expanded(
+                  child: MihuuTextField(
+                    controller: _dueDayCtrl,
+                    label: isEn ? 'Due day' : 'Tgl bayar',
+                    hint: '10',
+                    keyboardType: TextInputType.number,
+                  ),
                 ),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 10),
+            MihuuTextField(
+              controller: _notesCtrl,
+              label: isEn ? 'Note (optional)' : 'Catatan (opsional)',
+              hint: isEn
+                  ? 'Transfer to treasurer account'
+                  : 'Transfer ke rekening bendahara',
+            ),
+            const SizedBox(height: 16),
+            MihuuButton(
+              label: isEn ? 'Save Group' : 'Simpan Grup',
+              icon: LucideIcons.check,
+              expand: true,
+              onPressed: _saving ? null : _submit,
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
