@@ -313,7 +313,8 @@ final appRouter = GoRouter(
       path: '/budget-form',
       parentNavigatorKey: rootNavigatorKey,
       builder: (context, state) {
-        final args = state.extra as BudgetFormRouteArgs?;
+        final args =
+            state.extra is BudgetFormRouteArgs ? state.extra as BudgetFormRouteArgs : null;
         return BudgetFormScreen(
           existing: args?.existing,
         );
@@ -602,6 +603,11 @@ class _MihuuShellScaffoldState extends ConsumerState<_MihuuShellScaffold>
     final direction = newVisualIndex >= _lastVisualIndex ? 1.0 : -1.0;
     _lastBranchIndex = newBranchIndex;
     _lastVisualIndex = newVisualIndex;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(bottomNavVisibleProvider.notifier).show();
+      }
+    });
 
     _slideAnimation = Tween<Offset>(
       begin: Offset(0.03 * direction, 0),
