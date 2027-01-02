@@ -99,9 +99,14 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
     if (specialDate != null) {
       final now = DateTime.now();
       final today = DateTime(now.year, now.month, now.day);
-      var next = DateTime(now.year, specialDate.month, specialDate.day);
+      DateTime safeDate(int year, int month, int day) {
+        final lastDay = DateTime(year, month + 1, 0).day;
+        return DateTime(year, month, day > lastDay ? lastDay : day);
+      }
+
+      var next = safeDate(now.year, specialDate.month, specialDate.day);
       if (next.isBefore(today)) {
-        next = DateTime(now.year + 1, specialDate.month, specialDate.day);
+        next = safeDate(now.year + 1, specialDate.month, specialDate.day);
       }
       daysUntilSpecial = next.difference(today).inDays;
     }
@@ -537,11 +542,18 @@ class _DateJarScreenState extends ConsumerState<DateJarScreen> {
                     expand: true,
                     onPressed: () async {
                       final now = DateTime.now();
+                      final minDate = DateTime(1920);
+                      final maxDate = DateTime(now.year + 10, 12, 31);
+                      final safeInitial = selectedDate.isBefore(minDate)
+                          ? minDate
+                          : (selectedDate.isAfter(maxDate)
+                              ? maxDate
+                              : selectedDate);
                       final picked = await showDatePicker(
                         context: sheetContext,
-                        initialDate: selectedDate,
-                        firstDate: DateTime(2000),
-                        lastDate: DateTime(now.year + 10),
+                        initialDate: safeInitial,
+                        firstDate: minDate,
+                        lastDate: maxDate,
                       );
                       if (picked != null) {
                         setSheetState(() => selectedDate = picked);
