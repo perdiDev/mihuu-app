@@ -78,8 +78,43 @@ class RecurringRepository {
   }
 
   Future<void> toggleActive(int id, bool isActive) async {
-    await (_db.update(_db.recurringTransactions)..where((r) => r.id.equals(id)))
-        .write(RecurringTransactionsCompanion(isActive: Value(isActive)));
+    await _db.transaction(() async {
+      if (isActive) {
+        final existing = await (_db.select(_db.recurringTransactions)
+              ..where((r) => r.id.equals(id)))
+            .getSingleOrNull();
+        if (existing != null) {
+          final now = DateTime.now();
+          final todayStart = DateTime(now.year, now.month, now.day);
+          var nextDue = existing.nextDueDate;
+          if (nextDue.isBefore(todayStart)) {
+            final period = _fromDbFreq(existing.frequency);
+            final anchorDay = nextDue.day;
+            var guard = 0;
+            while (nextDue.isBefore(todayStart) && guard < 400) {
+              nextDue = RecurringTransactionEntity.advanceDate(
+                nextDue,
+                period,
+                anchorDay: anchorDay,
+              );
+              guard++;
+            }
+          }
+          await (_db.update(_db.recurringTransactions)
+                ..where((r) => r.id.equals(id)))
+              .write(
+            RecurringTransactionsCompanion(
+              isActive: const Value(true),
+              nextDueDate: Value(nextDue),
+            ),
+          );
+          return;
+        }
+      }
+      await (_db.update(_db.recurringTransactions)
+            ..where((r) => r.id.equals(id)))
+          .write(RecurringTransactionsCompanion(isActive: Value(isActive)));
+    });
   }
 
   Future<void> delete(int id) async {
