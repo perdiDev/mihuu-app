@@ -62,20 +62,24 @@ class AmountExpressionEvaluator {
     // Trailing operator or mismatched operands/operators.
     if (values.isEmpty || ops.length != values.length - 1) return null;
 
-    // Pass 1: evaluate × and ÷ left-to-right.
-    final reducedValues = <int>[values.first];
+    // Pass 1: evaluate × and ÷ left-to-right with BigInt overflow guard.
+    const maxSafeResult = 999999999999999; // ~1 quadrillion IDR
+    final reducedValues = <BigInt>[BigInt.from(values.first)];
     final reducedOps = <String>[];
 
     for (var i = 0; i < ops.length; i++) {
       final op = ops[i];
-      final right = values[i + 1];
+      final right = BigInt.from(values[i + 1]);
       if (op == '×') {
         final left = reducedValues.removeLast();
-        reducedValues.add(left * right);
+        final prod = left * right;
+        if (prod.abs() > BigInt.from(maxSafeResult)) return null;
+        reducedValues.add(prod);
       } else if (op == '÷') {
-        if (right == 0) return null;
+        if (right == BigInt.zero) return null;
         final left = reducedValues.removeLast();
-        reducedValues.add(_intDivideRounded(left, right));
+        final div = left.toInt();
+        reducedValues.add(BigInt.from(_intDivideRounded(div, right.toInt())));
       } else {
         reducedOps.add(op);
         reducedValues.add(right);
@@ -92,9 +96,10 @@ class AmountExpressionEvaluator {
       } else {
         result -= right;
       }
+      if (result.abs() > BigInt.from(maxSafeResult)) return null;
     }
 
-    return result;
+    return result.toInt();
   }
 
   /// Evaluates the expression if valid; if it ends with a trailing operator,
