@@ -31,9 +31,13 @@ class ComputeTagSummaryUseCase {
       for (final tag in tags) {
         grouped.putIfAbsent(tag, () => []).add(tx);
         if (tx.type == TransactionKind.expense) {
-          expenses[tag] = (expenses[tag] ?? 0) + tx.amount;
+          if (tx.nature.countsAsSpending) {
+            expenses[tag] = (expenses[tag] ?? 0) + tx.amount;
+          }
         } else {
-          incomes[tag] = (incomes[tag] ?? 0) + tx.amount;
+          if (tx.nature.countsAsIncome) {
+            incomes[tag] = (incomes[tag] ?? 0) + tx.amount;
+          }
         }
       }
     }
