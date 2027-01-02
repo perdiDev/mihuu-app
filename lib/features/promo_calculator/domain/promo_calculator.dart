@@ -84,15 +84,24 @@ class PromoCalculator {
       );
     }
 
-    // Compare cross-multiplied integer values to avoid floating point precision issues.
-    final crossA = priceA * sizeB;
-    final crossB = priceB * sizeA;
+    // Compare cross-multiplied BigInt values to prevent 64-bit integer overflow.
+    final bPriceA = BigInt.from(priceA);
+    final bSizeA = BigInt.from(sizeA);
+    final bPriceB = BigInt.from(priceB);
+    final bSizeB = BigInt.from(sizeB);
+    final b100 = BigInt.from(100);
+    final b2 = BigInt.from(2);
 
-    final per100A = (priceA * 100 + (sizeA ~/ 2)) ~/ sizeA;
-    final per100B = (priceB * 100 + (sizeB ~/ 2)) ~/ sizeB;
+    final crossA = bPriceA * bSizeB;
+    final crossB = bPriceB * bSizeA;
+
+    final per100A = ((bPriceA * b100 + (bSizeA ~/ b2)) ~/ bSizeA).toInt();
+    final per100B = ((bPriceB * b100 + (bSizeB ~/ b2)) ~/ bSizeB).toInt();
 
     if (crossA < crossB) {
-      final pct = ((crossB - crossA) * 100 + (crossB ~/ 2)) ~/ crossB;
+      final pct = (((crossB - crossA) * b100 + (crossB ~/ b2)) ~/ crossB)
+          .toInt()
+          .clamp(0, 100);
       return UnitPriceComparison(
         pricePerUnitA: per100A,
         pricePerUnitB: per100B,
@@ -100,7 +109,9 @@ class PromoCalculator {
         savingsPercent: pct,
       );
     } else if (crossB < crossA) {
-      final pct = ((crossA - crossB) * 100 + (crossA ~/ 2)) ~/ crossA;
+      final pct = (((crossA - crossB) * b100 + (crossA ~/ b2)) ~/ crossA)
+          .toInt()
+          .clamp(0, 100);
       return UnitPriceComparison(
         pricePerUnitA: per100A,
         pricePerUnitB: per100B,
