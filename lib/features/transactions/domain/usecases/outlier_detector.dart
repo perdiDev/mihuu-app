@@ -17,6 +17,7 @@ class OutlierDetector {
     final byCategory = <int, List<TransactionEntity>>{};
     for (final tx in transactions) {
       if (tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending) continue;
       if (tx.amount <= 0) continue;
       byCategory.putIfAbsent(tx.categoryId, () => []).add(tx);
     }
