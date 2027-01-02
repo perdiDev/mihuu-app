@@ -20,6 +20,7 @@ class MicroLeakReport {
     required this.transactionCount,
     required this.categories,
     required this.transactions,
+    this.minCount = MicroLeakDetector.defaultMinCount,
   });
 
   final int thresholdAmount;
@@ -27,8 +28,9 @@ class MicroLeakReport {
   final int transactionCount;
   final List<MicroLeakCategorySummary> categories;
   final List<TransactionEntity> transactions;
+  final int minCount;
 
-  bool get hasLeak => transactionCount >= 3 && totalAmount > 0;
+  bool get hasLeak => transactionCount >= minCount && totalAmount > 0;
 
   String buildSummaryMessage(String formattedTotal, {bool isEn = false}) {
     if (!hasLeak) {
@@ -89,6 +91,7 @@ class MicroLeakDetector {
         transactionCount: smallExpenses.length,
         categories: const [],
         transactions: smallExpenses,
+        minCount: minCount,
       );
     }
 
@@ -122,6 +125,7 @@ class MicroLeakDetector {
       transactionCount: smallExpenses.length,
       categories: categories,
       transactions: smallExpenses,
+      minCount: minCount,
     );
   }
 }
