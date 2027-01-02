@@ -198,6 +198,8 @@ class _MihuuWrappedScreenState extends ConsumerState<MihuuWrappedScreen> {
                       final wrapped = buildMonthlyWrapped(
                         monthLabel: monthLabel,
                         transactions: transactions,
+                        year: selectedMonth.year,
+                        month: selectedMonth.month,
                         nickname: profile.nickname,
                         isEn: profile.language == AppLanguage.en,
                       );

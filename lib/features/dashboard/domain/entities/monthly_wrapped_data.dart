@@ -33,6 +33,8 @@ class MonthlyWrappedData {
 MonthlyWrappedData buildMonthlyWrapped({
   required String monthLabel,
   required List<TransactionEntity> transactions,
+  int? year,
+  int? month,
   String nickname = '',
   bool isEn = false,
 }) {
@@ -40,11 +42,13 @@ MonthlyWrappedData buildMonthlyWrapped({
   var totalExpense = 0;
   var impulsiveCount = 0;
   var impulsiveAmount = 0;
+  var countedTransactions = 0;
   final categoryTotals = <String, int>{};
   final expenseDays = <String>{};
 
   for (final tx in transactions) {
     if (!tx.nature.countsAsSpending && !tx.nature.countsAsIncome) continue;
+    countedTransactions++;
     if (tx.type == TransactionKind.income) {
       totalIncome += tx.amount;
     } else {
@@ -61,7 +65,22 @@ MonthlyWrappedData buildMonthlyWrapped({
   }
 
   final now = DateTime.now();
-  final elapsedDays = now.day.clamp(1, 31);
+  final int elapsedDays;
+  if (year != null && month != null) {
+    final daysInMonth = DateTime(year, month + 1, 0).day;
+    final isCurrentMonth = year == now.year && month == now.month;
+    final isFutureMonth =
+        year > now.year || (year == now.year && month > now.month);
+    if (isFutureMonth) {
+      elapsedDays = 0;
+    } else if (isCurrentMonth) {
+      elapsedDays = now.day.clamp(1, daysInMonth);
+    } else {
+      elapsedDays = daysInMonth;
+    }
+  } else {
+    elapsedDays = now.day.clamp(1, 31);
+  }
   final noSpendDays = (elapsedDays - expenseDays.length).clamp(0, elapsedDays);
 
   String topCategoryName = isEn ? 'None yet' : 'Belum ada';
@@ -106,7 +125,7 @@ MonthlyWrappedData buildMonthlyWrapped({
     topCategoryAmount: topCategoryAmount,
     impulsiveCount: impulsiveCount,
     impulsiveAmount: impulsiveAmount,
-    totalTransactions: transactions.length,
+    totalTransactions: countedTransactions,
     noSpendDays: noSpendDays,
     appreciationMessage: appreciation,
   );
