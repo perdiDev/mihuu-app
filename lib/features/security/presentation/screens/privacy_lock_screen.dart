@@ -1,8 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/l10n/app_language.dart';
 import '../../../../core/l10n/app_strings.dart';
 import '../../../../core/theme/mihuu_design_system.dart';
 import '../../../../core/theme/widgets/mihuu_surface_card.dart';
@@ -28,6 +30,20 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
     super.dispose();
   }
 
+  Future<bool> _verifyCurrentCredentials() async {
+    final lockState = ref.read(appLockProvider);
+    if (!lockState.isEnabled) return true;
+    final isEn = ref.read(userProfileProvider).language == AppLanguage.en;
+    final verified = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _VerifyCurrentPinSheet(isEn: isEn),
+    );
+    return verified == true;
+  }
+
   Future<void> _savePin() async {
     final s = AppStrings.of(ref.read(userProfileProvider).language);
     final pin = _pinCtrl.text.trim();
@@ -36,10 +52,24 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
       return;
     }
     setState(() => _error = null);
+    if (ref.read(appLockProvider).isEnabled) {
+      final ok = await _verifyCurrentCredentials();
+      if (!ok || !mounted) return;
+    }
     await ref.read(appLockProvider.notifier).setPin(pin);
     _pinCtrl.clear();
     if (mounted) {
       showMihuuToast(context, s.privacyPinSavedToast);
+    }
+  }
+
+  Future<void> _disableLock() async {
+    final s = AppStrings.of(ref.read(userProfileProvider).language);
+    final ok = await _verifyCurrentCredentials();
+    if (!ok || !mounted) return;
+    await ref.read(appLockProvider.notifier).disableLock();
+    if (mounted) {
+      showMihuuToast(context, s.privacyLockDisabledToast);
     }
   }
 
@@ -97,6 +127,12 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                             ? s.privacyPinChangeLabel
                             : s.privacyPinLabel,
                         hint: s.privacyPinHint,
+                        obscureText: true,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                          LengthLimitingTextInputFormatter(6),
+                        ],
                         textCapitalization: TextCapitalization.none,
                       ),
                       if (_error != null) ...[
@@ -122,14 +158,7 @@ class _PrivacyLockScreenState extends ConsumerState<PrivacyLockScreen> {
                           label: s.privacyLockDisableButton,
                           variant: MihuuButtonVariant.secondary,
                           expand: true,
-                          onPressed: () async {
-                            await ref
-                                .read(appLockProvider.notifier)
-                                .disableLock();
-                            if (context.mounted) {
-                              showMihuuToast(context, s.privacyLockDisabledToast);
-                            }
-                          },
+                          onPressed: _disableLock,
                         ),
                       ],
                     ],
@@ -421,6 +450,129 @@ class _AuditLogRow extends StatelessWidget {
               ],
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+class _VerifyCurrentPinSheet extends ConsumerStatefulWidget {
+  const _VerifyCurrentPinSheet({required this.isEn});
+
+  final bool isEn;
+
+  @override
+  ConsumerState<_VerifyCurrentPinSheet> createState() =>
+      _VerifyCurrentPinSheetState();
+}
+
+class _VerifyCurrentPinSheetState
+    extends ConsumerState<_VerifyCurrentPinSheet> {
+  final _ctrl = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _verify() {
+    final pin = _ctrl.text.trim();
+    final ok = ref.read(appLockProvider.notifier).verifyCurrentPin(pin);
+    if (ok) {
+      Navigator.of(context).pop(true);
+    } else {
+      ref.read(appLockProvider.notifier).recordFailedPinAttempt();
+      setState(
+        () => _error = widget.isEn
+            ? 'Current PIN does not match.'
+            : 'PIN saat ini belum cocok.',
+      );
+    }
+  }
+
+  Future<void> _verifyWithBiometric() async {
+    final ok =
+        await ref.read(appLockProvider.notifier).authenticateWithBiometrics();
+    if (ok && mounted) {
+      Navigator.of(context).pop(true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isEn = widget.isEn;
+    final ds = MihuuDesignSystem.of(context);
+    final theme = Theme.of(context);
+    final biometricEnabled =
+        ref.watch(appLockProvider.select((s) => s.biometricEnabled));
+    final bottom = MediaQuery.viewInsetsOf(context).bottom;
+
+    return Container(
+      decoration: BoxDecoration(
+        color: ds.cardBackground,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      padding: EdgeInsets.fromLTRB(20, 18, 20, 20 + bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            isEn ? 'Verify Current PIN' : 'Verifikasi PIN Saat Ini',
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            isEn
+                ? 'Enter your active PIN to continue.'
+                : 'Masukkan PIN aktifmu untuk melanjutkan.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 12),
+          MihuuTextField(
+            controller: _ctrl,
+            label: isEn ? 'Current PIN' : 'PIN Saat Ini',
+            hint: '••••',
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+            textCapitalization: TextCapitalization.none,
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              _error!,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          MihuuButton(
+            label: isEn ? 'Confirm' : 'Konfirmasi',
+            icon: LucideIcons.shieldCheck,
+            expand: true,
+            onPressed: _verify,
+          ),
+          if (biometricEnabled) ...[
+            const SizedBox(height: 8),
+            MihuuButton(
+              label: isEn ? 'Use Biometrics' : 'Pakai Biometrik',
+              icon: LucideIcons.fingerprint,
+              variant: MihuuButtonVariant.secondary,
+              expand: true,
+              onPressed: _verifyWithBiometric,
+            ),
+          ],
         ],
       ),
     );
