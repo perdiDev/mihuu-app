@@ -664,7 +664,10 @@ class _WalletTransferSheetState extends ConsumerState<_WalletTransferSheet> {
               height: 120,
               child: Center(child: Text(s.transferLoadError)),
             ),
-            data: (summaries) {
+            data: (rawSummaries) {
+              final summaries = rawSummaries
+                  .where((item) => !item.card.isPaylater)
+                  .toList(growable: false);
               if (summaries.length < 2) {
                 return Padding(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
