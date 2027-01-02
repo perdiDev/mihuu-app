@@ -26,8 +26,9 @@ class BackupFreshnessPill extends ConsumerWidget {
     final s = AppStrings.of(language);
     final now = DateTime.now().toUtc();
 
-    final int? daysAgo =
-        lastBackupAt == null ? null : now.difference(lastBackupAt!).inDays;
+    final int? daysAgo = lastBackupAt == null
+        ? null
+        : now.difference(lastBackupAt!).inDays.clamp(0, 99999);
     final bool isStale = daysAgo == null || daysAgo > 30;
     final accent = isStale ? const Color(0xFFD9822B) : ds.incomeColor;
     final icon = isStale ? LucideIcons.cloudAlert : LucideIcons.shieldCheck;
