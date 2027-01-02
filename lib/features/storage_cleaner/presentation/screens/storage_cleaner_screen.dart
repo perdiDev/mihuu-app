@@ -68,18 +68,30 @@ class _StorageCleanerScreenState extends ConsumerState<StorageCleanerScreen> {
     if (!ok || !mounted) return;
 
     setState(() => _cleaning = true);
-    final res = await ref
-        .read(storageCleanerServiceProvider)
-        .deleteOldReceiptPhotos();
-    if (!mounted) return;
-    setState(() => _cleaning = false);
-    showMihuuToast(
-      context,
-      isEn
-          ? '${res.deletedFiles} photos deleted, freed ${StorageCleanerService.formatBytes(res.freedBytes)}.'
-          : '${res.deletedFiles} foto dihapus, hemat ${StorageCleanerService.formatBytes(res.freedBytes)}.',
-    );
-    await _refresh();
+    try {
+      final res = await ref
+          .read(storageCleanerServiceProvider)
+          .deleteOldReceiptPhotos();
+      if (!mounted) return;
+      showMihuuToast(
+        context,
+        isEn
+            ? '${res.deletedFiles} photos deleted, freed ${StorageCleanerService.formatBytes(res.freedBytes)}.'
+            : '${res.deletedFiles} foto dihapus, hemat ${StorageCleanerService.formatBytes(res.freedBytes)}.',
+      );
+      await _refresh();
+    } on Exception catch (_) {
+      if (mounted) {
+        showMihuuToast(
+          context,
+          isEn
+              ? 'Failed to clean old photos. Please try again.'
+              : 'Gagal membersihkan foto lama. Coba lagi ya.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _cleaning = false);
+    }
   }
 
   @override

@@ -96,17 +96,37 @@ class StorageCleanerService {
           ))
         .get();
 
+    final recentRows = await (_db.select(_db.transactions)
+          ..where(
+            (t) =>
+                t.imagePath.isNotNull() &
+                t.imagePath.isNotValue('') &
+                t.occurredAt.isBiggerOrEqualValue(cutoff),
+          ))
+        .get();
+    final protectedPaths = {
+      for (final r in recentRows)
+        if (r.imagePath != null && r.imagePath!.isNotEmpty) r.imagePath!,
+    };
+
     var deletedFiles = 0;
     var freedBytes = 0;
 
     for (final row in rows) {
       final path = row.imagePath;
       if (path == null || path.isEmpty) continue;
-      final file = File(path);
-      if (await file.exists()) {
-        freedBytes += await file.length();
-        await file.delete();
-        deletedFiles += 1;
+      if (!protectedPaths.contains(path)) {
+        try {
+          final file = File(path);
+          if (await file.exists()) {
+            freedBytes += await file.length();
+            await file.delete();
+            deletedFiles += 1;
+          }
+        } on FileSystemException catch (_) {
+          // Skip unreadable/locked files without aborting remaining cleanup.
+          continue;
+        }
       }
       await (_db.update(_db.transactions)..where((t) => t.id.equals(row.id)))
           .write(const TransactionsCompanion(imagePath: Value(null)));
