@@ -195,6 +195,10 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
     _creditLimitController.addListener(_onFieldChanged);
   }
 
+  bool _openingBalancesLoaded = false;
+  final Map<(int, int), ({int amount, int principal, int interest})>
+      _loadedOpeningSplits = {};
+
   Future<void> _loadExistingOpeningBalances(int cardId) async {
     if (_loadedOpeningBalances) return;
     _loadedOpeningBalances = true;
@@ -207,7 +211,13 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
         d.dispose();
       }
       _openingBalances.clear();
+      _loadedOpeningSplits.clear();
       for (final r in rows) {
+        _loadedOpeningSplits[(r.billingYear, r.billingMonth)] = (
+          amount: r.amount,
+          principal: r.principalAmount,
+          interest: r.interestFeeAmount,
+        );
         final draft = _OpeningBalanceDraft(
           year: r.billingYear,
           month: r.billingMonth,
@@ -218,6 +228,7 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
         draft.amountController.addListener(_onFieldChanged);
         _openingBalances.add(draft);
       }
+      _openingBalancesLoaded = true;
     });
   }
 
@@ -364,13 +375,35 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
           ? null
           : RupiahInputFormatter.parse(rawRemaining);
 
-      openingInputs.addAll(
-        PaylaterBillingCalculator.allocateOpeningBalances(
-          creditLimit: creditLimit,
-          remainingLimit: remainingLimit,
-          items: rawInputs,
-        ),
-      );
+      if (remainingLimit == null && _loadedOpeningSplits.isNotEmpty) {
+        // Preserve existing principal/interest splits for unchanged cycles
+        // when the user edits card metadata without re-entering remainingLimit.
+        for (final item in rawInputs) {
+          final prev =
+              _loadedOpeningSplits[(item.billingYear, item.billingMonth)];
+          if (prev != null && prev.amount == item.amount) {
+            openingInputs.add(
+              PaylaterOpeningBalanceInput(
+                billingYear: item.billingYear,
+                billingMonth: item.billingMonth,
+                amount: item.amount,
+                principalAmount: prev.principal,
+                interestFeeAmount: prev.interest,
+              ),
+            );
+          } else {
+            openingInputs.add(item);
+          }
+        }
+      } else {
+        openingInputs.addAll(
+          PaylaterBillingCalculator.allocateOpeningBalances(
+            creditLimit: creditLimit,
+            remainingLimit: remainingLimit,
+            items: rawInputs,
+          ),
+        );
+      }
     }
 
     setState(() {
@@ -391,7 +424,9 @@ class _CardFormSheetState extends ConsumerState<CardFormSheet> {
             iconKey: _iconKey,
             isHidden: _isHidden,
           );
-      if (isPaylater) {
+      final canWriteOpeningBalances =
+          widget.existing == null || !widget.existing!.isPaylater || _openingBalancesLoaded;
+      if (isPaylater && canWriteOpeningBalances) {
         await ref.read(paylaterRepositoryProvider).replaceOpeningBalances(
               cardId: savedId,
               items: openingInputs,
