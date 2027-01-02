@@ -69,7 +69,19 @@ class CategoryRepositoryImpl implements CategoryRepository {
     _validateFields(trimmedName, normalizedDesc);
 
     try {
+      final existing = await _dataSource.getById(id);
+      if (existing == null) {
+        throw const CategoryFailure('Kategori tidak ditemukan.');
+      }
       final dbType = _toDbType(type);
+      if (existing.type != dbType) {
+        final refCount = await _dataSource.countReferences(id);
+        if (refCount > 0) {
+          throw const CategoryFailure(
+            'Tipe kategori tidak bisa diubah karena masih dipakai di transaksi, budget, atau template.',
+          );
+        }
+      }
       final duplicated = await _dataSource.existsWithName(
         type: dbType,
         name: trimmedName,
