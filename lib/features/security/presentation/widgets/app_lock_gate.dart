@@ -24,8 +24,25 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   String _pin = '';
   String? _error;
   bool _triedBiometric = false;
+  bool _authenticatingBiometrics = false;
+  bool _skipNextResumeLock = false;
   bool _showPrivacyShield = false;
   DateTime? _pausedAt;
+
+  Future<void> _authenticateBiometrics() async {
+    if (_authenticatingBiometrics) return;
+    _authenticatingBiometrics = true;
+    try {
+      final ok =
+          await ref.read(appLockProvider.notifier).authenticateWithBiometrics();
+      if (ok) {
+        _pausedAt = null;
+        _skipNextResumeLock = true;
+      }
+    } finally {
+      _authenticatingBiometrics = false;
+    }
+  }
 
   @override
   void initState() {
@@ -50,16 +67,20 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
         setState(() => _showPrivacyShield = true);
       }
       if (state == AppLifecycleState.paused) {
-        _pausedAt ??= DateTime.now().toUtc();
-        if (lockState.gracePeriod == AutoLockGracePeriod.immediate) {
-          ref.read(appLockProvider.notifier).lock();
-          _triedBiometric = false;
+        if (!_authenticatingBiometrics) {
+          _pausedAt ??= DateTime.now().toUtc();
+          if (lockState.gracePeriod == AutoLockGracePeriod.immediate) {
+            ref.read(appLockProvider.notifier).lock();
+            _triedBiometric = false;
+          }
         }
       }
     } else if (state == AppLifecycleState.resumed) {
       final pausedAt = _pausedAt;
       _pausedAt = null;
-      if (pausedAt != null &&
+      if (_skipNextResumeLock || _authenticatingBiometrics) {
+        _skipNextResumeLock = false;
+      } else if (pausedAt != null &&
           lockState.isEnabled &&
           lockState.gracePeriod.hasElapsed(pausedAt, DateTime.now().toUtc())) {
         ref.read(appLockProvider.notifier).lock();
@@ -72,12 +93,17 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
   }
 
   void _onDigit(String d) {
-    if (_pin.length >= 6) return;
+    final expectedLength = ref.read(appLockProvider).pinLength;
+    final maxLength = expectedLength ?? 6;
+    if (_pin.length >= maxLength) return;
     setState(() {
       _error = null;
       _pin += d;
     });
-    if (_pin.length == 4 || _pin.length == 6) {
+    final shouldVerify = expectedLength != null
+        ? _pin.length == expectedLength
+        : (_pin.length == 4 || _pin.length == 6);
+    if (shouldVerify) {
       final ok = ref.read(appLockProvider.notifier).verifyAndUnlock(_pin);
       if (ok) {
         HapticFeedback.lightImpact();
@@ -85,7 +111,7 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
           _pin = '';
           _error = null;
         });
-      } else if (_pin.length == 6) {
+      } else if (expectedLength != null || _pin.length == 6) {
         final s = AppStrings.of(ref.read(userProfileProvider).language);
         HapticFeedback.heavyImpact();
         ref.read(appLockProvider.notifier).recordFailedPinAttempt();
@@ -115,18 +141,18 @@ class _AppLockGateState extends ConsumerState<AppLockGate>
       if (lockState.biometricEnabled && !_triedBiometric) {
         _triedBiometric = true;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          ref.read(appLockProvider.notifier).authenticateWithBiometrics();
+          _authenticateBiometrics();
         });
       }
       return _PinLockScreen(
         pinLength: _pin.length,
+        expectedPinLength: lockState.pinLength,
         error: _error,
         biometricEnabled: lockState.biometricEnabled,
         strings: s,
         onDigit: _onDigit,
         onBackspace: _onBackspace,
-        onBiometric: () =>
-            ref.read(appLockProvider.notifier).authenticateWithBiometrics(),
+        onBiometric: _authenticateBiometrics,
       );
     }
 
@@ -201,6 +227,7 @@ class _AppSwitcherPrivacyShield extends StatelessWidget {
 class _PinLockScreen extends StatelessWidget {
   const _PinLockScreen({
     required this.pinLength,
+    required this.expectedPinLength,
     required this.error,
     required this.biometricEnabled,
     required this.strings,
@@ -210,6 +237,7 @@ class _PinLockScreen extends StatelessWidget {
   });
 
   final int pinLength;
+  final int? expectedPinLength;
   final String? error;
   final bool biometricEnabled;
   final AppStrings strings;
@@ -221,6 +249,7 @@ class _PinLockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ds = MihuuDesignSystem.of(context);
+    final dotCount = expectedPinLength ?? (pinLength > 4 ? 6 : 4);
 
     return Directionality(
       textDirection: TextDirection.ltr,
@@ -262,7 +291,7 @@ class _PinLockScreen extends StatelessWidget {
                 const SizedBox(height: 24),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(4, (i) {
+                  children: List.generate(dotCount, (i) {
                     final filled = i < pinLength;
                     return Container(
                       margin: const EdgeInsets.symmetric(horizontal: 8),
