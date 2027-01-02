@@ -42,10 +42,16 @@ class ArisanRepository {
         );
   }
 
-  Future<void> recordCyclePayment(ArisanGroupEntity group) async {
-    final nextPaid = (group.paidCycles + 1).clamp(0, group.totalCycles);
-    await (_db.update(_db.arisanGroups)..where((g) => g.id.equals(group.id)))
-        .write(ArisanGroupsCompanion(paidCycles: Value(nextPaid)));
+  Future<void> recordCyclePayment(ArisanGroupEntity group) {
+    return _db.transaction(() async {
+      final row = await (_db.select(_db.arisanGroups)
+            ..where((g) => g.id.equals(group.id)))
+          .getSingleOrNull();
+      if (row == null) return;
+      final nextPaid = (row.paidCycles + 1).clamp(0, row.totalCycles);
+      await (_db.update(_db.arisanGroups)..where((g) => g.id.equals(group.id)))
+          .write(ArisanGroupsCompanion(paidCycles: Value(nextPaid)));
+    });
   }
 
   Future<void> toggleReceivedTurn(ArisanGroupEntity group) async {
