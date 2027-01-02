@@ -40,12 +40,25 @@ class PaylaterLocalDataSource {
           '''
           SELECT p.*
           FROM paylater_payments p
-          WHERE p.transfer_group_id IS NULL
-             OR EXISTS (
-               SELECT 1 FROM transactions t
-               WHERE t.transfer_group_id = p.transfer_group_id
-                 AND t.deleted_at IS NULL
-             )
+          WHERE (
+                p.transfer_group_id IS NOT NULL
+                AND EXISTS (
+                  SELECT 1 FROM transactions t
+                  WHERE t.transfer_group_id = p.transfer_group_id
+                    AND t.deleted_at IS NULL
+                )
+              )
+             OR (
+                p.transfer_group_id IS NULL
+                AND (
+                  (p.interest_transaction_id IS NULL AND p.late_fee_transaction_id IS NULL)
+                  OR EXISTS (
+                    SELECT 1 FROM transactions t
+                    WHERE (t.id = p.interest_transaction_id OR t.id = p.late_fee_transaction_id)
+                      AND t.deleted_at IS NULL
+                  )
+                )
+              )
           ORDER BY p.billing_year ASC, p.billing_month ASC, p.paid_at DESC, p.id DESC
           ''',
           readsFrom: {_db.paylaterPayments, _db.transactions},
@@ -337,7 +350,8 @@ class PaylaterLocalDataSource {
     int? lateFeeCategoryId,
     String? note,
   }) {
-    final resolvedPrincipalPaid = principalPaid ?? (amount - interestPaid);
+    final resolvedPrincipalPaid =
+        (principalPaid ?? (amount - interestPaid)).clamp(0, amount);
     final paidAtUtc = paidAt.toUtc();
     final transferGroupId = resolvedPrincipalPaid > 0
         ? 'pl_${DateTime.now().toUtc().microsecondsSinceEpoch}_${sourceCardId}_$paylaterCardId'
