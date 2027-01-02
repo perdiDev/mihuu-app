@@ -171,7 +171,7 @@ class _CategoryMergeSheetState extends ConsumerState<_CategoryMergeSheet> {
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        for (final cat in categories)
+                        for (final cat in categories.where((c) => !c.isDefault))
                           MihuuChip(
                             label: cat.name,
                             icon: categoryIconFromKey(cat.iconKey),
