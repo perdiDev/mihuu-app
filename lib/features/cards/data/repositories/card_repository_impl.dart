@@ -146,8 +146,21 @@ class CardRepositoryImpl implements CardRepository {
       }
       final txCount = await _dataSource.countTransactionsForCard(id);
       if (txCount > 0) {
+        final activeTxCount =
+            await _dataSource.countActiveTransactionsForCard(id);
+        if (activeTxCount == 0) {
+          throw const CardFailure(
+            'Kartu masih punya transaksi di Sampah. Kosongkan Sampah terlebih dulu ya.',
+          );
+        }
         throw const CardFailure(
           'Kartu masih memiliki transaksi. Pindahkan atau hapus transaksinya dulu ya.',
+        );
+      }
+      final paylaterCount = await _dataSource.countPaylaterEntriesForCard(id);
+      if (paylaterCount > 0) {
+        throw const CardFailure(
+          'Kartu PayLater masih memiliki saldo tagihan awal/cicilan. Hapus tagihannya dulu ya.',
         );
       }
       final deletedCount = await _dataSource.deleteCard(id);

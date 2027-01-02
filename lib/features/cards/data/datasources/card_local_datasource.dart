@@ -131,6 +131,27 @@ class CardLocalDataSource {
     return row.read(countExp) ?? 0;
   }
 
+  Future<int> countActiveTransactionsForCard(int cardId) async {
+    final countExp = _db.transactions.id.count();
+    final query = _db.selectOnly(_db.transactions)
+      ..addColumns([countExp])
+      ..where(
+        _db.transactions.cardId.equals(cardId) &
+            _db.transactions.deletedAt.isNull(),
+      );
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
+  }
+
+  Future<int> countPaylaterEntriesForCard(int cardId) async {
+    final countExp = _db.paylaterEntries.id.count();
+    final query = _db.selectOnly(_db.paylaterEntries)
+      ..addColumns([countExp])
+      ..where(_db.paylaterEntries.cardId.equals(cardId));
+    final row = await query.getSingle();
+    return row.read(countExp) ?? 0;
+  }
+
   Future<bool> setDefaultCard(int id) async {
     return _db.transaction(() async {
       final existsQuery = _db.select(_db.cards)..where((c) => c.id.equals(id));
@@ -169,7 +190,34 @@ class CardLocalDataSource {
   }
 
   Future<int> deleteCard(int id) {
-    final query = _db.delete(_db.cards)..where((c) => c.id.equals(id));
-    return query.go();
+    return _db.transaction(() async {
+      final target = await (_db.select(_db.cards)
+            ..where((c) => c.id.equals(id)))
+          .getSingleOrNull();
+      if (target == null) return 0;
+
+      final deleted =
+          await (_db.delete(_db.cards)..where((c) => c.id.equals(id))).go();
+      if (deleted > 0 && target.isDefault) {
+        final remaining = await (_db.select(_db.cards)
+              ..orderBy([(c) => OrderingTerm.asc(c.id)]))
+            .get();
+        final nextDefault = remaining
+                .where((c) => c.kind != CardKind.paylater)
+                .firstOrNull ??
+            remaining.firstOrNull;
+        if (nextDefault != null) {
+          await (_db.update(_db.cards)
+                ..where((c) => c.id.equals(nextDefault.id)))
+              .write(
+            CardsCompanion(
+              isDefault: const Value(true),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
+        }
+      }
+      return deleted;
+    });
   }
 }
