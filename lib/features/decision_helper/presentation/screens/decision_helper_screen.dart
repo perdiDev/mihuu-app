@@ -550,6 +550,11 @@ class _WheelPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _WheelPainter oldDelegate) =>
-      oldDelegate.options != options;
+  bool shouldRepaint(covariant _WheelPainter oldDelegate) {
+    if (oldDelegate.options.length != options.length) return true;
+    for (var i = 0; i < options.length; i++) {
+      if (oldDelegate.options[i] != options[i]) return true;
+    }
+    return false;
+  }
 }
