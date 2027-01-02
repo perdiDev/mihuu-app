@@ -134,6 +134,7 @@ void main() {
         );
 
     final backupJson = await repo.buildJsonBackup();
+    await db.close();
 
     // Restore into a fresh database and verify all 10 previously missing tables
     // and SavingsGoals.defaultCardId are preserved.
