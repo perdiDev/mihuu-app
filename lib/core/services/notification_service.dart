@@ -34,6 +34,7 @@ class NotificationService {
     if (_initialized) return;
     try {
       tz.initializeTimeZones();
+      _configureLocalTimezone();
       const android = AndroidInitializationSettings('@mipmap/ic_launcher');
       const darwin = DarwinInitializationSettings();
       const settings = InitializationSettings(
@@ -45,6 +46,32 @@ class NotificationService {
       _initialized = true;
     } on Exception catch (_) {
       // Safe no-op on unsupported desktop/test environments.
+    }
+  }
+
+  void _configureLocalTimezone() {
+    final localOffset = DateTime.now().timeZoneOffset;
+    // Prefer standard Indonesian timezones when offset matches WIB/WITA/WIT.
+    const preferredByHours = <int, String>{
+      7: 'Asia/Jakarta',
+      8: 'Asia/Makassar',
+      9: 'Asia/Jayapura',
+    };
+    if (localOffset.inMinutes % 60 == 0) {
+      final preferredName = preferredByHours[localOffset.inHours];
+      if (preferredName != null) {
+        final loc = tz.timeZoneDatabase.locations[preferredName];
+        if (loc != null) {
+          tz.setLocalLocation(loc);
+          return;
+        }
+      }
+    }
+    for (final loc in tz.timeZoneDatabase.locations.values) {
+      if (loc.currentTimeZone.offset == localOffset) {
+        tz.setLocalLocation(loc);
+        return;
+      }
     }
   }
 
@@ -61,18 +88,18 @@ class NotificationService {
           AndroidFlutterLocalNotificationsPlugin>();
       await androidPlugin?.requestNotificationsPermission();
 
-      final now = tz.TZDateTime.now(tz.local);
-      var scheduled = tz.TZDateTime(
-        tz.local,
-        now.year,
-        now.month,
-        now.day,
+      final nowLocal = DateTime.now();
+      var targetLocal = DateTime(
+        nowLocal.year,
+        nowLocal.month,
+        nowLocal.day,
         hour,
         minute,
       );
-      if (scheduled.isBefore(now)) {
-        scheduled = scheduled.add(const Duration(days: 1));
+      if (targetLocal.isBefore(nowLocal)) {
+        targetLocal = targetLocal.add(const Duration(days: 1));
       }
+      final scheduled = tz.TZDateTime.from(targetLocal, tz.local);
 
       final message = _pickMessage(nickname, isEn: isEn);
       await _plugin.zonedSchedule(
