@@ -644,13 +644,19 @@ class _TrendLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TrendLinePainter oldDelegate) {
-    return oldDelegate.activeIndex != activeIndex ||
+    if (oldDelegate.activeIndex != activeIndex ||
         oldDelegate.maxValue != maxValue ||
         oldDelegate.averageValue != averageValue ||
         oldDelegate.todayIndex != todayIndex ||
         oldDelegate.outdoorMode != outdoorMode ||
         oldDelegate.lineColor != lineColor ||
         oldDelegate.secondaryValues != secondaryValues ||
-        oldDelegate.values.length != values.length;
+        oldDelegate.values.length != values.length) {
+      return true;
+    }
+    for (var i = 0; i < values.length; i++) {
+      if (oldDelegate.values[i] != values[i]) return true;
+    }
+    return false;
   }
 }
