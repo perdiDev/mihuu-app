@@ -238,8 +238,12 @@ class FeedbackConfig {
       }
     }
     return FeedbackConfig(
-      masterHapticEnabled: json['masterHapticEnabled'] as bool? ?? true,
-      masterSoundEnabled: json['masterSoundEnabled'] as bool? ?? true,
+      masterHapticEnabled: json['masterHapticEnabled'] is bool
+          ? json['masterHapticEnabled'] as bool
+          : true,
+      masterSoundEnabled: json['masterSoundEnabled'] is bool
+          ? json['masterSoundEnabled'] as bool
+          : true,
       components: Map.unmodifiable(map),
     );
   }
@@ -247,6 +251,7 @@ class FeedbackConfig {
 
 class FeedbackConfigNotifier extends Notifier<FeedbackConfig> {
   static const _kPrefsKey = 'mihuu_feedback_config_v1';
+  bool _hasLocalEdit = false;
 
   @override
   FeedbackConfig build() {
@@ -256,19 +261,21 @@ class FeedbackConfigNotifier extends Notifier<FeedbackConfig> {
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
+    if (_hasLocalEdit || !ref.mounted) return;
     final raw = prefs.getString(_kPrefsKey);
     if (raw == null || raw.isEmpty) return;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map<String, dynamic>) {
+      if (decoded is Map<String, dynamic> && !_hasLocalEdit && ref.mounted) {
         state = FeedbackConfig.fromJson(decoded);
       }
-    } on FormatException {
+    } on Object {
       // Keep defaults if stored JSON is corrupted.
     }
   }
 
   Future<void> _save(FeedbackConfig next) async {
+    _hasLocalEdit = true;
     state = next;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_kPrefsKey, jsonEncode(next.toJson()));
