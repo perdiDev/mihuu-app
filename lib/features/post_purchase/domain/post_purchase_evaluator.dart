@@ -40,7 +40,9 @@ class PostPurchaseEvaluator {
     final pending = <TransactionEntity>[];
 
     for (final tx in transactions) {
+      if (tx.deletedAt != null) continue;
       if (tx.type != TransactionKind.expense) continue;
+      if (!tx.nature.countsAsSpending) continue;
       if (tx.amount < minAmount) continue;
       if (tx.postPurchaseRating != null) continue;
       final tagLower = tx.tag?.toLowerCase() ?? '';
