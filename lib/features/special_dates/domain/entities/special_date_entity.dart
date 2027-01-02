@@ -39,7 +39,9 @@ class SpecialDateEntity {
   final DateTime createdAt;
 
   bool matchesDate(DateTime date) {
-    return isActive && date.month == month && date.day == day;
+    if (!isActive) return false;
+    final effective = _safeDate(date.year, month, day);
+    return date.month == effective.month && date.day == effective.day;
   }
 
   int daysUntil(DateTime from) {
