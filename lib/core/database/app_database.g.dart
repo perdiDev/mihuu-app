@@ -11478,6 +11478,23 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
     true,
     type: DriftSqlType.int,
     requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES cards (id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE SET NULL',
+    ),
   );
   static const VerificationMeta _dueDateMeta = const VerificationMeta(
     'dueDate',
@@ -11559,6 +11576,7 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
     reminderEnabled,
     reminderDaysBefore,
     cardId,
+    transactionId,
     dueDate,
     note,
     isSettled,
@@ -11732,6 +11750,15 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
       );
     }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('due_date')) {
       context.handle(
         _dueDateMeta,
@@ -11847,6 +11874,10 @@ class $DebtsTable extends Debts with TableInfo<$DebtsTable, Debt> {
         DriftSqlType.int,
         data['${effectivePrefix}card_id'],
       ),
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
       dueDate: attachedDatabase.typeMapping.read(
         DriftSqlType.dateTime,
         data['${effectivePrefix}due_date'],
@@ -11921,6 +11952,9 @@ class Debt extends DataClass implements Insertable<Debt> {
 
   /// Optional wallet/card id linked when balance adjustment is enabled.
   final int? cardId;
+
+  /// Optional linked `debtTransfer` transaction for initial disbursement/lending.
+  final int? transactionId;
   final DateTime? dueDate;
   final String? note;
   final bool isSettled;
@@ -11946,6 +11980,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     required this.reminderEnabled,
     this.reminderDaysBefore,
     this.cardId,
+    this.transactionId,
     this.dueDate,
     this.note,
     required this.isSettled,
@@ -11983,6 +12018,9 @@ class Debt extends DataClass implements Insertable<Debt> {
     }
     if (!nullToAbsent || cardId != null) {
       map['card_id'] = Variable<int>(cardId);
+    }
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
     }
     if (!nullToAbsent || dueDate != null) {
       map['due_date'] = Variable<DateTime>(dueDate);
@@ -12027,6 +12065,9 @@ class Debt extends DataClass implements Insertable<Debt> {
       cardId: cardId == null && nullToAbsent
           ? const Value.absent()
           : Value(cardId),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
       dueDate: dueDate == null && nullToAbsent
           ? const Value.absent()
           : Value(dueDate),
@@ -12062,6 +12103,7 @@ class Debt extends DataClass implements Insertable<Debt> {
       reminderEnabled: serializer.fromJson<bool>(json['reminderEnabled']),
       reminderDaysBefore: serializer.fromJson<int?>(json['reminderDaysBefore']),
       cardId: serializer.fromJson<int?>(json['cardId']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
       dueDate: serializer.fromJson<DateTime?>(json['dueDate']),
       note: serializer.fromJson<String?>(json['note']),
       isSettled: serializer.fromJson<bool>(json['isSettled']),
@@ -12092,6 +12134,7 @@ class Debt extends DataClass implements Insertable<Debt> {
       'reminderEnabled': serializer.toJson<bool>(reminderEnabled),
       'reminderDaysBefore': serializer.toJson<int?>(reminderDaysBefore),
       'cardId': serializer.toJson<int?>(cardId),
+      'transactionId': serializer.toJson<int?>(transactionId),
       'dueDate': serializer.toJson<DateTime?>(dueDate),
       'note': serializer.toJson<String?>(note),
       'isSettled': serializer.toJson<bool>(isSettled),
@@ -12120,6 +12163,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     bool? reminderEnabled,
     Value<int?> reminderDaysBefore = const Value.absent(),
     Value<int?> cardId = const Value.absent(),
+    Value<int?> transactionId = const Value.absent(),
     Value<DateTime?> dueDate = const Value.absent(),
     Value<String?> note = const Value.absent(),
     bool? isSettled,
@@ -12147,6 +12191,9 @@ class Debt extends DataClass implements Insertable<Debt> {
         ? reminderDaysBefore.value
         : this.reminderDaysBefore,
     cardId: cardId.present ? cardId.value : this.cardId,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
     dueDate: dueDate.present ? dueDate.value : this.dueDate,
     note: note.present ? note.value : this.note,
     isSettled: isSettled ?? this.isSettled,
@@ -12200,6 +12247,9 @@ class Debt extends DataClass implements Insertable<Debt> {
           ? data.reminderDaysBefore.value
           : this.reminderDaysBefore,
       cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
       dueDate: data.dueDate.present ? data.dueDate.value : this.dueDate,
       note: data.note.present ? data.note.value : this.note,
       isSettled: data.isSettled.present ? data.isSettled.value : this.isSettled,
@@ -12230,6 +12280,7 @@ class Debt extends DataClass implements Insertable<Debt> {
           ..write('reminderEnabled: $reminderEnabled, ')
           ..write('reminderDaysBefore: $reminderDaysBefore, ')
           ..write('cardId: $cardId, ')
+          ..write('transactionId: $transactionId, ')
           ..write('dueDate: $dueDate, ')
           ..write('note: $note, ')
           ..write('isSettled: $isSettled, ')
@@ -12260,6 +12311,7 @@ class Debt extends DataClass implements Insertable<Debt> {
     reminderEnabled,
     reminderDaysBefore,
     cardId,
+    transactionId,
     dueDate,
     note,
     isSettled,
@@ -12289,6 +12341,7 @@ class Debt extends DataClass implements Insertable<Debt> {
           other.reminderEnabled == this.reminderEnabled &&
           other.reminderDaysBefore == this.reminderDaysBefore &&
           other.cardId == this.cardId &&
+          other.transactionId == this.transactionId &&
           other.dueDate == this.dueDate &&
           other.note == this.note &&
           other.isSettled == this.isSettled &&
@@ -12316,6 +12369,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
   final Value<bool> reminderEnabled;
   final Value<int?> reminderDaysBefore;
   final Value<int?> cardId;
+  final Value<int?> transactionId;
   final Value<DateTime?> dueDate;
   final Value<String?> note;
   final Value<bool> isSettled;
@@ -12341,6 +12395,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.reminderEnabled = const Value.absent(),
     this.reminderDaysBefore = const Value.absent(),
     this.cardId = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.note = const Value.absent(),
     this.isSettled = const Value.absent(),
@@ -12367,6 +12422,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     this.reminderEnabled = const Value.absent(),
     this.reminderDaysBefore = const Value.absent(),
     this.cardId = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.dueDate = const Value.absent(),
     this.note = const Value.absent(),
     this.isSettled = const Value.absent(),
@@ -12396,6 +12452,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Expression<bool>? reminderEnabled,
     Expression<int>? reminderDaysBefore,
     Expression<int>? cardId,
+    Expression<int>? transactionId,
     Expression<DateTime>? dueDate,
     Expression<String>? note,
     Expression<bool>? isSettled,
@@ -12423,6 +12480,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       if (reminderDaysBefore != null)
         'reminder_days_before': reminderDaysBefore,
       if (cardId != null) 'card_id': cardId,
+      if (transactionId != null) 'transaction_id': transactionId,
       if (dueDate != null) 'due_date': dueDate,
       if (note != null) 'note': note,
       if (isSettled != null) 'is_settled': isSettled,
@@ -12451,6 +12509,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     Value<bool>? reminderEnabled,
     Value<int?>? reminderDaysBefore,
     Value<int?>? cardId,
+    Value<int?>? transactionId,
     Value<DateTime?>? dueDate,
     Value<String?>? note,
     Value<bool>? isSettled,
@@ -12477,6 +12536,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
       reminderEnabled: reminderEnabled ?? this.reminderEnabled,
       reminderDaysBefore: reminderDaysBefore ?? this.reminderDaysBefore,
       cardId: cardId ?? this.cardId,
+      transactionId: transactionId ?? this.transactionId,
       dueDate: dueDate ?? this.dueDate,
       note: note ?? this.note,
       isSettled: isSettled ?? this.isSettled,
@@ -12545,6 +12605,9 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
     if (cardId.present) {
       map['card_id'] = Variable<int>(cardId.value);
     }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
     if (dueDate.present) {
       map['due_date'] = Variable<DateTime>(dueDate.value);
     }
@@ -12585,6 +12648,7 @@ class DebtsCompanion extends UpdateCompanion<Debt> {
           ..write('reminderEnabled: $reminderEnabled, ')
           ..write('reminderDaysBefore: $reminderDaysBefore, ')
           ..write('cardId: $cardId, ')
+          ..write('transactionId: $transactionId, ')
           ..write('dueDate: $dueDate, ')
           ..write('note: $note, ')
           ..write('isSettled: $isSettled, ')
@@ -12679,6 +12743,20 @@ class $DebtPaymentsTable extends DebtPayments
       'REFERENCES cards (id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _transactionIdMeta = const VerificationMeta(
+    'transactionId',
+  );
+  @override
+  late final GeneratedColumn<int> transactionId = GeneratedColumn<int>(
+    'transaction_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES transactions (id) ON DELETE SET NULL',
+    ),
+  );
   static const VerificationMeta _noteMeta = const VerificationMeta('note');
   @override
   late final GeneratedColumn<String> note = GeneratedColumn<String>(
@@ -12709,6 +12787,7 @@ class $DebtPaymentsTable extends DebtPayments
     installmentIndex,
     paidAt,
     cardId,
+    transactionId,
     note,
     createdAt,
   ];
@@ -12772,6 +12851,15 @@ class $DebtPaymentsTable extends DebtPayments
         cardId.isAcceptableOrUnknown(data['card_id']!, _cardIdMeta),
       );
     }
+    if (data.containsKey('transaction_id')) {
+      context.handle(
+        _transactionIdMeta,
+        transactionId.isAcceptableOrUnknown(
+          data['transaction_id']!,
+          _transactionIdMeta,
+        ),
+      );
+    }
     if (data.containsKey('note')) {
       context.handle(
         _noteMeta,
@@ -12821,6 +12909,10 @@ class $DebtPaymentsTable extends DebtPayments
         DriftSqlType.int,
         data['${effectivePrefix}card_id'],
       ),
+      transactionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}transaction_id'],
+      ),
       note: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}note'],
@@ -12848,6 +12940,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
   final int? installmentIndex;
   final DateTime paidAt;
   final int? cardId;
+  final int? transactionId;
   final String? note;
   final DateTime createdAt;
   const DebtPayment({
@@ -12858,6 +12951,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
     this.installmentIndex,
     required this.paidAt,
     this.cardId,
+    this.transactionId,
     this.note,
     required this.createdAt,
   });
@@ -12874,6 +12968,9 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
     map['paid_at'] = Variable<DateTime>(paidAt);
     if (!nullToAbsent || cardId != null) {
       map['card_id'] = Variable<int>(cardId);
+    }
+    if (!nullToAbsent || transactionId != null) {
+      map['transaction_id'] = Variable<int>(transactionId);
     }
     if (!nullToAbsent || note != null) {
       map['note'] = Variable<String>(note);
@@ -12895,6 +12992,9 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
       cardId: cardId == null && nullToAbsent
           ? const Value.absent()
           : Value(cardId),
+      transactionId: transactionId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(transactionId),
       note: note == null && nullToAbsent ? const Value.absent() : Value(note),
       createdAt: Value(createdAt),
     );
@@ -12913,6 +13013,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
       installmentIndex: serializer.fromJson<int?>(json['installmentIndex']),
       paidAt: serializer.fromJson<DateTime>(json['paidAt']),
       cardId: serializer.fromJson<int?>(json['cardId']),
+      transactionId: serializer.fromJson<int?>(json['transactionId']),
       note: serializer.fromJson<String?>(json['note']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
     );
@@ -12928,6 +13029,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
       'installmentIndex': serializer.toJson<int?>(installmentIndex),
       'paidAt': serializer.toJson<DateTime>(paidAt),
       'cardId': serializer.toJson<int?>(cardId),
+      'transactionId': serializer.toJson<int?>(transactionId),
       'note': serializer.toJson<String?>(note),
       'createdAt': serializer.toJson<DateTime>(createdAt),
     };
@@ -12941,6 +13043,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
     Value<int?> installmentIndex = const Value.absent(),
     DateTime? paidAt,
     Value<int?> cardId = const Value.absent(),
+    Value<int?> transactionId = const Value.absent(),
     Value<String?> note = const Value.absent(),
     DateTime? createdAt,
   }) => DebtPayment(
@@ -12953,6 +13056,9 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
         : this.installmentIndex,
     paidAt: paidAt ?? this.paidAt,
     cardId: cardId.present ? cardId.value : this.cardId,
+    transactionId: transactionId.present
+        ? transactionId.value
+        : this.transactionId,
     note: note.present ? note.value : this.note,
     createdAt: createdAt ?? this.createdAt,
   );
@@ -12967,6 +13073,9 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
           : this.installmentIndex,
       paidAt: data.paidAt.present ? data.paidAt.value : this.paidAt,
       cardId: data.cardId.present ? data.cardId.value : this.cardId,
+      transactionId: data.transactionId.present
+          ? data.transactionId.value
+          : this.transactionId,
       note: data.note.present ? data.note.value : this.note,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
@@ -12982,6 +13091,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
           ..write('installmentIndex: $installmentIndex, ')
           ..write('paidAt: $paidAt, ')
           ..write('cardId: $cardId, ')
+          ..write('transactionId: $transactionId, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -12997,6 +13107,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
     installmentIndex,
     paidAt,
     cardId,
+    transactionId,
     note,
     createdAt,
   );
@@ -13011,6 +13122,7 @@ class DebtPayment extends DataClass implements Insertable<DebtPayment> {
           other.installmentIndex == this.installmentIndex &&
           other.paidAt == this.paidAt &&
           other.cardId == this.cardId &&
+          other.transactionId == this.transactionId &&
           other.note == this.note &&
           other.createdAt == this.createdAt);
 }
@@ -13023,6 +13135,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
   final Value<int?> installmentIndex;
   final Value<DateTime> paidAt;
   final Value<int?> cardId;
+  final Value<int?> transactionId;
   final Value<String?> note;
   final Value<DateTime> createdAt;
   const DebtPaymentsCompanion({
@@ -13033,6 +13146,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
     this.installmentIndex = const Value.absent(),
     this.paidAt = const Value.absent(),
     this.cardId = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.note = const Value.absent(),
     this.createdAt = const Value.absent(),
   });
@@ -13044,6 +13158,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
     this.installmentIndex = const Value.absent(),
     required DateTime paidAt,
     this.cardId = const Value.absent(),
+    this.transactionId = const Value.absent(),
     this.note = const Value.absent(),
     this.createdAt = const Value.absent(),
   }) : debtId = Value(debtId),
@@ -13057,6 +13172,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
     Expression<int>? installmentIndex,
     Expression<DateTime>? paidAt,
     Expression<int>? cardId,
+    Expression<int>? transactionId,
     Expression<String>? note,
     Expression<DateTime>? createdAt,
   }) {
@@ -13068,6 +13184,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
       if (installmentIndex != null) 'installment_index': installmentIndex,
       if (paidAt != null) 'paid_at': paidAt,
       if (cardId != null) 'card_id': cardId,
+      if (transactionId != null) 'transaction_id': transactionId,
       if (note != null) 'note': note,
       if (createdAt != null) 'created_at': createdAt,
     });
@@ -13081,6 +13198,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
     Value<int?>? installmentIndex,
     Value<DateTime>? paidAt,
     Value<int?>? cardId,
+    Value<int?>? transactionId,
     Value<String?>? note,
     Value<DateTime>? createdAt,
   }) {
@@ -13092,6 +13210,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
       installmentIndex: installmentIndex ?? this.installmentIndex,
       paidAt: paidAt ?? this.paidAt,
       cardId: cardId ?? this.cardId,
+      transactionId: transactionId ?? this.transactionId,
       note: note ?? this.note,
       createdAt: createdAt ?? this.createdAt,
     );
@@ -13121,6 +13240,9 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
     if (cardId.present) {
       map['card_id'] = Variable<int>(cardId.value);
     }
+    if (transactionId.present) {
+      map['transaction_id'] = Variable<int>(transactionId.value);
+    }
     if (note.present) {
       map['note'] = Variable<String>(note.value);
     }
@@ -13140,6 +13262,7 @@ class DebtPaymentsCompanion extends UpdateCompanion<DebtPayment> {
           ..write('installmentIndex: $installmentIndex, ')
           ..write('paidAt: $paidAt, ')
           ..write('cardId: $cardId, ')
+          ..write('transactionId: $transactionId, ')
           ..write('note: $note, ')
           ..write('createdAt: $createdAt')
           ..write(')'))
@@ -15188,6 +15311,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'cards',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('debts', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('debts', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'debts',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -15196,6 +15333,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     WritePropagation(
       on: TableUpdateQuery.onTableName(
         'cards',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('debt_payments', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'transactions',
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('debt_payments', kind: UpdateKind.update)],
@@ -16119,6 +16263,25 @@ final class $$CardsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$DebtsTable, List<Debt>> _debtsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.debts,
+    aliasName: 'cards__id__debts__card_id',
+  );
+
+  $$DebtsTableProcessedTableManager get debtsRefs {
+    final manager = $$DebtsTableTableManager(
+      $_db,
+      $_db.debts,
+    ).filter((f) => f.cardId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$DebtPaymentsTable, List<DebtPayment>>
   _debtPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.debtPayments,
@@ -16388,6 +16551,31 @@ class $$CardsTableFilterComposer extends Composer<_$AppDatabase, $CardsTable> {
           }) => $$TransactionTemplatesTableFilterComposer(
             $db: $db,
             $table: $db.transactionTemplates,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> debtsRefs(
+    Expression<bool> Function($$DebtsTableFilterComposer f) f,
+  ) {
+    final $$DebtsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.cardId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableFilterComposer(
+            $db: $db,
+            $table: $db.debts,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -16754,6 +16942,31 @@ class $$CardsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> debtsRefs<T extends Object>(
+    Expression<T> Function($$DebtsTableAnnotationComposer a) f,
+  ) {
+    final $$DebtsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.cardId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> debtPaymentsRefs<T extends Object>(
     Expression<T> Function($$DebtPaymentsTableAnnotationComposer a) f,
   ) {
@@ -16874,6 +17087,7 @@ class $$CardsTableTableManager
             bool savingsEntriesRefs,
             bool recurringTransactionsRefs,
             bool transactionTemplatesRefs,
+            bool debtsRefs,
             bool debtPaymentsRefs,
             bool paylaterEntriesRefs,
             bool paylaterPayments,
@@ -16966,6 +17180,7 @@ class $$CardsTableTableManager
                 savingsEntriesRefs = false,
                 recurringTransactionsRefs = false,
                 transactionTemplatesRefs = false,
+                debtsRefs = false,
                 debtPaymentsRefs = false,
                 paylaterEntriesRefs = false,
                 paylaterPayments = false,
@@ -16979,6 +17194,7 @@ class $$CardsTableTableManager
                     if (savingsEntriesRefs) db.savingsEntries,
                     if (recurringTransactionsRefs) db.recurringTransactions,
                     if (transactionTemplatesRefs) db.transactionTemplates,
+                    if (debtsRefs) db.debts,
                     if (debtPaymentsRefs) db.debtPayments,
                     if (paylaterEntriesRefs) db.paylaterEntries,
                     if (paylaterPayments) db.paylaterPayments,
@@ -17083,6 +17299,22 @@ class $$CardsTableTableManager
                                 table,
                                 p0,
                               ).transactionTemplatesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'card_id',
+                          typedResults: items,
+                        ),
+                      if (debtsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Card,
+                          $CardsTable,
+                          Debt,
+                          $DebtsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$CardsTableReferences
+                              ._debtsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$CardsTableReferences(db, table, p0).debtsRefs,
                           currentColumn: 'id',
                           referencedColumn: 'card_id',
                           typedResults: items,
@@ -17193,6 +17425,7 @@ typedef $$CardsTableProcessedTableManager =
         bool savingsEntriesRefs,
         bool recurringTransactionsRefs,
         bool transactionTemplatesRefs,
+        bool debtsRefs,
         bool debtPaymentsRefs,
         bool paylaterEntriesRefs,
         bool paylaterPayments,
@@ -17334,6 +17567,43 @@ final class $$TransactionsTableReferences
     final cache = $_typedResult.readTableOrNull(
       _transactionSplitsRefsTable($_db),
     );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$DebtsTable, List<Debt>> _debtsRefsTable(
+    _$AppDatabase db,
+  ) => MultiTypedResultKey.fromTable(
+    db.debts,
+    aliasName: 'transactions__id__debts__transaction_id',
+  );
+
+  $$DebtsTableProcessedTableManager get debtsRefs {
+    final manager = $$DebtsTableTableManager(
+      $_db,
+      $_db.debts,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$DebtPaymentsTable, List<DebtPayment>>
+  _debtPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.debtPayments,
+    aliasName: 'transactions__id__debt_payments__transaction_id',
+  );
+
+  $$DebtPaymentsTableProcessedTableManager get debtPaymentsRefs {
+    final manager = $$DebtPaymentsTableTableManager(
+      $_db,
+      $_db.debtPayments,
+    ).filter((f) => f.transactionId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_debtPaymentsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -17612,6 +17882,56 @@ class $$TransactionsTableFilterComposer
           }) => $$TransactionSplitsTableFilterComposer(
             $db: $db,
             $table: $db.transactionSplits,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> debtsRefs(
+    Expression<bool> Function($$DebtsTableFilterComposer f) f,
+  ) {
+    final $$DebtsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableFilterComposer(
+            $db: $db,
+            $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> debtPaymentsRefs(
+    Expression<bool> Function($$DebtPaymentsTableFilterComposer f) f,
+  ) {
+    final $$DebtPaymentsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtPayments,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtPaymentsTableFilterComposer(
+            $db: $db,
+            $table: $db.debtPayments,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -18028,6 +18348,56 @@ class $$TransactionsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> debtsRefs<T extends Object>(
+    Expression<T> Function($$DebtsTableAnnotationComposer a) f,
+  ) {
+    final $$DebtsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debts,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debts,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> debtPaymentsRefs<T extends Object>(
+    Expression<T> Function($$DebtPaymentsTableAnnotationComposer a) f,
+  ) {
+    final $$DebtPaymentsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.debtPayments,
+      getReferencedColumn: (t) => t.transactionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DebtPaymentsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.debtPayments,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> paylaterEntriesRefs<T extends Object>(
     Expression<T> Function($$PaylaterEntriesTableAnnotationComposer a) f,
   ) {
@@ -18123,6 +18493,8 @@ class $$TransactionsTableTableManager
             bool savingsEntriesRefs,
             bool trackedItemsRefs,
             bool transactionSplitsRefs,
+            bool debtsRefs,
+            bool debtPaymentsRefs,
             bool paylaterEntriesRefs,
             bool paylaterInterestPayments,
             bool paylaterLateFeePayments,
@@ -18238,6 +18610,8 @@ class $$TransactionsTableTableManager
                 savingsEntriesRefs = false,
                 trackedItemsRefs = false,
                 transactionSplitsRefs = false,
+                debtsRefs = false,
+                debtPaymentsRefs = false,
                 paylaterEntriesRefs = false,
                 paylaterInterestPayments = false,
                 paylaterLateFeePayments = false,
@@ -18248,6 +18622,8 @@ class $$TransactionsTableTableManager
                     if (savingsEntriesRefs) db.savingsEntries,
                     if (trackedItemsRefs) db.trackedItems,
                     if (transactionSplitsRefs) db.transactionSplits,
+                    if (debtsRefs) db.debts,
+                    if (debtPaymentsRefs) db.debtPayments,
                     if (paylaterEntriesRefs) db.paylaterEntries,
                     if (paylaterInterestPayments) db.paylaterPayments,
                     if (paylaterLateFeePayments) db.paylaterPayments,
@@ -18355,6 +18731,46 @@ class $$TransactionsTableTableManager
                           referencedColumn: 'transaction_id',
                           typedResults: items,
                         ),
+                      if (debtsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Transaction,
+                          $TransactionsTable,
+                          Debt,
+                          $DebtsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._debtsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
+                      if (debtPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Transaction,
+                          $TransactionsTable,
+                          DebtPayment,
+                          $DebtPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$TransactionsTableReferences
+                              ._debtPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$TransactionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'transaction_id',
+                          typedResults: items,
+                        ),
                       if (paylaterEntriesRefs)
                         await $_getPrefetchedDataByColumns<
                           Transaction,
@@ -18441,6 +18857,8 @@ typedef $$TransactionsTableProcessedTableManager =
         bool savingsEntriesRefs,
         bool trackedItemsRefs,
         bool transactionSplitsRefs,
+        bool debtsRefs,
+        bool debtPaymentsRefs,
         bool paylaterEntriesRefs,
         bool paylaterInterestPayments,
         bool paylaterLateFeePayments,
@@ -24512,6 +24930,7 @@ typedef $$DebtsTableCreateCompanionBuilder = DebtsCompanion Function({
   Value<bool> reminderEnabled,
   Value<int?> reminderDaysBefore,
   Value<int?> cardId,
+  Value<int?> transactionId,
   Value<DateTime?> dueDate,
   Value<String?> note,
   Value<bool> isSettled,
@@ -24538,6 +24957,7 @@ typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
   Value<bool> reminderEnabled,
   Value<int?> reminderDaysBefore,
   Value<int?> cardId,
+  Value<int?> transactionId,
   Value<DateTime?> dueDate,
   Value<String?> note,
   Value<bool> isSettled,
@@ -24548,6 +24968,40 @@ typedef $$DebtsTableUpdateCompanionBuilder = DebtsCompanion Function({
 final class $$DebtsTableReferences
     extends BaseReferences<_$AppDatabase, $DebtsTable, Debt> {
   $$DebtsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $CardsTable _cardIdTable(_$AppDatabase db) =>
+      db.cards.createAlias('debts__card_id__cards__id');
+
+  $$CardsTableProcessedTableManager? get cardId {
+    final $_column = $_itemColumn<int>('card_id');
+    if ($_column == null) return null;
+    final manager = $$CardsTableTableManager(
+      $_db,
+      $_db.cards,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_cardIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) =>
+      db.transactions.createAlias('debts__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
 
   static MultiTypedResultKey<$DebtPaymentsTable, List<DebtPayment>>
   _debtPaymentsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
@@ -24666,11 +25120,6 @@ class $$DebtsTableFilterComposer extends Composer<_$AppDatabase, $DebtsTable> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<int> get cardId => $composableBuilder(
-    column: $table.cardId,
-    builder: (column) => ColumnFilters(column),
-  );
-
   ColumnFilters<DateTime> get dueDate => $composableBuilder(
     column: $table.dueDate,
     builder: (column) => ColumnFilters(column),
@@ -24695,6 +25144,52 @@ class $$DebtsTableFilterComposer extends Composer<_$AppDatabase, $DebtsTable> {
     column: $table.updatedAt,
     builder: (column) => ColumnFilters(column),
   );
+
+  $$CardsTableFilterComposer get cardId {
+    final $$CardsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.cards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CardsTableFilterComposer(
+            $db: $db,
+            $table: $db.cards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<bool> debtPaymentsRefs(
     Expression<bool> Function($$DebtPaymentsTableFilterComposer f) f,
@@ -24821,11 +25316,6 @@ class $$DebtsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<int> get cardId => $composableBuilder(
-    column: $table.cardId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<DateTime> get dueDate => $composableBuilder(
     column: $table.dueDate,
     builder: (column) => ColumnOrderings(column),
@@ -24850,6 +25340,52 @@ class $$DebtsTableOrderingComposer
     column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  $$CardsTableOrderingComposer get cardId {
+    final $$CardsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.cards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CardsTableOrderingComposer(
+            $db: $db,
+            $table: $db.cards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$DebtsTableAnnotationComposer
@@ -24941,9 +25477,6 @@ class $$DebtsTableAnnotationComposer
     builder: (column) => column,
   );
 
-  GeneratedColumn<int> get cardId =>
-      $composableBuilder(column: $table.cardId, builder: (column) => column);
-
   GeneratedColumn<DateTime> get dueDate =>
       $composableBuilder(column: $table.dueDate, builder: (column) => column);
 
@@ -24958,6 +25491,52 @@ class $$DebtsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get updatedAt =>
       $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$CardsTableAnnotationComposer get cardId {
+    final $$CardsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.cardId,
+      referencedTable: $db.cards,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CardsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.cards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 
   Expression<T> debtPaymentsRefs<T extends Object>(
     Expression<T> Function($$DebtPaymentsTableAnnotationComposer a) f,
@@ -24998,7 +25577,11 @@ class $$DebtsTableTableManager
           $$DebtsTableUpdateCompanionBuilder,
           (Debt, $$DebtsTableReferences),
           Debt,
-          PrefetchHooks Function({bool debtPaymentsRefs})
+          PrefetchHooks Function({
+            bool cardId,
+            bool transactionId,
+            bool debtPaymentsRefs,
+          })
         > {
   $$DebtsTableTableManager(_$AppDatabase db, $DebtsTable table)
     : super(
@@ -25032,6 +25615,7 @@ class $$DebtsTableTableManager
                 Value<bool> reminderEnabled = const Value.absent(),
                 Value<int?> reminderDaysBefore = const Value.absent(),
                 Value<int?> cardId = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<bool> isSettled = const Value.absent(),
@@ -25057,6 +25641,7 @@ class $$DebtsTableTableManager
                 reminderEnabled: reminderEnabled,
                 reminderDaysBefore: reminderDaysBefore,
                 cardId: cardId,
+                transactionId: transactionId,
                 dueDate: dueDate,
                 note: note,
                 isSettled: isSettled,
@@ -25084,6 +25669,7 @@ class $$DebtsTableTableManager
                 Value<bool> reminderEnabled = const Value.absent(),
                 Value<int?> reminderDaysBefore = const Value.absent(),
                 Value<int?> cardId = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
                 Value<DateTime?> dueDate = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<bool> isSettled = const Value.absent(),
@@ -25109,6 +25695,7 @@ class $$DebtsTableTableManager
                 reminderEnabled: reminderEnabled,
                 reminderDaysBefore: reminderDaysBefore,
                 cardId: cardId,
+                transactionId: transactionId,
                 dueDate: dueDate,
                 note: note,
                 isSettled: isSettled,
@@ -25123,36 +25710,84 @@ class $$DebtsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({debtPaymentsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (debtPaymentsRefs) db.debtPayments],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (debtPaymentsRefs)
-                    await $_getPrefetchedDataByColumns<
-                      Debt,
-                      $DebtsTable,
-                      DebtPayment,
-                      $DebtPaymentsTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$DebtsTableReferences
-                          ._debtPaymentsRefsTable(db),
-                      managerFromTypedResult: (p0) => $$DebtsTableReferences(
-                        db,
-                        table,
-                        p0,
-                      ).debtPaymentsRefs,
-                      currentColumn: 'id',
-                      referencedColumn: 'debt_id',
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                cardId = false,
+                transactionId = false,
+                debtPaymentsRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (debtPaymentsRefs) db.debtPayments,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (cardId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.cardId,
+                            referencedTable: $$DebtsTableReferences
+                                ._cardIdTable(db),
+                            referencedColumn: $$DebtsTableReferences
+                                ._cardIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (transactionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.transactionId,
+                            referencedTable: $$DebtsTableReferences
+                                ._transactionIdTable(db),
+                            referencedColumn: $$DebtsTableReferences
+                                ._transactionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (debtPaymentsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Debt,
+                          $DebtsTable,
+                          DebtPayment,
+                          $DebtPaymentsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$DebtsTableReferences
+                              ._debtPaymentsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$DebtsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).debtPaymentsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'debt_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -25169,7 +25804,11 @@ typedef $$DebtsTableProcessedTableManager =
       $$DebtsTableUpdateCompanionBuilder,
       (Debt, $$DebtsTableReferences),
       Debt,
-      PrefetchHooks Function({bool debtPaymentsRefs})
+      PrefetchHooks Function({
+        bool cardId,
+        bool transactionId,
+        bool debtPaymentsRefs,
+      })
     >;
 typedef $$DebtPaymentsTableCreateCompanionBuilder =
     DebtPaymentsCompanion Function({
@@ -25180,6 +25819,7 @@ typedef $$DebtPaymentsTableCreateCompanionBuilder =
       Value<int?> installmentIndex,
       required DateTime paidAt,
       Value<int?> cardId,
+      Value<int?> transactionId,
       Value<String?> note,
       Value<DateTime> createdAt,
     });
@@ -25192,6 +25832,7 @@ typedef $$DebtPaymentsTableUpdateCompanionBuilder =
       Value<int?> installmentIndex,
       Value<DateTime> paidAt,
       Value<int?> cardId,
+      Value<int?> transactionId,
       Value<String?> note,
       Value<DateTime> createdAt,
     });
@@ -25228,6 +25869,24 @@ final class $$DebtPaymentsTableReferences
       $_db.cards,
     ).filter((f) => f.id.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_cardIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $TransactionsTable _transactionIdTable(_$AppDatabase db) => db
+      .transactions
+      .createAlias('debt_payments__transaction_id__transactions__id');
+
+  $$TransactionsTableProcessedTableManager? get transactionId {
+    final $_column = $_itemColumn<int>('transaction_id');
+    if ($_column == null) return null;
+    final manager = $$TransactionsTableTableManager(
+      $_db,
+      $_db.transactions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_transactionIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -25316,6 +25975,29 @@ class $$DebtPaymentsTableFilterComposer
           }) => $$CardsTableFilterComposer(
             $db: $db,
             $table: $db.cards,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$TransactionsTableFilterComposer get transactionId {
+    final $$TransactionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableFilterComposer(
+            $db: $db,
+            $table: $db.transactions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -25415,6 +26097,29 @@ class $$DebtPaymentsTableOrderingComposer
     );
     return composer;
   }
+
+  $$TransactionsTableOrderingComposer get transactionId {
+    final $$TransactionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$DebtPaymentsTableAnnotationComposer
@@ -25494,6 +26199,29 @@ class $$DebtPaymentsTableAnnotationComposer
     );
     return composer;
   }
+
+  $$TransactionsTableAnnotationComposer get transactionId {
+    final $$TransactionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.transactionId,
+      referencedTable: $db.transactions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$TransactionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.transactions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$DebtPaymentsTableTableManager
@@ -25509,7 +26237,7 @@ class $$DebtPaymentsTableTableManager
           $$DebtPaymentsTableUpdateCompanionBuilder,
           (DebtPayment, $$DebtPaymentsTableReferences),
           DebtPayment,
-          PrefetchHooks Function({bool debtId, bool cardId})
+          PrefetchHooks Function({bool debtId, bool cardId, bool transactionId})
         > {
   $$DebtPaymentsTableTableManager(_$AppDatabase db, $DebtPaymentsTable table)
     : super(
@@ -25531,6 +26259,7 @@ class $$DebtPaymentsTableTableManager
                 Value<int?> installmentIndex = const Value.absent(),
                 Value<DateTime> paidAt = const Value.absent(),
                 Value<int?> cardId = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => DebtPaymentsCompanion(
@@ -25541,6 +26270,7 @@ class $$DebtPaymentsTableTableManager
                 installmentIndex: installmentIndex,
                 paidAt: paidAt,
                 cardId: cardId,
+                transactionId: transactionId,
                 note: note,
                 createdAt: createdAt,
               ),
@@ -25553,6 +26283,7 @@ class $$DebtPaymentsTableTableManager
                 Value<int?> installmentIndex = const Value.absent(),
                 required DateTime paidAt,
                 Value<int?> cardId = const Value.absent(),
+                Value<int?> transactionId = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
               }) => DebtPaymentsCompanion.insert(
@@ -25563,6 +26294,7 @@ class $$DebtPaymentsTableTableManager
                 installmentIndex: installmentIndex,
                 paidAt: paidAt,
                 cardId: cardId,
+                transactionId: transactionId,
                 note: note,
                 createdAt: createdAt,
               ),
@@ -25574,56 +26306,68 @@ class $$DebtPaymentsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({debtId = false, cardId = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (debtId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.debtId,
-                        referencedTable: $$DebtPaymentsTableReferences
-                            ._debtIdTable(db),
-                        referencedColumn: $$DebtPaymentsTableReferences
-                            ._debtIdTable(db)
-                            .id,
-                      ) as T;
-                    }
-                    if (cardId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.cardId,
-                        referencedTable: $$DebtPaymentsTableReferences
-                            ._cardIdTable(db),
-                        referencedColumn: $$DebtPaymentsTableReferences
-                            ._cardIdTable(db)
-                            .id,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({debtId = false, cardId = false, transactionId = false}) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (debtId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.debtId,
+                            referencedTable: $$DebtPaymentsTableReferences
+                                ._debtIdTable(db),
+                            referencedColumn: $$DebtPaymentsTableReferences
+                                ._debtIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (cardId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.cardId,
+                            referencedTable: $$DebtPaymentsTableReferences
+                                ._cardIdTable(db),
+                            referencedColumn: $$DebtPaymentsTableReferences
+                                ._cardIdTable(db)
+                                .id,
+                          ) as T;
+                        }
+                        if (transactionId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.transactionId,
+                            referencedTable: $$DebtPaymentsTableReferences
+                                ._transactionIdTable(db),
+                            referencedColumn: $$DebtPaymentsTableReferences
+                                ._transactionIdTable(db)
+                                .id,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -25640,7 +26384,7 @@ typedef $$DebtPaymentsTableProcessedTableManager =
       $$DebtPaymentsTableUpdateCompanionBuilder,
       (DebtPayment, $$DebtPaymentsTableReferences),
       DebtPayment,
-      PrefetchHooks Function({bool debtId, bool cardId})
+      PrefetchHooks Function({bool debtId, bool cardId, bool transactionId})
     >;
 typedef $$PaylaterEntriesTableCreateCompanionBuilder =
     PaylaterEntriesCompanion Function({

@@ -1,5 +1,8 @@
 import 'package:drift/drift.dart';
 
+import 'cards_table.dart';
+import 'transactions_table.dart';
+
 class Debts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 120)();
@@ -48,7 +51,14 @@ class Debts extends Table {
   IntColumn get reminderDaysBefore => integer().nullable()();
 
   /// Optional wallet/card id linked when balance adjustment is enabled.
-  IntColumn get cardId => integer().nullable()();
+  IntColumn get cardId => integer()
+      .nullable()
+      .references(Cards, #id, onDelete: KeyAction.setNull)();
+
+  /// Optional linked `debtTransfer` transaction for initial disbursement/lending.
+  IntColumn get transactionId => integer()
+      .nullable()
+      .references(Transactions, #id, onDelete: KeyAction.setNull)();
 
   DateTimeColumn get dueDate => dateTime().nullable()();
   TextColumn get note => text().nullable()();

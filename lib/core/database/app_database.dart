@@ -93,7 +93,7 @@ class AppDatabase extends _$AppDatabase {
   final Future<void> Function(AppDatabase db)? afterCreate;
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -301,6 +301,14 @@ class AppDatabase extends _$AppDatabase {
         await _createIndexIfMissing(m, idxSavingsEntriesGoalId);
         await _createIndexIfMissing(m, idxSavingsEntriesCardId);
         await _createIndexIfMissing(m, idxSavingsEntriesOccurredAt);
+      }
+      if (from < 27) {
+        if (await _hasTable(debts.actualTableName)) {
+          await _addColumnIfMissing(m, debts, debts.transactionId);
+        }
+        if (await _hasTable(debtPayments.actualTableName)) {
+          await _addColumnIfMissing(m, debtPayments, debtPayments.transactionId);
+        }
       }
     },
     beforeOpen: (details) async {
