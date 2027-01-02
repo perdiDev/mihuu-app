@@ -149,19 +149,38 @@ class ReceiptParser {
     if (year < 100) year += 2000;
     if (month < 1 || month > 12 || day < 1 || day > 31) return null;
 
-    try {
-      return DateTime(year, month, day);
-    } on ArgumentError {
-      return null;
-    }
+    final dt = DateTime(year, month, day);
+    if (dt.year != year || dt.month != month || dt.day != day) return null;
+    return dt;
   }
+
+  static const _hardIgnoredTotalKeywords = [
+    'kembali',
+    'kembalian',
+    'change',
+    'subtotal',
+    'sub total',
+    'sub-total',
+    'diskon',
+    'discount',
+    'hemat',
+    'ppn',
+    'pajak',
+    'tax',
+    'service',
+  ];
 
   _TotalMatch _extractTotal(List<_VisualRow> rows) {
     for (var priority = 0; priority < _priorityTotalPatterns.length; priority++) {
       final keywords = _priorityTotalPatterns[priority];
       for (final row in rows.reversed) {
         final lower = row.text.toLowerCase();
-        if (_containsAny(lower, _ignoredTotalKeywords)) continue;
+        if (_containsAny(lower, _hardIgnoredTotalKeywords)) continue;
+        // For generic Priority 2 ('qris', 'total'), also ignore standalone
+        // payment lines like 'tunai' / 'cash' / 'bayar' / 'dibayar'.
+        if (priority >= 2 && _containsAny(lower, _ignoredTotalKeywords)) {
+          continue;
+        }
         final matchedKeyword = _firstMatch(lower, keywords);
         if (matchedKeyword == null) continue;
 
@@ -206,6 +225,10 @@ class ReceiptParser {
   }
 
   int? _normalizeRupiah(String token) {
+    // Require at least one actual digit so pure-letter words like "LOO" or
+    // "OILO" are never misinterpreted as Rupiah amounts.
+    if (!RegExp(r'[0-9]').hasMatch(token)) return null;
+
     // Fix common OCR digit confusions only inside numeric price tokens.
     var cleaned = token
         .replaceAll('O', '0')
@@ -216,8 +239,9 @@ class ReceiptParser {
 
     if (cleaned.isEmpty) return null;
 
-    // Strip trailing zero-cent decimals such as ",00" or ".00".
-    if (RegExp(r'[.,]00$').hasMatch(cleaned)) {
+    // Strip trailing 2-digit fractional decimals such as ",00", ",50", or ".00"
+    // so non-zero cents are never inflated 100x.
+    if (RegExp(r'[.,][0-9]{2}$').hasMatch(cleaned)) {
       cleaned = cleaned.substring(0, cleaned.length - 3);
     }
 
