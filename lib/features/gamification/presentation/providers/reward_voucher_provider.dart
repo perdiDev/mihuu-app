@@ -13,16 +13,19 @@ class ClaimedVouchersNotifier extends Notifier<Map<String, DateTime>> {
     final raw = prefs.getString(_kStorageKey);
     if (raw == null || raw.isEmpty) return const {};
     try {
-      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return const {};
       final map = <String, DateTime>{};
       for (final entry in decoded.entries) {
-        final parsed = DateTime.tryParse(entry.value as String);
+        final rawVal = entry.value;
+        if (rawVal is! String) continue;
+        final parsed = DateTime.tryParse(rawVal);
         if (parsed != null) {
           map[entry.key] = parsed.toUtc();
         }
       }
       return map;
-    } on FormatException {
+    } on Object {
       return const {};
     }
   }
