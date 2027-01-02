@@ -23,7 +23,7 @@ class TimeCapsuleEntity {
 
   int daysRemaining(DateTime now) {
     final diff = unlockAt.difference(now);
-    if (diff.isNegative) return 0;
-    return (diff.inHours / 24).ceil();
+    if (diff.isNegative || diff.inSeconds == 0) return 0;
+    return (diff.inSeconds / 86400).ceil();
   }
 }
