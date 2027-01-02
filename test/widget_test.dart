@@ -20,6 +20,7 @@ import 'package:mihuu/features/special_dates/presentation/providers/special_date
 import 'package:mihuu/features/subscriptions/presentation/providers/subscriptions_providers.dart';
 import 'package:mihuu/features/transactions/domain/entities/category_entity.dart';
 import 'package:mihuu/features/transactions/presentation/providers/transaction_providers.dart';
+import 'package:mihuu/features/weekly_report/presentation/providers/weekly_report_reminder_provider.dart';
 import 'package:mihuu/main.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -85,6 +86,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          weeklyReportClockProvider.overrideWithValue(
+            () => DateTime(2026, 12, 23, 12),
+          ),
           endingSoonTrialsProvider.overrideWithValue(const []),
           todaySpecialDatesProvider.overrideWithValue(const []),
           streakBadgeSummaryProvider.overrideWith(
@@ -146,6 +150,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          weeklyReportClockProvider.overrideWithValue(
+            () => DateTime(2026, 12, 23, 12),
+          ),
           endingSoonTrialsProvider.overrideWithValue(const []),
           todaySpecialDatesProvider.overrideWithValue(const []),
           streakBadgeSummaryProvider.overrideWith(
@@ -194,6 +201,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          weeklyReportClockProvider.overrideWithValue(
+            () => DateTime(2026, 12, 23, 12),
+          ),
           endingSoonTrialsProvider.overrideWithValue(const []),
           todaySpecialDatesProvider.overrideWithValue(const []),
           streakBadgeSummaryProvider.overrideWith(
@@ -288,6 +298,9 @@ void main() {
       ProviderScope(
         overrides: [
           sharedPreferencesProvider.overrideWithValue(prefs),
+          weeklyReportClockProvider.overrideWithValue(
+            () => DateTime(2026, 12, 23, 12),
+          ),
           endingSoonTrialsProvider.overrideWithValue(const []),
           todaySpecialDatesProvider.overrideWithValue(const []),
           streakBadgeSummaryProvider.overrideWith(
