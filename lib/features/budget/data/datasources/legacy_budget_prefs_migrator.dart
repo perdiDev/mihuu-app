@@ -100,6 +100,10 @@ class LegacyBudgetPrefsMigrator {
           for (final removeId in matchingIds.skip(1)) {
             await (db.delete(db.budgets)..where((b) => b.id.equals(removeId)))
                 .go();
+            budgetById.remove(removeId);
+            for (final linked in linksByCatId.values) {
+              linked.remove(removeId);
+            }
           }
 
           final startUtc = DateTime(
