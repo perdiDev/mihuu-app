@@ -94,11 +94,15 @@ class _BudgetDetailScreenState extends ConsumerState<BudgetDetailScreen> {
       final b = item.budget;
       final w = item.window;
       if (b.periodKind == BudgetPeriodKind.daily) {
-        return dateFormat.format(w.effectiveStart);
+        return dateFormat.format(w.isEmpty ? w.start : w.effectiveStart);
       }
       if (b.periodKind == BudgetPeriodKind.weekly ||
           b.periodKind == BudgetPeriodKind.customDays ||
           b.isRange) {
+        if (w.isEmpty) {
+          final rawEnd = DateTime(w.end.year, w.end.month, w.end.day - 1);
+          return '${shortDateFormat.format(w.start)} – ${dateFormat.format(rawEnd)}';
+        }
         return '${shortDateFormat.format(w.effectiveStart)} – ${dateFormat.format(w.inclusiveEnd)}';
       }
       if (b.periodKind == BudgetPeriodKind.yearly) {
