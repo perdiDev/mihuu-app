@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../../core/database/app_database.dart';
+import '../../../transactions/domain/entities/transaction_nature.dart';
 
 class DebtWithPaymentsRow {
   const DebtWithPaymentsRow({
@@ -69,22 +70,32 @@ class DebtLocalDataSource {
     DateTime? paidAt,
   }) {
     return _db.transaction(() async {
-      final debtId = await _db.into(_db.debts).insert(companion);
-
+      int? linkedTransactionId;
       if (affectCardId != null && balanceDelta != 0) {
-        final cardRow = await (_db.select(_db.cards)
-              ..where((c) => c.id.equals(affectCardId)))
-            .getSingleOrNull();
-        if (cardRow != null) {
-          await (_db.update(_db.cards)
-                ..where((c) => c.id.equals(affectCardId)))
-              .write(
-            CardsCompanion(
-              initialBalance: Value(cardRow.initialBalance + balanceDelta),
-            ),
-          );
-        }
+        final debtType = companion.type.value;
+        final title = debtType == 'debt'
+            ? 'Pencairan ${companion.name.value}'
+            : 'Pinjaman ke ${companion.counterparty.value}';
+        final occurredAt = (companion.startDate.present &&
+                companion.startDate.value != null)
+            ? companion.startDate.value!.toUtc()
+            : DateTime.now().toUtc();
+        linkedTransactionId = await _insertLinkedDebtTransaction(
+          cardId: affectCardId,
+          amount: balanceDelta.abs(),
+          type: balanceDelta > 0
+              ? TransactionType.income
+              : TransactionType.expense,
+          title: title,
+          occurredAt: occurredAt,
+          note: companion.note.present ? companion.note.value : null,
+        );
       }
+
+      final effectiveCompanion = linkedTransactionId != null
+          ? companion.copyWith(transactionId: Value(linkedTransactionId))
+          : companion;
+      final debtId = await _db.into(_db.debts).insert(effectiveCompanion);
 
       if (initialPaidAmount > 0) {
         await _db.into(_db.debtPayments).insert(
@@ -165,11 +176,29 @@ class DebtLocalDataSource {
               ..where((p) => p.debtId.equals(id)))
             .get();
         for (final p in payments) {
-          if (p.cardId != null) {
+          if (p.transactionId != null) {
+            await (_db.delete(_db.transactions)
+                  ..where((t) => t.id.equals(p.transactionId!)))
+                .go();
+          } else if (p.cardId != null) {
             final total = p.amount + p.lateFee;
             final reverseDelta = debtRow.type == 'debt' ? total : -total;
-            await _adjustCardBalance(p.cardId!, reverseDelta);
+            await _adjustLegacyCardBalance(p.cardId!, reverseDelta);
           }
+        }
+        if (debtRow.transactionId != null) {
+          await (_db.delete(_db.transactions)
+                ..where((t) => t.id.equals(debtRow.transactionId!)))
+              .go();
+        } else if (debtRow.cardId != null) {
+          final netDisbursement = debtRow.upfrontFeeMode == 'deduct'
+              ? (debtRow.principalAmount - debtRow.upfrontFee)
+                  .clamp(0, debtRow.principalAmount)
+              : debtRow.principalAmount;
+          final reverseDelta = debtRow.type == 'debt'
+              ? -netDisbursement
+              : debtRow.principalAmount;
+          await _adjustLegacyCardBalance(debtRow.cardId!, reverseDelta);
         }
       }
       await (_db.delete(_db.debts)..where((t) => t.id.equals(id))).go();
@@ -191,6 +220,20 @@ class DebtLocalDataSource {
             ..where((t) => t.id.equals(debtId)))
           .getSingleOrNull();
       final effectiveCardId = affectWalletBalance ? cardId : null;
+      int? linkedTransactionId;
+
+      if (effectiveCardId != null && debtRow != null) {
+        final total = amount + lateFee;
+        final isDebt = debtRow.type == 'debt';
+        linkedTransactionId = await _insertLinkedDebtTransaction(
+          cardId: effectiveCardId,
+          amount: total,
+          type: isDebt ? TransactionType.expense : TransactionType.income,
+          title: isDebt ? 'Bayar ${debtRow.name}' : 'Terima ${debtRow.name}',
+          occurredAt: paidAt.toUtc(),
+          note: note,
+        );
+      }
 
       await _db.into(_db.debtPayments).insert(
         DebtPaymentsCompanion.insert(
@@ -200,15 +243,10 @@ class DebtLocalDataSource {
           installmentIndex: Value(installmentIndex),
           paidAt: paidAt,
           cardId: Value(effectiveCardId),
+          transactionId: Value(linkedTransactionId),
           note: Value(note),
         ),
       );
-
-      if (effectiveCardId != null && debtRow != null) {
-        final total = amount + lateFee;
-        final delta = debtRow.type == 'debt' ? -total : total;
-        await _adjustCardBalance(effectiveCardId, delta);
-      }
       await _recomputeSettledStatus(debtId);
     });
   }
@@ -233,13 +271,31 @@ class DebtLocalDataSource {
             ..where((t) => t.id.equals(oldRow.debtId)))
           .getSingleOrNull();
 
-      if (oldRow.cardId != null && debtRow != null) {
+      if (oldRow.transactionId != null) {
+        await (_db.delete(_db.transactions)
+              ..where((t) => t.id.equals(oldRow.transactionId!)))
+            .go();
+      } else if (oldRow.cardId != null && debtRow != null) {
         final oldTotal = oldRow.amount + oldRow.lateFee;
         final reverseDelta = debtRow.type == 'debt' ? oldTotal : -oldTotal;
-        await _adjustCardBalance(oldRow.cardId!, reverseDelta);
+        await _adjustLegacyCardBalance(oldRow.cardId!, reverseDelta);
       }
 
       final effectiveCardId = affectWalletBalance ? cardId : null;
+      int? newTransactionId;
+      if (effectiveCardId != null && debtRow != null) {
+        final newTotal = amount + lateFee;
+        final isDebt = debtRow.type == 'debt';
+        newTransactionId = await _insertLinkedDebtTransaction(
+          cardId: effectiveCardId,
+          amount: newTotal,
+          type: isDebt ? TransactionType.expense : TransactionType.income,
+          title: isDebt ? 'Bayar ${debtRow.name}' : 'Terima ${debtRow.name}',
+          occurredAt: paidAt.toUtc(),
+          note: note,
+        );
+      }
+
       await (_db.update(_db.debtPayments)
             ..where((t) => t.id.equals(paymentId)))
           .write(
@@ -249,15 +305,10 @@ class DebtLocalDataSource {
           installmentIndex: Value(installmentIndex),
           paidAt: Value(paidAt),
           cardId: Value(effectiveCardId),
+          transactionId: Value(newTransactionId),
           note: Value(note),
         ),
       );
-
-      if (effectiveCardId != null && debtRow != null) {
-        final newTotal = amount + lateFee;
-        final newDelta = debtRow.type == 'debt' ? -newTotal : newTotal;
-        await _adjustCardBalance(effectiveCardId, newDelta);
-      }
       await _recomputeSettledStatus(oldRow.debtId);
     });
   }
@@ -269,14 +320,18 @@ class DebtLocalDataSource {
           .getSingleOrNull();
       if (row == null) return;
 
-      if (row.cardId != null) {
+      if (row.transactionId != null) {
+        await (_db.delete(_db.transactions)
+              ..where((t) => t.id.equals(row.transactionId!)))
+            .go();
+      } else if (row.cardId != null) {
         final debtRow = await (_db.select(_db.debts)
               ..where((t) => t.id.equals(row.debtId)))
             .getSingleOrNull();
         if (debtRow != null) {
           final total = row.amount + row.lateFee;
           final reverseDelta = debtRow.type == 'debt' ? total : -total;
-          await _adjustCardBalance(row.cardId!, reverseDelta);
+          await _adjustLegacyCardBalance(row.cardId!, reverseDelta);
         }
       }
 
@@ -286,15 +341,83 @@ class DebtLocalDataSource {
     });
   }
 
-  Future<void> _adjustCardBalance(int cardId, int delta) async {
+  Future<int> _insertLinkedDebtTransaction({
+    required int cardId,
+    required int amount,
+    required TransactionType type,
+    required String title,
+    required DateTime occurredAt,
+    String? note,
+  }) async {
+    final card = await (_db.select(_db.cards)
+          ..where((c) => c.id.equals(cardId)))
+        .getSingleOrNull();
+    if (card == null) {
+      throw StateError('card_not_found');
+    }
+    if (card.kind == CardKind.paylater) {
+      throw StateError('paylater_wallet_not_allowed');
+    }
+    final categoryId = await _resolveDebtCategoryId(type);
+    final safeTitle = title.trim().isEmpty
+        ? 'Utang/Piutang'
+        : (title.trim().length > 200
+            ? title.trim().substring(0, 200)
+            : title.trim());
+    return _db.into(_db.transactions).insert(
+          TransactionsCompanion.insert(
+            title: safeTitle,
+            amount: amount,
+            type: type,
+            nature: const Value(TransactionNature.debtTransfer),
+            categoryId: categoryId,
+            cardId: cardId,
+            occurredAt: occurredAt,
+            note: Value(note),
+          ),
+        );
+  }
+
+  Future<int> _resolveDebtCategoryId(TransactionType txType) async {
+    final all = await (_db.select(_db.categories)
+          ..where((c) => c.type.equalsValue(txType))
+          ..orderBy([(c) => OrderingTerm.asc(c.id)]))
+        .get();
+    for (final c in all) {
+      final lower = c.name.trim().toLowerCase();
+      if (lower == 'tagihan' || lower == 'lainnya') {
+        return c.id;
+      }
+    }
+    if (all.isNotEmpty) return all.first.id;
+
+    final any = await (_db.select(_db.categories)
+          ..orderBy([(c) => OrderingTerm.asc(c.id)])
+          ..limit(1))
+        .getSingleOrNull();
+    if (any != null) return any.id;
+
+    return _db.into(_db.categories).insert(
+          CategoriesCompanion.insert(
+            name: 'Lainnya',
+            type: txType,
+            iconKey: 'more_horiz',
+            colorHex: 0xFFC9B8B0,
+            isDefault: const Value(true),
+          ),
+        );
+  }
+
+  Future<void> _adjustLegacyCardBalance(int cardId, int delta) async {
     if (delta == 0) return;
     final cardRow = await (_db.select(_db.cards)
           ..where((c) => c.id.equals(cardId)))
         .getSingleOrNull();
     if (cardRow == null) return;
+    final nextBalance = cardRow.initialBalance + delta;
     await (_db.update(_db.cards)..where((c) => c.id.equals(cardId))).write(
       CardsCompanion(
-        initialBalance: Value(cardRow.initialBalance + delta),
+        initialBalance: Value(nextBalance < 0 ? 0 : nextBalance),
       ),
     );
   }
@@ -308,7 +431,8 @@ class DebtLocalDataSource {
     final payments = await (_db.select(_db.debtPayments)
           ..where((t) => t.debtId.equals(debtId)))
         .get();
-    final totalPaid = payments.fold<int>(0, (sum, p) => sum + p.amount);
+    final totalPaid =
+        payments.fold<int>(0, (sum, p) => sum + p.amount + p.lateFee);
     final totalPaymentLateFee =
         payments.fold<int>(0, (sum, p) => sum + p.lateFee);
     final upfrontInTotal =
