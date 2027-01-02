@@ -294,11 +294,7 @@ class _BudgetFormScreenState extends ConsumerState<BudgetFormScreen> {
   Future<void> _pickRangeDate({required bool isStart}) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final minDate = isStart
-        ? today
-        : (_rangeStart != null && _rangeStart!.isAfter(today)
-            ? _rangeStart!
-            : today);
+    final minDate = isStart ? DateTime(2020) : (_rangeStart ?? DateTime(2020));
     final rawInitial = isStart
         ? (_rangeStart ?? today)
         : (_rangeEnd ?? _rangeStart ?? today);
