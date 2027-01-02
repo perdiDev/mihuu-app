@@ -167,7 +167,10 @@ class _FastDateScrubberState extends State<FastDateScrubber> {
                       ),
                       if (_isDragging && _currentLabel.isNotEmpty)
                         Positioned(
-                          top: (thumbTop - 2).clamp(0.0, trackHeight - 34),
+                          top: (thumbTop - 2).clamp(
+                            0.0,
+                            (trackHeight - 34).clamp(0.0, double.infinity),
+                          ),
                           right: 22,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
