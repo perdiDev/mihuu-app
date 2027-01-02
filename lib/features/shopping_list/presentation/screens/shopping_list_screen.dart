@@ -193,12 +193,15 @@ class ShoppingListScreen extends ConsumerWidget {
     if (!confirmed || !context.mounted) return;
 
     try {
-      final cards = ref.read(cardBalanceSummariesProvider).value ?? const [];
+      final cards = await ref.read(cardRepositoryProvider).watchCards().first;
+      final regularCards =
+          cards.where((c) => !c.isPaylater).toList(growable: false);
+      final activeCards = regularCards.isNotEmpty ? regularCards : cards;
       final categories = await ref
           .read(transactionRepositoryProvider)
           .watchCategoriesByType(TransactionKind.expense)
           .first;
-      if (cards.isEmpty || categories.isEmpty) {
+      if (activeCards.isEmpty || categories.isEmpty) {
         if (context.mounted) {
           showMihuuToast(
             context,
@@ -230,7 +233,7 @@ class ShoppingListScreen extends ConsumerWidget {
             amount: total,
             type: TransactionKind.expense,
             categoryId: shoppingCategory.id,
-            cardId: cards.first.card.id,
+            cardId: activeCards.first.id,
             occurredAt: DateTime.now().toUtc(),
             note: noteLines,
             tag: 'belanja',
